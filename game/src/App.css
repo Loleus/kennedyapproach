@@ -19,7 +19,7 @@ body {
   background: #000;
 }
 
-.screen {
+.game-container {
   width: 100%;
   height: 100%;
   display: flex;
@@ -27,19 +27,34 @@ body {
   justify-content: center;
 }
 
-.c64-container {
-  text-align: center;
-  color: #aaffee;
+.main-menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
 }
 
-.c64-title {
+.main-menu {
+  text-align: center;
+  color: #aaffee;
+  padding: 40px;
+  background: #0b1021;
+  border: 2px solid #706deb;
+  border-radius: 8px;
+  min-width: 400px;
+}
+
+.menu-title {
   font-size: 48px;
   color: #fff;
   text-shadow: 0 0 10px #fff, 0 0 20px #aaffee;
   margin-bottom: 10px;
 }
 
-.c64-subtitle {
+.menu-subtitle {
   font-size: 24px;
   color: #eeee77;
   margin-bottom: 40px;
@@ -54,13 +69,22 @@ body {
   color: #777;
   margin: 5px 0;
   padding: 10px;
+  cursor: pointer;
   transition: all 0.2s;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+
+.menu-item:hover {
+  color: #aaa;
+  border-color: #333;
 }
 
 .menu-item.selected {
   color: #00cc55;
   text-shadow: 0 0 10px #00cc55;
   background: rgba(0, 204, 85, 0.1);
+  border-color: #00cc55;
 }
 
 .menu-item.start {
@@ -68,9 +92,14 @@ body {
   font-size: 32px;
 }
 
+.menu-item.start:hover {
+  color: #ffaaaa;
+}
+
 .menu-item.start.selected {
   color: #fff;
   text-shadow: 0 0 15px #ff7777;
+  border-color: #ff7777;
 }
 
 .menu-desc {
@@ -83,29 +112,4 @@ body {
   font-size: 16px;
   color: #666;
   margin-top: 40px;
-}
-
-.game-screen {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #000;
-  position: relative;
-}
-
-.game-screen canvas {
-  max-width: 100%;
-  max-height: calc(100% - 40px);
-  aspect-ratio: 320 / 200;
-  border: 2px solid #333;
-}
-
-.exit-hint {
-  position: absolute;
-  bottom: 10px;
-  font-size: 14px;
-  color: #777;
 }
