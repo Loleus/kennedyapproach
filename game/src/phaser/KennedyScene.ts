@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { KennedyGameEngine, GameState, Aircraft } from '../engine/KennedyGameEngine';
+import { C64_SPRITES, spriteToCanvas } from '../data/c64Sprites';
 
 export class KennedyScene extends Phaser.Scene {
   private engine: KennedyGameEngine;
@@ -16,14 +17,16 @@ export class KennedyScene extends Phaser.Scene {
   private readonly OFFSET_X = 32;
   private readonly OFFSET_Y = 32;
 
+
+
   constructor() {
     super({ key: 'KennedyScene' });
     this.engine = new KennedyGameEngine();
   }
 
   preload() {
-    // Create aircraft sprites
-    this.createAircraftSprites();
+    // Create C64-style sprites
+    this.createC64Sprites();
 
     // Create cursor sprite
     const cursorGraphics = this.make.graphics({ x: 0, y: 0, add: false });
@@ -33,7 +36,18 @@ export class KennedyScene extends Phaser.Scene {
     cursorGraphics.destroy();
   }
 
-  private createAircraftSprites() {
+  private createC64Sprites() {
+    // Create aircraft sprites from C64 data
+    for (const sprite of C64_SPRITES) {
+      const canvas = spriteToCanvas(sprite);
+      this.textures.addCanvas(`aircraft-${sprite.id}`, canvas);
+    }
+
+    // Create fallback sprites if C64 data is not available
+    this.createFallbackSprites();
+  }
+
+  private createFallbackSprites() {
     // Light plane
     const lightGraphics = this.make.graphics({ x: 0, y: 0, add: false });
     lightGraphics.fillStyle(0xaaffee, 1);
