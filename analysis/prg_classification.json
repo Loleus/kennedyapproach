@@ -1,0 +1,443 @@
+[
+  {
+    "file": "----------------.SEQ",
+    "load": "0x0",
+    "end": "0x0",
+    "payload": 0,
+    "entropy": 0,
+    "opcode_density": 0.0,
+    "head": ""
+  },
+  {
+    "file": "1.PRG",
+    "load": "0x4800",
+    "end": "0x5000",
+    "payload": 2048,
+    "entropy": 4.032,
+    "opcode_density": 0.655,
+    "head": "20 20 3a 20 20 3a 20 20 bc a0 a0 89 84 ba a0 a0 a0 a0 a0 a0 a0 a0 a0 a0"
+  },
+  {
+    "file": "2.PRG",
+    "load": "0x4800",
+    "end": "0x5000",
+    "payload": 2048,
+    "entropy": 3.587,
+    "opcode_density": 0.638,
+    "head": "20 20 3a 20 20 3a 20 20 bc a0 a0 89 84 ba a0 a0 a0 a0 a0 a0 a0 a0 a0 a0"
+  },
+  {
+    "file": "3.PRG",
+    "load": "0x4800",
+    "end": "0x5000",
+    "payload": 2048,
+    "entropy": 3.309,
+    "opcode_density": 0.637,
+    "head": "20 20 3a 20 20 3a 20 20 bc a0 a0 89 84 ba a0 a0 a0 a0 a0 a0 a0 a0 a0 a0"
+  },
+  {
+    "file": "4.PRG",
+    "load": "0x4800",
+    "end": "0x5000",
+    "payload": 2048,
+    "entropy": 3.476,
+    "opcode_density": 0.624,
+    "head": "20 20 3a 20 20 3a 20 20 bc a0 a0 89 84 ba a0 a0 a0 a0 a0 a0 a0 a0 a0 a0"
+  },
+  {
+    "file": "5.PRG",
+    "load": "0x4800",
+    "end": "0x5000",
+    "payload": 2048,
+    "entropy": 4.567,
+    "opcode_density": 0.668,
+    "head": "20 20 3a 20 20 3a 20 20 bc a0 a0 89 84 ba a0 a0 a0 a0 a0 a0 a0 a0 a0 a0"
+  },
+  {
+    "file": "6.PRG",
+    "load": "0x801",
+    "end": "0x2198",
+    "payload": 6551,
+    "entropy": 6.215,
+    "opcode_density": 0.57,
+    "head": "2a 08 02 00 97 35 32 2c 33 35 3a 97 35 36 2c 33 35 3a 97 34 36 2c 33 32"
+  },
+  {
+    "file": "8.PRG",
+    "load": "0x801",
+    "end": "0xb06",
+    "payload": 773,
+    "entropy": 5.789,
+    "opcode_density": 0.633,
+    "head": "2a 08 64 00 99 22 93 11 11 20 20 20 20 20 20 20 20 20 41 43 54 55 41 4c"
+  },
+  {
+    "file": "A.PRG",
+    "load": "0x95a0",
+    "end": "0x9775",
+    "payload": 469,
+    "entropy": 4.536,
+    "opcode_density": 0.608,
+    "head": "00 47 40 09 11 47 37 00 00 34 ff 00 8a b0 53 00 00 00 12 53 30 02 97 10"
+  },
+  {
+    "file": "ACCESS CODE.PRG",
+    "load": "0x801",
+    "end": "0x91f",
+    "payload": 286,
+    "entropy": 5.825,
+    "opcode_density": 0.647,
+    "head": "19 08 05 00 97 35 33 32 38 30 2c 31 35 3a 97 35 33 32 38 31 2c 31 31 00"
+  },
+  {
+    "file": "AERGER.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 5.049,
+    "opcode_density": 0.652,
+    "head": "01 82 07 48 21 65 07 47 27 53 08 27 3d 50 07 47 3d 3e 07 47 3b 34 08 27"
+  },
+  {
+    "file": "ATLANT FLIGHT.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 3.878,
+    "opcode_density": 0.627,
+    "head": "01 17 0a 49 4a 0f 07 a9 4f 0d 0a a8 5d 04 0c a7 2f f7 08 08 2f f5 07 a9"
+  },
+  {
+    "file": "B.PRG",
+    "load": "0x95a0",
+    "end": "0x9775",
+    "payload": 469,
+    "entropy": 4.642,
+    "opcode_density": 0.608,
+    "head": "00 47 40 09 11 47 37 00 00 34 ff 00 8a b0 53 00 00 00 12 53 30 02 97 10"
+  },
+  {
+    "file": "BOOT.PRG",
+    "load": "0x100",
+    "end": "0x258",
+    "payload": 344,
+    "entropy": 2.102,
+    "opcode_density": 0.177,
+    "head": "02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02"
+  },
+  {
+    "file": "C.PRG",
+    "load": "0x95a0",
+    "end": "0x9775",
+    "payload": 469,
+    "entropy": 3.821,
+    "opcode_density": 0.588,
+    "head": "00 47 40 09 11 47 ff ff 34 ff ff ff ff ff ff ff 10 78 2f 0f 76 00 00 00"
+  },
+  {
+    "file": "CHAOS.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 4.966,
+    "opcode_density": 0.409,
+    "head": "02 c6 07 68 5d c4 07 69 56 b8 03 08 5d a8 07 28 52 a4 08 68 42 9f 0a 88"
+  },
+  {
+    "file": "COPY-Q II.PRG",
+    "load": "0x801",
+    "end": "0x39da",
+    "payload": 12761,
+    "entropy": 6.912,
+    "opcode_density": 0.742,
+    "head": "0d 08 0a 00 9e 31 34 36 38 38 00 00 00 00 00 bc a5 07 18 69 81 f0 f3 38"
+  },
+  {
+    "file": "D.PRG",
+    "load": "0x95a0",
+    "end": "0x9775",
+    "payload": 469,
+    "entropy": 4.576,
+    "opcode_density": 0.569,
+    "head": "00 47 40 09 11 47 fe 00 ff ff ff ff be ff cb 7f 78 78 40 07 07 01 00 ff"
+  },
+  {
+    "file": "E.PRG",
+    "load": "0x95a0",
+    "end": "0x9775",
+    "payload": 469,
+    "entropy": 4.63,
+    "opcode_density": 0.606,
+    "head": "00 47 40 09 11 47 37 00 00 34 ff 00 8a b0 53 00 00 00 12 53 30 02 97 10"
+  },
+  {
+    "file": "F.PRG",
+    "load": "0x801",
+    "end": "0x920",
+    "payload": 287,
+    "entropy": 5.008,
+    "opcode_density": 0.523,
+    "head": "ff ff ff ff 8f cc 00 2c 08 01 00 97 35 32 2c 33 35 3a 97 35 36 2c 33 35"
+  },
+  {
+    "file": "G.PRG",
+    "load": "0x801",
+    "end": "0xd42",
+    "payload": 1345,
+    "entropy": 5.578,
+    "opcode_density": 0.593,
+    "head": "2a 08 00 00 8f 20 50 4c 45 41 53 45 20 44 4f 4e 27 54 20 53 54 45 41 4c"
+  },
+  {
+    "file": "G1.PRG",
+    "load": "0x973a",
+    "end": "0x9785",
+    "payload": 75,
+    "entropy": 4.459,
+    "opcode_density": 0.627,
+    "head": "41 35 2c 32 35 35 3a 9e 4b 45 52 4e 45 4c 00 0c 0d 4f 4c 8e 00 00 00 46"
+  },
+  {
+    "file": "GREG.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 2.614,
+    "opcode_density": 0.592,
+    "head": "01 7d 05 48 3a 70 01 06 23 6d 05 08 20 67 02 27 2f 61 01 09 3d 4e 02 47"
+  },
+  {
+    "file": "H.PRG",
+    "load": "0x400",
+    "end": "0x800",
+    "payload": 1024,
+    "entropy": 4.176,
+    "opcode_density": 0.793,
+    "head": "0d 09 03 12 0f 10 12 0f 13 05 20 10 12 05 13 05 0e 14 13 3a 20 20 20 20"
+  },
+  {
+    "file": "I.PRG",
+    "load": "0x8000",
+    "end": "0x8100",
+    "payload": 256,
+    "entropy": 5.281,
+    "opcode_density": 0.715,
+    "head": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ad 00 80 85 69 ad 01 80"
+  },
+  {
+    "file": "J.PRG",
+    "load": "0x5000",
+    "end": "0x76c0",
+    "payload": 9920,
+    "entropy": 6.564,
+    "opcode_density": 0.604,
+    "head": "b4 00 1a 03 c0 00 22 03 d0 00 2a 03 d8 00 36 03 e2 00 3e 03 ec 00 46 03"
+  },
+  {
+    "file": "JIMBUG1.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 2.418,
+    "opcode_density": 0.503,
+    "head": "05 01 37 ff ff ff ff ff ff ff ff ff ff ff ff ff 5d 52 04 88 54 4a 00 08"
+  },
+  {
+    "file": "K.PRG",
+    "load": "0x86e0",
+    "end": "0x9400",
+    "payload": 3360,
+    "entropy": 6.478,
+    "opcode_density": 0.809,
+    "head": "4c 00 23 cc 59 86 30 06 98 18 6d 58 86 a8 e8 e8 b9 60 86 9d 30 86 b9 61"
+  },
+  {
+    "file": "L.PRG",
+    "load": "0x3800",
+    "end": "0x4000",
+    "payload": 2048,
+    "entropy": 4.482,
+    "opcode_density": 0.656,
+    "head": "3c 66 6e 6e 60 62 3c 00 18 3c 66 7e 66 66 66 00 7c 66 66 7c 66 66 7c 00"
+  },
+  {
+    "file": "LYDIA I.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 4.891,
+    "opcode_density": 0.47,
+    "head": "01 2c 09 28 2f 21 07 67 3d 16 07 47 2f 13 0a 68 25 0f 07 28 30 00 09 88"
+  },
+  {
+    "file": "LYDIA.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 4.791,
+    "opcode_density": 0.48,
+    "head": "01 7d 09 87 1b 68 08 08 1d 5e 0a 48 1d 2c 0b 88 18 0c 0a 47 ff ed d8 58"
+  },
+  {
+    "file": "M.PRG",
+    "load": "0x6000",
+    "end": "0x656a",
+    "payload": 1386,
+    "entropy": 3.447,
+    "opcode_density": 0.705,
+    "head": "00 00 00 00 00 00 00 01 80 00 03 c0 02 aa 80 03 ff c0 0a aa 80 0f ff c0"
+  },
+  {
+    "file": "N.PRG",
+    "load": "0xc000",
+    "end": "0xc680",
+    "payload": 1664,
+    "entropy": 6.383,
+    "opcode_density": 0.806,
+    "head": "fe ff 00 ff ff 04 ff f7 7f 94 41 ff ff ff 4b ff e3 b6 08 32 ba 00 b8 ff"
+  },
+  {
+    "file": "O.PRG",
+    "load": "0x6000",
+    "end": "0x6104",
+    "payload": 260,
+    "entropy": 3.259,
+    "opcode_density": 0.792,
+    "head": "a8 fc 88 cc a8 fc 88 cc 88 cc a0 f0 88 cc a0 f0 88 cc a0 f0 a8 fc 88 cc"
+  },
+  {
+    "file": "P.PRG",
+    "load": "0x4000",
+    "end": "0x4080",
+    "payload": 128,
+    "entropy": 0.784,
+    "opcode_density": 0.969,
+    "head": "ff ff f0 c0 00 30 c0 00 30 c0 00 30 c0 00 30 c0 00 30 ff ff f0 00 00 00"
+  },
+  {
+    "file": "Q.PRG",
+    "load": "0x2a7",
+    "end": "0x300",
+    "payload": 89,
+    "entropy": 4.846,
+    "opcode_density": 0.64,
+    "head": "00 01 02 a0 00 00 00 00 03 f0 00 00 00 00 4e 00 be 00 c0 05 00 92 bc e6"
+  },
+  {
+    "file": "R.PRG",
+    "load": "0xd800",
+    "end": "0xdc00",
+    "payload": 1024,
+    "entropy": 3.333,
+    "opcode_density": 0.714,
+    "head": "0c 0c 0c 0c 0c 0c 0c 0c 0c 0c 9c 0c 1c 0c 0c 9c 0c 0c 1c 0c 0c 0c 0c 0c"
+  },
+  {
+    "file": "S.PRG",
+    "load": "0x4000",
+    "end": "0x4400",
+    "payload": 1024,
+    "entropy": 2.71,
+    "opcode_density": 0.836,
+    "head": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+  },
+  {
+    "file": "STEALTH RATING.SEQ",
+    "load": "0x16",
+    "end": "0x50",
+    "payload": 58,
+    "entropy": 1.431,
+    "opcode_density": 0.966,
+    "head": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 0e 04 2e 2e 2e"
+  },
+  {
+    "file": "STEALTH.PRG",
+    "load": "0x801",
+    "end": "0x75c5",
+    "payload": 28100,
+    "entropy": 6.984,
+    "opcode_density": 0.695,
+    "head": "10 08 d1 07 9e 32 30 36 36 20 4a 45 44 49 00 00 00 4b a2 ba bd 0d 07 48"
+  },
+  {
+    "file": "T.PRG",
+    "load": "0x8100",
+    "end": "0x85f5",
+    "payload": 1269,
+    "entropy": 6.779,
+    "opcode_density": 0.73,
+    "head": "4c 1d 83 4c 42 83 4c 2a 84 4c 43 85 4c 58 85 4c 68 85 4c 8e 85 4c 02 84"
+  },
+  {
+    "file": "TRACK & FIELD.PRG",
+    "load": "0x801",
+    "end": "0xade5",
+    "payload": 42468,
+    "entropy": 6.202,
+    "opcode_density": 0.651,
+    "head": "25 08 0a 00 9e 32 30 38 37 20 20 20 20 20 54 52 41 43 4b 20 26 20 46 49"
+  },
+  {
+    "file": "U.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 3.02,
+    "opcode_density": 0.534,
+    "head": "05 02 ac ff 00 00 ff ff 00 00 ff ff 00 00 ff ff 4f 51 00 88 43 47 04 08"
+  },
+  {
+    "file": "V.PRG",
+    "load": "0x6000",
+    "end": "0x8000",
+    "payload": 8192,
+    "entropy": 3.781,
+    "opcode_density": 0.83,
+    "head": "ff d5 d5 d5 d5 d5 d5 d5 ff 55 55 55 55 55 55 55 ff 55 55 55 55 55 55 55"
+  },
+  {
+    "file": "W.PRG",
+    "load": "0x2300",
+    "end": "0x47d4",
+    "payload": 9428,
+    "entropy": 5.643,
+    "opcode_density": 0.74,
+    "head": "4c 94 8b a0 30 20 ee 86 20 45 8b b0 03 4c de 26 a9 ff a0 10 20 93 87 a0"
+  },
+  {
+    "file": "X.PRG",
+    "load": "0x5000",
+    "end": "0x5941",
+    "payload": 2369,
+    "entropy": 5.277,
+    "opcode_density": 0.578,
+    "head": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+  },
+  {
+    "file": "Y.PRG",
+    "load": "0x4c00",
+    "end": "0x5000",
+    "payload": 1024,
+    "entropy": 3.557,
+    "opcode_density": 0.665,
+    "head": "00 00 00 00 00 04 04 04 04 04 64 64 04 04 04 04 04 04 04 04 04 04 04 04"
+  },
+  {
+    "file": "YES.PRG",
+    "load": "0xc580",
+    "end": "0xc800",
+    "payload": 640,
+    "entropy": 5.109,
+    "opcode_density": 0.436,
+    "head": "03 68 07 49 3d 50 09 88 35 48 07 28 36 42 03 88 38 32 09 28 3d 2e 07 08"
+  },
+  {
+    "file": "Z.PRG",
+    "load": "0x4000",
+    "end": "0x4c00",
+    "payload": 3072,
+    "entropy": 5.1,
+    "opcode_density": 0.517,
+    "head": "02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02"
+  }
+]
