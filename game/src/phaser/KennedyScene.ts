@@ -1,16 +1,16 @@
 import Phaser from 'phaser';
 import { KennedyGameEngine, GameState, Aircraft } from '../engine/KennedyGameEngine';
-import { loadCompleteSprites, spriteToCanvas } from '../data/c64SpritesComplete';
+import { C64SpriteRenderer } from './C64SpriteRenderer';
 
 export class KennedyScene extends Phaser.Scene {
   private engine: KennedyGameEngine;
+  private spriteRenderer: C64SpriteRenderer;
   private gridGraphics: Phaser.GameObjects.Graphics | null = null;
   private aircraftSprites: Map<number, Phaser.GameObjects.Image> = new Map();
   private trailGraphics: Phaser.GameObjects.Graphics | null = null;
   private uiText: Phaser.GameObjects.Text | null = null;
   private selectedAircraft: Aircraft | null = null;
   private cursorSprite: Phaser.GameObjects.Image | null = null;
-  private completeSprites: any[] = [];
 
   // Grid system
   private readonly GRID_SIZE = 8;
@@ -21,14 +21,15 @@ export class KennedyScene extends Phaser.Scene {
   constructor() {
     super({ key: 'KennedyScene' });
     this.engine = new KennedyGameEngine();
+    this.spriteRenderer = new C64SpriteRenderer();
   }
 
   async preload() {
-    // Load complete C64 sprites
-    this.completeSprites = await loadCompleteSprites();
+    // Wait for sprite renderer to load data
+    await new Promise(resolve => setTimeout(resolve, 100));
 
-    // Create C64-style sprites from complete data
-    this.createCompleteC64Sprites();
+    // Create aircraft sprites from C64 data
+    this.createAircraftSprites();
 
     // Create cursor sprite
     const cursorGraphics = this.make.graphics({ x: 0, y: 0, add: false });
@@ -38,20 +39,22 @@ export class KennedyScene extends Phaser.Scene {
     cursorGraphics.destroy();
   }
 
-  private createCompleteC64Sprites() {
-    // Create aircraft sprites from complete C64 data
+  private createAircraftSprites() {
+    // Get sprite textures from renderer
+    const spriteTextures = this.spriteRenderer.getAllSpriteTextures();
+
+    // Find sprites for each aircraft type
     const aircraftTypes = ['light', 'jet', 'concorde'];
 
     for (const type of aircraftTypes) {
-      // Find appropriate sprites for each aircraft type
-      const typeSprites = this.completeSprites.filter(sprite =>
-        sprite.sourceFile.includes('K.PRG') || sprite.sourceFile.includes('W.PRG')
-      );
+      // Find appropriate sprites from K.PRG (main game sprites)
+      const kprgSprites = Array.from(spriteTextures.entries())
+        .filter(([key]) => key.includes('K.PRG'))
+        .slice(0, 10); // First 10 K.PRG sprites
 
-      if (typeSprites.length > 0) {
-        // Use first few sprites for this aircraft type
-        const sprite = typeSprites[Math.floor(Math.random() * typeSprites.length)];
-        const canvas = spriteToCanvas(sprite);
+      if (kprgSprites.length > 0) {
+        // Use first sprite for this aircraft type
+        const [, canvas] = kprgSprites[0];
         this.textures.addCanvas(`aircraft-${type}`, canvas);
       } else {
         // Fallback to basic sprites
@@ -269,7 +272,7 @@ export class KennedyScene extends Phaser.Scene {
       `CONFLICTS: ${state.conflicts}`,
       `AIRCRAFT: ${state.aircraft.length}`,
       `TIME SCALE: ${this.engine.getTimeScale()}x`,
-      `SPRITES: ${this.completeSprites.length}`
+      `SPRITES: ${this.spriteRenderer.getSpriteCount()}`
     ].join('\n');
 
     this.uiText.setText(text);
