@@ -13,14 +13,18 @@ export class C64SpriteRenderer {
 
   private async loadSpriteData() {
     try {
+      console.log('C64SpriteRenderer: Loading sprite data...');
       const response = await fetch('/src/data/c64GraphicsComplete.json');
       const data = await response.json();
       this.spriteData = data.sprites;
 
+      console.log('C64SpriteRenderer: Loaded', data.sprites.length, 'sprites');
+      console.log('C64SpriteRenderer: First sprite:', data.sprites[0]);
+
       // Create textures for game sprites
       this.createGameSpriteTextures();
     } catch (error) {
-      console.error('Failed to load sprite data:', error);
+      console.error('C64SpriteRenderer: Failed to load sprite data:', error);
     }
   }
 
