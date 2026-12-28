@@ -1,0 +1,86 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #000;
+  overflow: hidden;
+}
+
+.app {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+
+.screen {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.c64-text {
+  font-family: 'Courier New', monospace;
+  font-size: 24px;
+  line-height: 1.8;
+  color: #aaffee; /* C64 cyan */
+  text-shadow: 0 0 5px #aaffee;
+  text-align: center;
+}
+
+.line {
+  margin: 4px 0;
+}
+
+.line.dim {
+  color: #0088aa;
+  font-size: 18px;
+}
+
+.line.title {
+  font-size: 36px;
+  color: #fff;
+  text-shadow: 0 0 10px #fff, 0 0 20px #aaffee;
+  margin-bottom: 20px;
+}
+
+.line.subtitle {
+  font-size: 20px;
+  color: #eeee77;
+  margin-bottom: 30px;
+}
+
+.line.blink {
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.line.gap {
+  height: 20px;
+}
+
+.line.option {
+  font-size: 28px;
+  margin: 8px 0;
+}
+
+.line.option.selected {
+  color: #00cc55; /* C64 green */
+  text-shadow: 0 0 10px #00cc55;
+}
+
+.line.hint {
+  font-size: 14px;
+  color: #777777;
+  margin-top: 40px;
+}
