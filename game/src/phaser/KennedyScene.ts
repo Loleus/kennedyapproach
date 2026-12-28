@@ -57,10 +57,78 @@ export class KennedyScene extends Phaser.Scene {
         const [, canvas] = kprgSprites[0];
         this.textures.addCanvas(`aircraft-${type}`, canvas);
       } else {
-        // Fallback to basic sprites
-        this.createFallbackSprite(type);
+        // Use real C64 sprites from c64SpritesReal.json
+        this.createRealC64Sprite(type);
       }
     }
+  }
+
+  private createRealC64Sprite(type: string) {
+    // Load real C64 sprites from JSON
+    fetch('/src/data/c64SpritesReal.json')
+      .then(response => response.json())
+      .then(data => {
+        const kprgSprites = data.sprites.filter((s: any) => s.source_file === 'K.PRG');
+        if (kprgSprites.length > 0) {
+          const sprite = kprgSprites[0]; // First K.PRG sprite
+          const canvas = this.createSpriteCanvas(sprite);
+          this.textures.addCanvas(`aircraft-${type}`, canvas);
+        } else {
+          this.createFallbackSprite(type);
+        }
+      })
+      .catch(error => {
+        console.error('Failed to load real C64 sprites:', error);
+        this.createFallbackSprite(type);
+      });
+  }
+
+  private createSpriteCanvas(sprite: any): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = 24;
+    canvas.height = 21;
+    const ctx = canvas.getContext('2d')!;
+
+    // C64 colors
+    const colors = [
+      0x000000, // Black
+      0xffffff, // White
+      0x880000, // Red
+      0xaaffee, // Cyan
+      0xcc44cc, // Purple
+      0x00cc55, // Green
+      0x0000aa, // Blue
+      0xeeee77, // Yellow
+      0xdd8855, // Orange
+      0x664400, // Brown
+      0xff7777, // Light red
+      0x333333, // Dark grey
+      0x777777, // Grey
+      0xaaffee, // Light green (same as cyan)
+      0x0088ff, // Light blue
+      0xbbbbbb, // Light grey
+    ];
+
+    // Render sprite pixels
+    for (let row = 0; row < 21; row++) {
+      for (let col = 0; col < 24; col++) {
+        const byteIdx = row * 3 + Math.floor(col / 8);
+        const bitIdx = 7 - (col % 8);
+
+        if (byteIdx < sprite.data.length) {
+          const bit = (sprite.data[byteIdx] >> bitIdx) & 1;
+
+          if (bit) {
+            const colorIdx = sprite.id % colors.length;
+            const color = colors[colorIdx];
+            ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+            ctx.fillRect(col, row, 1, 1);
+          }
+        }
+      }
+    }
+
+    return canvas;
   }
 
   private createFallbackSprite(type: string) {
