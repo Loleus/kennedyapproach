@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { KennedyGameEngine, GameState, Aircraft } from '../engine/KennedyGameEngine';
-import { C64_SPRITES, spriteToCanvas } from '../data/c64Sprites';
+import { loadCompleteSprites, spriteToCanvas } from '../data/c64SpritesComplete';
 
 export class KennedyScene extends Phaser.Scene {
   private engine: KennedyGameEngine;
@@ -10,6 +10,7 @@ export class KennedyScene extends Phaser.Scene {
   private uiText: Phaser.GameObjects.Text | null = null;
   private selectedAircraft: Aircraft | null = null;
   private cursorSprite: Phaser.GameObjects.Image | null = null;
+  private completeSprites: any[] = [];
 
   // Grid system
   private readonly GRID_SIZE = 8;
@@ -17,16 +18,17 @@ export class KennedyScene extends Phaser.Scene {
   private readonly OFFSET_X = 32;
   private readonly OFFSET_Y = 32;
 
-
-
   constructor() {
     super({ key: 'KennedyScene' });
     this.engine = new KennedyGameEngine();
   }
 
-  preload() {
-    // Create C64-style sprites
-    this.createC64Sprites();
+  async preload() {
+    // Load complete C64 sprites
+    this.completeSprites = await loadCompleteSprites();
+
+    // Create C64-style sprites from complete data
+    this.createCompleteC64Sprites();
 
     // Create cursor sprite
     const cursorGraphics = this.make.graphics({ x: 0, y: 0, add: false });
@@ -36,38 +38,52 @@ export class KennedyScene extends Phaser.Scene {
     cursorGraphics.destroy();
   }
 
-  private createC64Sprites() {
-    // Create aircraft sprites from C64 data
-    for (const sprite of C64_SPRITES) {
-      const canvas = spriteToCanvas(sprite);
-      this.textures.addCanvas(`aircraft-${sprite.id}`, canvas);
-    }
+  private createCompleteC64Sprites() {
+    // Create aircraft sprites from complete C64 data
+    const aircraftTypes = ['light', 'jet', 'concorde'];
 
-    // Create fallback sprites if C64 data is not available
-    this.createFallbackSprites();
+    for (const type of aircraftTypes) {
+      // Find appropriate sprites for each aircraft type
+      const typeSprites = this.completeSprites.filter(sprite =>
+        sprite.sourceFile.includes('K.PRG') || sprite.sourceFile.includes('W.PRG')
+      );
+
+      if (typeSprites.length > 0) {
+        // Use first few sprites for this aircraft type
+        const sprite = typeSprites[Math.floor(Math.random() * typeSprites.length)];
+        const canvas = spriteToCanvas(sprite);
+        this.textures.addCanvas(`aircraft-${type}`, canvas);
+      } else {
+        // Fallback to basic sprites
+        this.createFallbackSprite(type);
+      }
+    }
   }
 
-  private createFallbackSprites() {
-    // Light plane
-    const lightGraphics = this.make.graphics({ x: 0, y: 0, add: false });
-    lightGraphics.fillStyle(0xaaffee, 1);
-    lightGraphics.fillTriangle(8, 0, 0, 6, 16, 6);
-    lightGraphics.generateTexture('aircraft-light', 16, 8);
-    lightGraphics.destroy();
+  private createFallbackSprite(type: string) {
+    const graphics = this.make.graphics({ x: 0, y: 0, add: false });
 
-    // Jet
-    const jetGraphics = this.make.graphics({ x: 0, y: 0, add: false });
-    jetGraphics.fillStyle(0xeeee77, 1);
-    jetGraphics.fillTriangle(10, 0, 0, 5, 20, 5);
-    jetGraphics.generateTexture('aircraft-jet', 20, 10);
-    jetGraphics.destroy();
+    switch (type) {
+      case 'light':
+        graphics.fillStyle(0xaaffee, 1);
+        graphics.fillTriangle(8, 0, 0, 6, 16, 6);
+        graphics.generateTexture('aircraft-light', 16, 8);
+        break;
 
-    // Concorde
-    const concordeGraphics = this.make.graphics({ x: 0, y: 0, add: false });
-    concordeGraphics.fillStyle(0xff7777, 1);
-    concordeGraphics.fillTriangle(12, 0, 0, 6, 24, 6);
-    concordeGraphics.generateTexture('aircraft-concorde', 24, 12);
-    concordeGraphics.destroy();
+      case 'jet':
+        graphics.fillStyle(0xeeee77, 1);
+        graphics.fillTriangle(10, 0, 0, 5, 20, 5);
+        graphics.generateTexture('aircraft-jet', 20, 10);
+        break;
+
+      case 'concorde':
+        graphics.fillStyle(0xff7777, 1);
+        graphics.fillTriangle(12, 0, 0, 6, 24, 6);
+        graphics.generateTexture('aircraft-concorde', 24, 12);
+        break;
+    }
+
+    graphics.destroy();
   }
 
   create() {
@@ -252,7 +268,8 @@ export class KennedyScene extends Phaser.Scene {
       `CRASHES: ${state.crashes}`,
       `CONFLICTS: ${state.conflicts}`,
       `AIRCRAFT: ${state.aircraft.length}`,
-      `TIME SCALE: ${this.engine.getTimeScale()}x`
+      `TIME SCALE: ${this.engine.getTimeScale()}x`,
+      `SPRITES: ${this.completeSprites.length}`
     ].join('\n');
 
     this.uiText.setText(text);
