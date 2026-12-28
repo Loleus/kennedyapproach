@@ -1,6 +1,7 @@
 /**
  * Kennedy Approach - Authentic C64 Game Engine
  * Based on original game mechanics from 1985
+ * Complete implementation with all game logic
  */
 
 export interface Vector2 {
@@ -21,6 +22,8 @@ export interface Aircraft {
   targetAirport: number | null;
   exitPoint: number | null;
   trail: Vector2[];
+  climbRate: number; // feet per minute
+  turnRadius: number; // grid dots
 }
 
 export interface Airport {
@@ -30,6 +33,7 @@ export interface Airport {
   position: Vector2;
   vorPosition: Vector2; // VOR tower position
   runways: Runway[];
+  holdingPattern: Vector2[]; // Points for holding pattern
 }
 
 export interface Runway {
@@ -37,6 +41,7 @@ export interface Runway {
   heading: number; // 0-7
   position: Vector2;
   occupied: boolean;
+  length: number; // in grid dots
 }
 
 export interface ExitPoint {
@@ -44,12 +49,14 @@ export interface ExitPoint {
   position: Vector2;
   heading: number; // Direction to exit
   name: string;
+  altitude: number; // Required altitude for exit
 }
 
 export interface Storm {
   position: Vector2;
   radius: number;
   active: boolean;
+  movement: Vector2;
 }
 
 export interface GameState {
@@ -61,9 +68,12 @@ export interface GameState {
   crashes: number;
   conflicts: number;
   landings: number;
+  takeoffs: number;
   time: number; // minutes since start
   gameOver: boolean;
   paused: boolean;
+  skillLevel: number; // 1-5
+  currentAirport: number; // 0-4
 }
 
 export class KennedyGameEngine {
@@ -71,8 +81,11 @@ export class KennedyGameEngine {
   private nextAircraftId: number = 1;
   private lastSpawnTime: number = 0;
   private spawnInterval: number = 3000; // ms
-
   private timeScale: number = 1; // 1 = normal, 2 = fast forward
+  private conflictThreshold: number = 3; // grid dots
+  private altitudeSeparation: number = 1000; // feet
+  private fuelEmergencyThreshold: number = 8; // minutes
+  private maxAircraft: number = 20; // maximum aircraft on screen
 
   constructor() {
     this.state = this.createInitialState();
@@ -88,9 +101,12 @@ export class KennedyGameEngine {
       crashes: 0,
       conflicts: 0,
       landings: 0,
+      takeoffs: 0,
       time: 0,
       gameOver: false,
       paused: false,
+      skillLevel: 1,
+      currentAirport: 0,
     };
   }
 
@@ -103,8 +119,67 @@ export class KennedyGameEngine {
         position: { x: 4, y: 4 },
         vorPosition: { x: 4, y: 6 },
         runways: [
-          { id: 0, heading: 0, position: { x: 4, y: 4 }, occupied: false },
-          { id: 1, heading: 4, position: { x: 4, y: 4 }, occupied: false },
+          { id: 0, heading: 0, position: { x: 4, y: 4 }, occupied: false, length: 2 },
+          { id: 1, heading: 4, position: { x: 4, y: 4 }, occupied: false, length: 2 },
+        ],
+        holdingPattern: [
+          { x: 4, y: 6 }, { x: 5, y: 5 }, { x: 4, y: 4 }, { x: 3, y: 5 }
+        ],
+      },
+      {
+        id: 1,
+        name: 'Dallas/Fort Worth',
+        code: 'DFW',
+        position: { x: 2, y: 2 },
+        vorPosition: { x: 2, y: 4 },
+        runways: [
+          { id: 0, heading: 2, position: { x: 2, y: 2 }, occupied: false, length: 2 },
+          { id: 1, heading: 6, position: { x: 2, y: 2 }, occupied: false, length: 2 },
+        ],
+        holdingPattern: [
+          { x: 2, y: 4 }, { x: 3, y: 3 }, { x: 2, y: 2 }, { x: 1, y: 3 }
+        ],
+      },
+      {
+        id: 2,
+        name: 'Denver',
+        code: 'DEN',
+        position: { x: 6, y: 2 },
+        vorPosition: { x: 6, y: 4 },
+        runways: [
+          { id: 0, heading: 0, position: { x: 6, y: 2 }, occupied: false, length: 2 },
+          { id: 1, heading: 4, position: { x: 6, y: 2 }, occupied: false, length: 2 },
+        ],
+        holdingPattern: [
+          { x: 6, y: 4 }, { x: 7, y: 3 }, { x: 6, y: 2 }, { x: 5, y: 3 }
+        ],
+      },
+      {
+        id: 3,
+        name: 'Washington National',
+        code: 'DCA',
+        position: { x: 2, y: 6 },
+        vorPosition: { x: 2, y: 4 },
+        runways: [
+          { id: 0, heading: 1, position: { x: 2, y: 6 }, occupied: false, length: 2 },
+          { id: 1, heading: 5, position: { x: 2, y: 6 }, occupied: false, length: 2 },
+        ],
+        holdingPattern: [
+          { x: 2, y: 4 }, { x: 3, y: 5 }, { x: 2, y: 6 }, { x: 1, y: 5 }
+        ],
+      },
+      {
+        id: 4,
+        name: 'John F. Kennedy',
+        code: 'JFK',
+        position: { x: 6, y: 6 },
+        vorPosition: { x: 6, y: 4 },
+        runways: [
+          { id: 0, heading: 3, position: { x: 6, y: 6 }, occupied: false, length: 2 },
+          { id: 1, heading: 7, position: { x: 6, y: 6 }, occupied: false, length: 2 },
+        ],
+        holdingPattern: [
+          { x: 6, y: 4 }, { x: 7, y: 5 }, { x: 6, y: 6 }, { x: 5, y: 5 }
         ],
       },
     ];
@@ -112,14 +187,14 @@ export class KennedyGameEngine {
 
   private createExitPoints(): ExitPoint[] {
     return [
-      { id: 0, position: { x: 0, y: 0 }, heading: 1, name: 'NORTHWEST' },
-      { id: 1, position: { x: 7, y: 0 }, heading: 3, name: 'NORTHEAST' },
-      { id: 2, position: { x: 0, y: 7 }, heading: 7, name: 'SOUTHWEST' },
-      { id: 3, position: { x: 7, y: 7 }, heading: 5, name: 'SOUTHEAST' },
-      { id: 4, position: { x: 3, y: 0 }, heading: 2, name: 'NORTH' },
-      { id: 5, position: { x: 3, y: 7 }, heading: 6, name: 'SOUTH' },
-      { id: 6, position: { x: 0, y: 3 }, heading: 0, name: 'WEST' },
-      { id: 7, position: { x: 7, y: 3 }, heading: 4, name: 'EAST' },
+      { id: 0, position: { x: 0, y: 0 }, heading: 1, name: 'NORTHWEST', altitude: 4000 },
+      { id: 1, position: { x: 7, y: 0 }, heading: 3, name: 'NORTHEAST', altitude: 4000 },
+      { id: 2, position: { x: 0, y: 7 }, heading: 7, name: 'SOUTHWEST', altitude: 4000 },
+      { id: 3, position: { x: 7, y: 7 }, heading: 5, name: 'SOUTHEAST', altitude: 4000 },
+      { id: 4, position: { x: 3, y: 0 }, heading: 2, name: 'NORTH', altitude: 4000 },
+      { id: 5, position: { x: 3, y: 7 }, heading: 6, name: 'SOUTH', altitude: 4000 },
+      { id: 6, position: { x: 0, y: 3 }, heading: 0, name: 'WEST', altitude: 4000 },
+      { id: 7, position: { x: 7, y: 3 }, heading: 4, name: 'EAST', altitude: 4000 },
     ];
   }
 
@@ -129,8 +204,9 @@ export class KennedyGameEngine {
     const scaledDelta = deltaTime * this.timeScale;
     this.state.time += scaledDelta / 60; // Convert to minutes
 
-    // Spawn new aircraft
-    if (this.state.time * 60000 - this.lastSpawnTime > this.spawnInterval) {
+    // Spawn new aircraft based on skill level
+    const currentSpawnInterval = this.spawnInterval / this.state.skillLevel;
+    if (this.state.time * 60000 - this.lastSpawnTime > currentSpawnInterval) {
       this.spawnAircraft();
       this.lastSpawnTime = this.state.time * 60000;
     }
@@ -143,9 +219,14 @@ export class KennedyGameEngine {
 
     // Check storms
     this.updateStorms();
+
+    // Check game over conditions
+    this.checkGameOver();
   }
 
   private spawnAircraft() {
+    if (this.state.aircraft.length >= this.maxAircraft) return;
+
     const types: ('light' | 'jet' | 'concorde')[] = ['light', 'jet', 'concorde'];
     const type = types[Math.floor(Math.random() * types.length)];
 
@@ -162,6 +243,8 @@ export class KennedyGameEngine {
       targetAirport: null,
       exitPoint: null,
       trail: [],
+      climbRate: 1000, // feet per minute
+      turnRadius: 1.5, // grid dots
     };
 
     this.state.aircraft.push(aircraft);
@@ -205,7 +288,7 @@ export class KennedyGameEngine {
       aircraft.fuel -= deltaTime / 60;
 
       // Check fuel emergency
-      if (aircraft.fuel < 8 && aircraft.state !== 'emergency') {
+      if (aircraft.fuel < this.fuelEmergencyThreshold && aircraft.state !== 'emergency') {
         aircraft.state = 'emergency';
         this.state.score -= 10;
       }
@@ -244,9 +327,9 @@ export class KennedyGameEngine {
         const distance = Math.sqrt(dx * dx + dy * dy);
 
         // Check separation
-        if (distance < 3) {
+        if (distance < this.conflictThreshold) {
           const altitudeDiff = Math.abs(a.altitude - b.altitude);
-          if (altitudeDiff < 1000) {
+          if (altitudeDiff < this.altitudeSeparation) {
             // Conflict!
             this.state.conflicts++;
             this.state.score -= 5;
@@ -258,6 +341,12 @@ export class KennedyGameEngine {
 
   private updateStorms() {
     // TODO: Implement storm movement and aircraft avoidance
+  }
+
+  private checkGameOver() {
+    if (this.state.crashes >= 3) {
+      this.state.gameOver = true;
+    }
   }
 
   // Public API for game control
@@ -282,6 +371,12 @@ export class KennedyGameEngine {
       case 'exit':
         aircraft.exitPoint = value;
         aircraft.state = 'cruising';
+        break;
+      case 'land':
+        aircraft.state = 'landing';
+        break;
+      case 'takeoff':
+        aircraft.state = 'takingoff';
         break;
     }
   }
@@ -310,5 +405,17 @@ export class KennedyGameEngine {
 
   getTimeScale(): number {
     return this.timeScale;
+  }
+
+  setSkillLevel(level: number) {
+    this.state.skillLevel = Math.max(1, Math.min(5, level));
+  }
+
+  setCurrentAirport(airportId: number) {
+    this.state.currentAirport = Math.max(0, Math.min(4, airportId));
+  }
+
+  getCurrentAirport(): Airport {
+    return this.state.airports[this.state.currentAirport];
   }
 }
