@@ -1,10 +1,26 @@
 import Phaser from 'phaser';
 import { ORIGINAL_GRAPHICS } from '../data/originalGraphics';
 
+interface Aircraft {
+  x: number;
+  y: number;
+  speed: number;
+  altitude: number;
+  callsign: string;
+  sprite: Phaser.GameObjects.Image;
+  trail: { x: number; y: number }[];
+}
+
 export class KennedyScene extends Phaser.Scene {
   private screenData: Uint8Array | null = null;
   private charsetData: Uint8Array | null = null;
   private graphics: Phaser.GameObjects.Graphics | null = null;
+  private aircraft: Aircraft[] = [];
+  private lastSpawnTime = 0;
+  private spawnInterval = 3000; // ms
+  private gameTime = 0;
+  private score = 0;
+  private scoreText: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super({ key: 'KennedyScene' });
@@ -23,17 +39,39 @@ export class KennedyScene extends Phaser.Scene {
 
     this.screenData = decode(ORIGINAL_GRAPHICS.screen);
     this.charsetData = decode(ORIGINAL_GRAPHICS.charset);
+
+    // Create a simple aircraft sprite
+    const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+    graphics.fillStyle(0xaaffee, 1);
+    graphics.fillTriangle(8, 0, 0, 6, 16, 6); // Triangle pointing right
+    graphics.generateTexture('aircraft', 16, 8);
+    graphics.destroy();
   }
 
   create() {
-    // Create graphics object for drawing
+    // Create graphics object for drawing background
     this.graphics = this.add.graphics();
 
     // Set background to black
     this.cameras.main.setBackgroundColor(0x000000);
 
-    // Render the C64 screen
+    // Render the C64 screen background
     this.renderC64Screen();
+
+    // Add score text
+    this.scoreText = this.add.text(4, 4, 'SCORE: 0', {
+      fontSize: '8px',
+      fontFamily: 'monospace',
+      color: '#aaffee',
+    });
+
+    // Start game timer
+    this.time.addEvent({
+      delay: 1000 / 60,
+      callback: this.update,
+      callbackScope: this,
+      loop: true,
+    });
   }
 
   private renderC64Screen() {
@@ -66,6 +104,87 @@ export class KennedyScene extends Phaser.Scene {
           }
         }
       }
+    }
+  }
+
+  private spawnAircraft() {
+    // Spawn from left or right side
+    const fromLeft = Math.random() > 0.5;
+    const x = fromLeft ? -20 : 340;
+    const y = Phaser.Math.Between(40, 160);
+    const speed = Phaser.Math.FloatBetween(0.5, 2.0);
+
+    // Create sprite
+    const sprite = this.add.image(x, y, 'aircraft');
+    sprite.setFlipX(!fromLeft);
+
+    // Add trail
+    const trail: { x: number; y: number }[] = [];
+
+    const aircraft: Aircraft = {
+      x,
+      y,
+      speed: fromLeft ? speed : -speed,
+      altitude: Phaser.Math.Between(3000, 10000),
+      callsign: `FL${Phaser.Math.Between(100, 999)}`,
+      sprite,
+      trail,
+    };
+
+    this.aircraft.push(aircraft);
+  }
+
+  update() {
+    const delta = this.game.loop.delta / 1000;
+    this.gameTime += delta;
+
+    // Spawn new aircraft
+    if (this.time.now - this.lastSpawnTime > this.spawnInterval) {
+      this.spawnAircraft();
+      this.lastSpawnTime = this.time.now;
+    }
+
+    // Update aircraft
+    for (let i = this.aircraft.length - 1; i >= 0; i--) {
+      const ac = this.aircraft[i];
+
+      // Move aircraft
+      ac.x += ac.speed;
+
+      // Add to trail
+      ac.trail.push({ x: ac.x, y: ac.y });
+      if (ac.trail.length > 20) ac.trail.shift();
+
+      // Update sprite position
+      ac.sprite.setPosition(ac.x, ac.y);
+
+      // Draw trail
+      this.drawTrail(ac);
+
+      // Remove if off screen
+      if (ac.x < -30 || ac.x > 350) {
+        ac.sprite.destroy();
+        this.aircraft.splice(i, 1);
+        this.score += 10;
+        this.updateScore();
+      }
+    }
+  }
+
+  private drawTrail(aircraft: Aircraft) {
+    if (!this.graphics) return;
+
+    const g = this.graphics;
+    g.fillStyle(0x00cc55, 0.3);
+
+    for (const point of aircraft.trail) {
+      g.fillRect(point.x - 1, point.y - 1, 2, 2);
+    }
+  }
+
+  private updateScore() {
+    if (this.scoreText) {
+      this.scoreText.setText(`SCORE: ${this.score}`);
     }
   }
 }
