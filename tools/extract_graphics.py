@@ -40,10 +40,9 @@ def read_prg(filepath):
     load_addr = data[0] | (data[1] << 8)
     return load_addr, data[2:]
 
-def compress_to_base64(data):
-    """Compress data and return base64 string."""
-    compressed = zlib.compress(data, level=9)
-    return base64.b64encode(compressed).decode('ascii')
+def data_to_base64(data):
+    """Convert raw data to base64 string (no compression)."""
+    return base64.b64encode(data).decode('ascii')
 
 def extract_font(font_data):
     """Extract C64 font (256 chars × 8 bytes)."""
@@ -82,7 +81,7 @@ def generate_graphics_data_ts(files_data):
     """Generate TypeScript file with compressed graphics data."""
     lines = [
         "// Auto-generated from Kennedy Approach C64 PRG files",
-        "// Compressed graphics data (raw-deflate + base64)",
+        "// Raw graphics data (base64 encoded, no compression)",
         "",
         "export interface GraphicsData {",
         "  screen: string;      // 40x25 screen RAM (1000 bytes)",
@@ -97,31 +96,31 @@ def generate_graphics_data_ts(files_data):
     
     # Screen data
     if 'H.PRG' in files_data:
-        b64 = compress_to_base64(files_data['H.PRG'])
+        b64 = data_to_base64(files_data['H.PRG'][:1000])
         lines.append(f'  screen: "{b64}",')
     else:
         lines.append('  screen: "",')
     
     # Charset/Font
     if 'L.PRG' in files_data:
-        b64 = compress_to_base64(files_data['L.PRG'])
+        b64 = data_to_base64(files_data['L.PRG'][:2048])
         lines.append(f'  charset: "{b64}",')
     else:
         lines.append('  charset: "",')
     
     # Bitmap
     if 'V.PRG' in files_data:
-        b64 = compress_to_base64(files_data['V.PRG'])
+        b64 = data_to_base64(files_data['V.PRG'][:8000])
         lines.append(f'  bitmap: "{b64}",')
     else:
         lines.append('  bitmap: "",')
     
-    # Airport maps (1-5.PRG)
+    # Airport maps (1-5.PRG) - use first 1000 bytes (40x25 screen)
     lines.append('  airports: [')
     for i in range(1, 6):
         key = f'{i}.PRG'
         if key in files_data:
-            b64 = compress_to_base64(files_data[key][:1000])
+            b64 = data_to_base64(files_data[key][:1000])
             lines.append(f'    "{b64}",')
         else:
             lines.append('    "",')
@@ -131,7 +130,7 @@ def generate_graphics_data_ts(files_data):
     lines.append('  screens: [')
     for key in ['S.PRG', 'Y.PRG', 'X.PRG']:
         if key in files_data:
-            b64 = compress_to_base64(files_data[key][:1000])
+            b64 = data_to_base64(files_data[key][:1000])
             lines.append(f'    "{b64}",  // {key}')
     lines.append('  ]')
     
