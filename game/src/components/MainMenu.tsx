@@ -6,7 +6,7 @@ interface MainMenuProps {
 }
 
 export function MainMenu({ onStart }: MainMenuProps) {
-  const [skillLevel, setSkillLevel] = useState(0);
+  const [skillLevel, setSkillLevel] = useState(1);
   const [airport, setAirport] = useState(0);
   const [selected, setSelected] = useState<'skill' | 'airport' | 'start'>('skill');
 
@@ -52,9 +52,9 @@ export function MainMenu({ onStart }: MainMenuProps) {
               setSelected('skill');
             }}
           >
-            SKILL LEVEL: {SKILL_LEVELS[skillLevel].name}
+            SKILL LEVEL: {SKILL_LEVELS[skillLevel - 1].name}
           </div>
-          <div className="menu-desc">{SKILL_LEVELS[skillLevel].description}</div>
+          <div className="menu-desc">{SKILL_LEVELS[skillLevel - 1].description}</div>
         </div>
 
         <div className="menu-section">
@@ -65,7 +65,7 @@ export function MainMenu({ onStart }: MainMenuProps) {
               setSelected('airport');
             }}
           >
-            AIRPORT: {AIRPORTS[airport].code} - {AIRPORTS[airport].city}
+            AIRPORT: {AIRPORTS[airport].code} - {AIRPORTS[airport].name}
           </div>
         </div>
 

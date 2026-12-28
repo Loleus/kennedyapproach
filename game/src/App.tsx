@@ -15,12 +15,16 @@ function App() {
     };
   }, []);
 
+  const handleStart = () => {
+    setShowMenu(false);
+  };
+
   return (
     <div className="app">
       <div id="game-container" className="game-container" />
 
       {showMenu && (
-        <MainMenu onStart={() => setShowMenu(false)} />
+        <MainMenu onStart={handleStart} />
       )}
     </div>
   );
