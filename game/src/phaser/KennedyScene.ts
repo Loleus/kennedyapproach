@@ -1,16 +1,15 @@
 import Phaser from 'phaser';
 import { KennedyGameEngine, GameState, Aircraft } from '../engine/KennedyGameEngine';
-import { C64SpriteRenderer } from './C64SpriteRenderer';
 
 export class KennedyScene extends Phaser.Scene {
   private engine: KennedyGameEngine;
-  private spriteRenderer: C64SpriteRenderer;
   private gridGraphics: Phaser.GameObjects.Graphics | null = null;
   private aircraftSprites: Map<number, Phaser.GameObjects.Image> = new Map();
   private trailGraphics: Phaser.GameObjects.Graphics | null = null;
   private uiText: Phaser.GameObjects.Text | null = null;
   private selectedAircraft: Aircraft | null = null;
   private cursorSprite: Phaser.GameObjects.Image | null = null;
+
 
   // Grid system
   private readonly GRID_SIZE = 8;
@@ -21,14 +20,10 @@ export class KennedyScene extends Phaser.Scene {
   constructor() {
     super({ key: 'KennedyScene' });
     this.engine = new KennedyGameEngine();
-    this.spriteRenderer = new C64SpriteRenderer();
   }
 
   async preload() {
-    // Wait for sprite renderer to load data
-    await new Promise(resolve => setTimeout(resolve, 100));
-
-    // Create aircraft sprites from C64 data
+    // Create simple aircraft sprites
     this.createAircraftSprites();
 
     // Create cursor sprite
@@ -40,121 +35,34 @@ export class KennedyScene extends Phaser.Scene {
   }
 
   private createAircraftSprites() {
-    // Get sprite textures from renderer
-    const spriteTextures = this.spriteRenderer.getAllSpriteTextures();
-
-    // Find sprites for each aircraft type
+    // Create simple aircraft sprites
     const aircraftTypes = ['light', 'jet', 'concorde'];
 
     for (const type of aircraftTypes) {
-      // Find appropriate sprites from K.PRG (main game sprites)
-      const kprgSprites = Array.from(spriteTextures.entries())
-        .filter(([key]) => key.includes('K.PRG'))
-        .slice(0, 10); // First 10 K.PRG sprites
+      const graphics = this.make.graphics({ x: 0, y: 0, add: false });
 
-      if (kprgSprites.length > 0) {
-        // Use first sprite for this aircraft type
-        const [, canvas] = kprgSprites[0];
-        this.textures.addCanvas(`aircraft-${type}`, canvas);
-      } else {
-        // Use real C64 sprites from c64SpritesReal.json
-        this.createRealC64Sprite(type);
+      switch (type) {
+        case 'light':
+          graphics.fillStyle(0xaaffee, 1);
+          graphics.fillTriangle(8, 0, 0, 6, 16, 6);
+          graphics.generateTexture('aircraft-light', 16, 8);
+          break;
+
+        case 'jet':
+          graphics.fillStyle(0xeeee77, 1);
+          graphics.fillTriangle(10, 0, 0, 5, 20, 5);
+          graphics.generateTexture('aircraft-jet', 20, 10);
+          break;
+
+        case 'concorde':
+          graphics.fillStyle(0xff7777, 1);
+          graphics.fillTriangle(12, 0, 0, 6, 24, 6);
+          graphics.generateTexture('aircraft-concorde', 24, 12);
+          break;
       }
+
+      graphics.destroy();
     }
-  }
-
-  private createRealC64Sprite(type: string) {
-    // Load real C64 sprites from JSON
-    fetch('/src/data/c64SpritesReal.json')
-      .then(response => response.json())
-      .then(data => {
-        const kprgSprites = data.sprites.filter((s: any) => s.source_file === 'K.PRG');
-        if (kprgSprites.length > 0) {
-          const sprite = kprgSprites[0]; // First K.PRG sprite
-          const canvas = this.createSpriteCanvas(sprite);
-          this.textures.addCanvas(`aircraft-${type}`, canvas);
-        } else {
-          this.createFallbackSprite(type);
-        }
-      })
-      .catch(error => {
-        console.error('Failed to load real C64 sprites:', error);
-        this.createFallbackSprite(type);
-      });
-  }
-
-  private createSpriteCanvas(sprite: any): HTMLCanvasElement {
-    const canvas = document.createElement('canvas');
-    canvas.width = 24;
-    canvas.height = 21;
-    const ctx = canvas.getContext('2d')!;
-
-    // C64 colors
-    const colors = [
-      0x000000, // Black
-      0xffffff, // White
-      0x880000, // Red
-      0xaaffee, // Cyan
-      0xcc44cc, // Purple
-      0x00cc55, // Green
-      0x0000aa, // Blue
-      0xeeee77, // Yellow
-      0xdd8855, // Orange
-      0x664400, // Brown
-      0xff7777, // Light red
-      0x333333, // Dark grey
-      0x777777, // Grey
-      0xaaffee, // Light green (same as cyan)
-      0x0088ff, // Light blue
-      0xbbbbbb, // Light grey
-    ];
-
-    // Render sprite pixels
-    for (let row = 0; row < 21; row++) {
-      for (let col = 0; col < 24; col++) {
-        const byteIdx = row * 3 + Math.floor(col / 8);
-        const bitIdx = 7 - (col % 8);
-
-        if (byteIdx < sprite.data.length) {
-          const bit = (sprite.data[byteIdx] >> bitIdx) & 1;
-
-          if (bit) {
-            const colorIdx = sprite.id % colors.length;
-            const color = colors[colorIdx];
-            ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
-            ctx.fillRect(col, row, 1, 1);
-          }
-        }
-      }
-    }
-
-    return canvas;
-  }
-
-  private createFallbackSprite(type: string) {
-    const graphics = this.make.graphics({ x: 0, y: 0, add: false });
-
-    switch (type) {
-      case 'light':
-        graphics.fillStyle(0xaaffee, 1);
-        graphics.fillTriangle(8, 0, 0, 6, 16, 6);
-        graphics.generateTexture('aircraft-light', 16, 8);
-        break;
-
-      case 'jet':
-        graphics.fillStyle(0xeeee77, 1);
-        graphics.fillTriangle(10, 0, 0, 5, 20, 5);
-        graphics.generateTexture('aircraft-jet', 20, 10);
-        break;
-
-      case 'concorde':
-        graphics.fillStyle(0xff7777, 1);
-        graphics.fillTriangle(12, 0, 0, 6, 24, 6);
-        graphics.generateTexture('aircraft-concorde', 24, 12);
-        break;
-    }
-
-    graphics.destroy();
   }
 
   create() {
@@ -339,8 +247,7 @@ export class KennedyScene extends Phaser.Scene {
       `CRASHES: ${state.crashes}`,
       `CONFLICTS: ${state.conflicts}`,
       `AIRCRAFT: ${state.aircraft.length}`,
-      `TIME SCALE: ${this.engine.getTimeScale()}x`,
-      `SPRITES: ${this.spriteRenderer.getSpriteCount()}`
+      `TIME SCALE: ${this.engine.getTimeScale()}x`
     ].join('\n');
 
     this.uiText.setText(text);
