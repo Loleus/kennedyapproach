@@ -73,15 +73,18 @@ def main():
     load('Y')                 # 4C00
     load('Z', 0x5000)
     copy(0x5000, 0xD800, 1000)     # menu colors
+    # G.PRG line 14515 jumps back to 14000 which RELOADS K,T,X (header addrs):
+    # X.PRG at $5000 overwrites the Z scratch copy. Only the $D800 copy of Z
+    # survives. Reproduce that order faithfully:
+    load('X')                 # reload at header $5000
 
     for name in ['A', 'B', 'C', 'D', 'E']:
         load(name)            # 95A0 airport parameter tables
 
-    # --- 6.PRG airport colors: 1-5 -> E000 -> D800 (as they would be at run) ---
+    # --- 6.PRG airports: 1-5 -> E000 (charset in bank3, $D018=$38) ---
     # final airport selectable; default M=1 (ATLANTA) applied last
     for n in ['1', '2', '3', '4', '5']:
         load(n, 0xE000)
-    copy(0xE000, 0xD800, 1000)     # airport 1 (ATLANTA) colors active
 
     load('U', 0xC580)         # demo data
 

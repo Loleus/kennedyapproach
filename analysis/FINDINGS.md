@@ -80,10 +80,42 @@ Data: 2026-12-29. Wszystkie poniższe wnioski pochodzą WYŁĄCZNIE z plików
 - `extract_asm_strings.py` — teksty PETSCII z adresami
 - `render_asm_data.py`, `render_ka_screens.py` — renderery PNG/ASCII
 
-## Wniosek
+## RUNTIME DIAGNOSTYCZNY (silnik uruchomiony!)
 
-Gra jest W CAŁOŚCI character-based (brak klasycznych sprite'ów samolotów —
-samoloty to znaki z charsetów 1-5/N + blipy ping z M i ramki z P).
-Droga do pixel-perfect portu: charsety (L, N, 1-5, Z, V) + ekrany (H, Y, S,
-V) + kolory (R) + animacje (M, P) + teksty (T, 6) — wszystkie już wyekstrahowane
-i renderowalne. Kolejny krok: pipeline danych do `game/src/data/`.
+`tools/ka_cpu.py` + `tools/run_engine_diag.py`: W.PRG MAIN=$2300 na obrazie
+`analysis/memory/ka_bank.bin` — **silnik działa** (30M kroków = nieskończona
+pętla gry, 5008 zapisów ekranu, pełny stan VIC).
+
+### Ostateczna mapa pamięci (potwierdzona URUCHOMIENIEM)
+
+| Obszar | Zawartość (dowód: runtime) |
+|--------|---------------------------|
+| $0400/$0500 | ekrany tytułu (F) |
+| $2300 | W.PRG = MAIN (USR z 6.PRG) |
+| $4C00 | ekran menu (bank1, bufor B) |
+| $5000 | X.PRG (init wideo $5901: $D011=$2B, $D016=$18, $D018=$38, $D021=$06, $D022=$0E, $D023=$04) — X wygrywa z Z (G przeładowuje) |
+| $5992 / $5EFC | M (ping) / O (paski) |
+| $6000 | V.PRG (menu charset + strony tekstowe) |
+| $8100/$86E0 | T (teksty) / K (driver sprite) |
+| $95A0 | A-E.PRG parametry lotnisk |
+| $9800 | J.PRG silnik dodatkowy |
+| $C000 | N.PRG znaki (168 znaków) |
+| $C580 | U.PRG demo |
+| **$C800-$CBFF** | **S.PRG = 16 DEFINICJI SPRITE'ÓW samolotów** (sloty $20-$2F) |
+| $CC00 | ekran radaru (bank3, bufor A) — **generowany przez silnik** (5008 zapisów) |
+| $CFF8/$4FF8 | wskaźniki sprite'ów (oba banki: `FD 2D 2C 20 24 24 28 28`) |
+| $D800 | kolory (menu: Z; gra: runtime silnika) |
+| $E000 | **1-5.PRG = charsety lotnisk** ($D018=$38 w bank3) |
+| $FF40/$7F40 | P.PRG = blip-zaznaczenie (ptr $FD) |
+
+### Stan VIC po 30M kroków (diag2.json)
+- SPENA=$F9 (sprite'y 0,3,4,5,6,7), SPXMSB=$F8, SPYEXP=$06, BSPRI=$F8
+- pozycje/kolory: spr0 blip FD (164,159) biały; spr3 $C800 (49,100); spr4/5 $C900
+  (249,193)/(105,153) żółte = SAMOLOTY; spr6/7 $CA00 (130,194)/(194,194)
+- MC0/MC1=$0B/$0C, kolory sprite'ów $D027-$D02E=$01/$07/$07/$03/$07/$07/$01/$01
+
+### Render prawdziwej klatki
+`analysis/render/game_frame_1.png` — ekran $CC00 + charset ATLANTA ($E000)
++ 6 sprite'ów silnika. Widać teren, pasy (pomarańcz), samoloty, blip.
+Kolory do dopracowania: color RAM silnika + $D021-$D024 per klatka (MCM).
+

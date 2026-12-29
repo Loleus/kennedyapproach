@@ -120,6 +120,12 @@
     "bytes": 1000
   },
   {
+    "file": "X.PRG",
+    "header": 20480,
+    "target": 20480,
+    "bytes": 2369
+  },
+  {
     "file": "A.PRG",
     "header": 38304,
     "target": 38304,
@@ -178,12 +184,6 @@
     "header": 18432,
     "target": 57344,
     "bytes": 2048
-  },
-  {
-    "copy": true,
-    "src": 57344,
-    "dst": 55296,
-    "bytes": 1000
   },
   {
     "file": "U.PRG",
