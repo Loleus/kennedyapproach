@@ -450,6 +450,10 @@ export class KennedyRadar {
     // last message until the next one replaces it, like the engine's
     // staging buffer (printed via $8C93, never blanked between calls).
     this.animT += dt;
+    // stick orders apply at input rate (50 Hz), not at tick rate:
+    // the arrow, column and bar values react the moment the stick
+    // deflects, while aircraft movement stays on the engine tick
+    this.integrateStick();
     this.tickAcc += dt;
     // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
     // at normal game pace in the port)
@@ -460,6 +464,42 @@ export class KennedyRadar {
     }
   }
 
+  // Stick integration (FIRE held): applies the recorded deflection
+  // to the selected aircraft's pending orders.  update() calls it at
+  // the full input rate so orders (and the arrow/column/bar values
+  // that display them) react immediately instead of one engine tick
+  // (~2.6 s) later; stepTick() calls it too for direct-tick drivers.
+  // Horizontal deflection orders a heading steps*45° ahead of the
+  // current one, so a held deflection keeps turning the aircraft
+  // (circling); vertical
+  // deflection orders altitude from the press-point base; full-down
+  // to order 0 on an inbound engages landing guidance once (latched).
+  integrateStick(): void {
+    if (this.fireBaseHd === null || this.fireBaseAlt === null || this.landLatch) return;
+    const sa = this.selected();
+    // ground taxi states after landing are excluded; taxi-out /
+    // takeoff accept the orders (they apply once airborne)
+    if (!sa || sa.state === 'ROLLOUT' || sa.state === 'TAXI' || sa.state === 'DONE') return;
+    // ±3 steps max: a ±180° target is ambiguous (engine turns
+    // right), which would circle the wrong way on full stick
+    const steps = Math.max(-3, Math.min(3, Math.round(this.stickDx / 24)));
+    if (steps !== 0) {
+      sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
+      // bounded lead ahead of the CURRENT heading: the target never
+      // races away faster than the aircraft can turn (an accumulating
+      // target aliases against the per-tick turn limit and flips the
+      // turn direction), so a held deflection circles smoothly
+      sa.cmdHd = (((sa.hd + steps * 45) % 360) + 360) % 360;
+    }
+    const dAltSt = Math.max(-19, Math.min(19, Math.round(-this.stickDy / 8))) * 500;
+    if (dAltSt !== 0) sa.landing = false;
+    sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
+    if (sa.cmdAlt === 0 && sa.destIsAirport) {
+      this.maybeLandAtZero(sa);
+      if (sa.landing) this.landLatch = true;
+    }
+  }
+
   // one engine tick: clock +1 game-second, aircraft move
   stepTick(): void {
     this.clockSec += CLOCK_PER_TICK;
@@ -467,32 +507,7 @@ export class KennedyRadar {
     if (this.spawnT <= 0) { this.spawn(); this.spawnT = SPAWN_INTERVAL[this.skill - 1] * (0.7 + Math.random() * 0.6); }
     const ap = this.airport.airport;
     const axis = ap.vertical ? 0 : 90;
-    // stick integration (FIRE held): deflection applies LIVE every
-    // tick — horizontal deflection turns continuously (hold it and
-    // the aircraft circles), vertical deflection orders altitude
-    // from the press-point base; full-down to order 0 on an inbound
-    // engages landing guidance once (latched for this hold)
-    if (this.fireBaseHd !== null && this.fireBaseAlt !== null && !this.landLatch) {
-      const sa = this.selected();
-      // ground taxi states after landing are excluded; taxi-out /
-      // takeoff accept the orders (they apply once airborne)
-      if (sa && sa.state !== 'ROLLOUT' && sa.state !== 'TAXI' && sa.state !== 'DONE') {
-        // ±3 steps max: a ±180° target is ambiguous (engine turns
-        // right), which would circle the wrong way on full stick
-        const steps = Math.max(-3, Math.min(3, Math.round(this.stickDx / 24)));
-        if (steps !== 0) {
-          sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
-          sa.cmdHd = (((sa.hd + steps * 45) % 360) + 360) % 360;
-        }
-        const dAltSt = Math.max(-19, Math.min(19, Math.round(-this.stickDy / 8))) * 500;
-        if (dAltSt !== 0) sa.landing = false;
-        sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
-        if (sa.cmdAlt === 0 && sa.destIsAirport) {
-          this.maybeLandAtZero(sa);
-          if (sa.landing) this.landLatch = true;
-        }
-      }
-    }
+    this.integrateStick();
 
     for (const a of this.aircraft) {
       // corridor flight (default): steer the ground point (x+12, y)
@@ -1022,9 +1037,10 @@ export class KennedyRadar {
       cursorOn = zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
       cx = zB5 + 4 + 24;
       cy = zB7 - 1 + 51;
-    } else if (this.fireBaseHd === null) {
-      // free cursor, visible always (hidden only while FIRE-dragging
-      // parameters: user requirement, arrow glyph shows instead)
+    } else {
+      // free cursor: on screen at the pointer at all times — also
+      // while FIRE is held (the frame tracks the pointer, the arrow
+      // glyph on the aircraft shows the pending orders)
       cursorOn = true;
       cx = this.cursorFree.x + 24;
       cy = this.cursorFree.y + 51;

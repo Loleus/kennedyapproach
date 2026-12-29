@@ -258,12 +258,14 @@ export default function App() {
     const offCtx = offRef.current.getContext('2d')!;
     const img = imgRef.current!;
     let raf = 0;
+    let loopErrShown = false;
     let last = performance.now();
     let palAcc = 0; // PAL is 50 Hz: step the sim in fixed 20 ms ticks
     const loop = (t: number) => {
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const r = radarRef.current;
+      try {
       if (phaseRef.current === 'radar' && r) {
         if (!r.paused) {
           palAcc += dt;
@@ -276,6 +278,10 @@ export default function App() {
       } else {
         const tf = titleFrameRef.current;
         renderFrame(tf.mem, tf.color, tf.regs, [], img.data);
+      }
+      } catch (err) {
+        // never let one stray exception freeze the screen/mouse
+        if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
       }
       offCtx.putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = false;
@@ -392,6 +398,7 @@ export default function App() {
     const { x, y } = canvasPos(e);
     const d = planeDragRef.current;
     if (!d) { if (phase === 'radar') r.setCursorFree(x, y); return; }
+    r.setCursorFree(x, y); // the cursor frame follows the pointer even mid-drag
     r.fireDrag(x - d.startX, y - d.startY);
   };
   const onCanvasPointerUp = () => {
@@ -445,7 +452,9 @@ export default function App() {
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onCanvasPointerMove}
         onPointerUp={onCanvasPointerUp}
+        onPointerCancel={onCanvasPointerUp}
         onWheel={onCanvasWheel}
+        style={{ cursor: phase === 'radar' ? 'none' : 'default' }}
         onContextMenu={(e) => e.preventDefault()}
       />
 
