@@ -1,9 +1,5 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
+import { boot } from './port/game';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const canvas = document.getElementById('screen') as HTMLCanvasElement | null;
+if (!canvas) throw new Error('missing #screen canvas');
+boot(canvas);
