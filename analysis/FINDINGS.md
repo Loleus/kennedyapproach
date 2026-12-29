@@ -140,3 +140,43 @@ pętla gry, 5008 zapisów ekranu, pełny stan VIC).
 - GRA: live ekran $CC00 + **live** $E000 + live kolory + live sprite'y + MCM
 
 
+
+## Wersja taśmowa — KENNEDYtape.prg (commit 31f84ae)
+
+Plik istniał w historii repo (commit `31f84ae5b43ad61cefa786aece739cbe07d4afdf`,
+"fds") jako `org_prg/KENNEDYtape.prg`; wyekstrahowany do `tape_prg/KENNEDYtape.prg`
+(48713 B, md5 `f7282bb80702cea7efd1f26269bba271`). To **jednoplikowy rip z taśmy**
+(wydanie "BROKEN BY EAGLE SOFT!" — ten sam napis jest w menu wersji dyskowej).
+
+- Load addr $0801; BASIC stub: `10 SYS2061`. Loader pod $080D: SEI + maskowanie
+  przerwań CIA, mapa RAM ($34→$01), relokacja własnego kodu z końca pliku
+  ($C6xx) pod $0039 (skok do $008E/$0011), rozpakowanie nibbli kolorów
+  $0A00→$D800, init SID, timery CIA, dekompresor bloków (JSR $0060 = pobierz
+  bajt strumienia) kopiujący części gry pod docelowe adresy, start gry.
+- Części dyskowe w pliku taśmy: W prawie dosłownie (prefiks 9216/9428 B),
+  O w całości, J/K/6 prefiksty 2048/544/511 B (dalsze bajty poprawione przez
+  crackera); charsety 1-5/L/V zapisane w postaci przekształconej (brak
+  dosłownych trafień nawet 16 B).
+- **Boot zweryfikowany w VC64** (driver `tools/ka_boot_tape.cpp`: payload
+  w RAM pod $0801 + `SYS2061`, bez dysku): taśma sama dekompresuje się
+  i startuje rozgrywkę (Atlanta). Dumpy: `analysis/memory/ka_tape1/`
+  (ram_00 = mapa ATL w grze, ram_02 = EVALUATION/GAME OVER po crashach
+  bez sterowania). RAM taśmy vs run dyskowy Atlanty: 86,4% bajtów
+  identycznych (różnice = loader, tekst BASIC 6, patch'e kodu, stan ruchu).
+
+## Renderer live — finalna semantyka (tools/render_live_frame.py)
+
+Poprawki względem wcześniejszych hipotez (zweryfikowane piksel-w-piksel
+przeciw screenshotom VC64; źródło: `VICIIDraw.cpp`):
+
+1. **Nie ma sprzętowego reverse video** — indeks glifu to cały bajt ekranu
+   (256 glifów; ECM maskuje do 6 bitów). Dawne `&0x7F + XOR $FF` było błędem.
+2. Bank VIC: `((~$DD00)&3)<<14` (pole `bank` w vic.json jest błędne).
+3. MULTICOLOR_TEXT gated per-komórka bit3 koloru; pary 00=$D021, 01=$D022,
+   10=$D023, 11=color&7; komórki bez gate'a: fg=color&15.
+4. MULTICOLOR_BITMAP: 00=$D021, 01=screen>>4, 10=screen&15, **11=color&15**.
+5. Paleta: zebrana ze screenshotów VC64 (12 kolorów gry); 2/8/10/13 liczone
+   formułą `Monitor::getColor` (PAL_8565, jasność 50/kontrast 100/nas. 50).
+   Wynik walidacji (`analysis/render/live_check/v2/`): title/options/
+   joboffers/access/eval/tape-eval = **1.0000**; ekrany radarowe
+   0.9907–0.9994 (resztki = timing sprite'ów w chwili przechwycenia).
