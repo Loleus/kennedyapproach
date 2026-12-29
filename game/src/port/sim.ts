@@ -37,35 +37,15 @@ const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
   DCA: [[28, 7, 30, 10, -6], [21, 16, 26, 19, -6], [28, 21, 29, 24, -6]],
 };
 
-// Aircraft are drawn INTO the bitmap as filled plane icons (pair3 pixels),
-// rotated continuously by heading (supersampled inverse mapping) — like the
-// original engine, but with a solid top-view silhouette so the plane reads
-// clearly at every heading. Sprites 1-7 are static radar stations.
+// Aircraft are drawn INTO the bitmap as plane icons (pair3 pixels),
+// rotated continuously by heading (supersampled inverse mapping), like the
+// original engine. Sprites 1-7 are static radar stations.
 const TYPE_COLOR: Record<string, number> = { LIGHT: 13, PROP: 3, JET: 7, CONCORDE: 1 };
-const PLANE_ROWS = [
-  ".........##.........",
-  "........####........",
-  ".........##.........",
-  ".........##.........",
-  ".........##.........",
-  "......##.##.##......",
-  "....####.##.####....",
-  "..######.##.######..",
-  "..######.##.######..",
-  "...#####.##.#####...",
-  ".........##.........",
-  ".........##.........",
-  ".........##.........",
-  ".........##.........",
-  ".......#.##.#.......",
-  ".....###.##.###.....",
-  "......##.##.##......",
-  ".........##.........",
-  ".........##.........",
-  "....................",
-];
-const PLANE_SET = new Set<string>();
-PLANE_ROWS.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') PLANE_SET.add(i + ',' + j); });
+// Original icon pattern extracted from the VC64 demo dump bitmap
+// (ka_demo1 ram_05: yellow pair3 pixels, NE heading, 18x9 bbox).
+const ICON_PTS: [number, number][] = [[13,0],[17,0],[12,1],[13,1],[16,1],[17,1],[3,2],[4,2],[5,2],[7,2],[8,2],[9,2],[11,2],[12,2],[15,2],[16,2],[2,3],[6,3],[10,3],[11,3],[14,3],[15,3],[1,4],[5,4],[9,4],[10,4],[14,4],[4,5],[5,5],[8,5],[9,5],[3,6],[4,6],[7,6],[8,6],[2,7],[3,7],[6,7],[7,7],[1,8],[2,8],[6,8]];
+const ICON_SET = new Set<string>(ICON_PTS.map(([x, y]) => x + ',' + y));
+const ICON_NOSE = Math.atan2(0 - 4, 17 - 8.5); // source icon nose angle (NE)
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -274,17 +254,18 @@ export class KennedyRadar {
     for (const a of this.aircraft) {
       const col = TYPE_COLOR[a.type] ?? 7;
       const ax = Math.round(a.x), ay = Math.round(a.y);
-      const th = a.hd * Math.PI / 180;
+      // rotate the extracted NE icon so its nose points along the heading
+      const th = a.hd * Math.PI / 180 - Math.PI / 2 - ICON_NOSE;
       const cos = Math.cos(th), sin = Math.sin(th);
-      for (let dy = -13; dy <= 13; dy++) {
-        for (let dx = -13; dx <= 13; dx++) {
+      for (let dy = -11; dy <= 11; dy++) {
+        for (let dx = -11; dx <= 11; dx++) {
           let hits = 0;
           for (let sy = -1; sy <= 1; sy += 2) {
             for (let sx = -1; sx <= 1; sx += 2) {
               const px = dx + sx * 0.25, py = dy + sy * 0.25;
               const ux = px * cos + py * sin, uy = -px * sin + py * cos; // inverse rotation
-              const ci = Math.floor(ux + 9.5), cj = Math.floor(uy + 10);
-              if (PLANE_SET.has(ci + ',' + cj)) hits++;
+              const ci = Math.floor(ux + 9), cj = Math.floor(uy + 4.5);
+              if (ICON_SET.has(ci + ',' + cj)) hits++;
             }
           }
           if (hits < 2) continue;
