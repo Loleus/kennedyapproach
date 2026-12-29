@@ -80,10 +80,63 @@ Data: 2026-12-29. Wszystkie poniższe wnioski pochodzą WYŁĄCZNIE z plików
 - `extract_asm_strings.py` — teksty PETSCII z adresami
 - `render_asm_data.py`, `render_ka_screens.py` — renderery PNG/ASCII
 
-## Wniosek
+## RUNTIME DIAGNOSTYCZNY (silnik uruchomiony!)
 
-Gra jest W CAŁOŚCI character-based (brak klasycznych sprite'ów samolotów —
-samoloty to znaki z charsetów 1-5/N + blipy ping z M i ramki z P).
-Droga do pixel-perfect portu: charsety (L, N, 1-5, Z, V) + ekrany (H, Y, S,
-V) + kolory (R) + animacje (M, P) + teksty (T, 6) — wszystkie już wyekstrahowane
-i renderowalne. Kolejny krok: pipeline danych do `game/src/data/`.
+`tools/ka_cpu.py` + `tools/run_engine_diag.py`: W.PRG MAIN=$2300 na obrazie
+`analysis/memory/ka_bank.bin` — **silnik działa** (30M kroków = nieskończona
+pętla gry, 5008 zapisów ekranu, pełny stan VIC).
+
+### Ostateczna mapa pamięci (potwierdzona URUCHOMIENIEM)
+
+| Obszar | Zawartość (dowód: runtime) |
+|--------|---------------------------|
+| $0400/$0500 | ekrany tytułu (F) |
+| $2300 | W.PRG = MAIN (USR z 6.PRG) |
+| $4C00 | ekran menu (bank1, bufor B) |
+| $5000 | X.PRG (init wideo $5901: $D011=$2B, $D016=$18, $D018=$38, $D021=$06, $D022=$0E, $D023=$04) — X wygrywa z Z (G przeładowuje) |
+| $5992 / $5EFC | M (ping) / O (paski) |
+| $6000 | V.PRG (menu charset + strony tekstowe) |
+| $8100/$86E0 | T (teksty) / K (driver sprite) |
+| $95A0 | A-E.PRG parametry lotnisk |
+| $9800 | J.PRG silnik dodatkowy |
+| $C000 | N.PRG znaki (168 znaków) |
+| $C580 | U.PRG demo |
+| **$C800-$CBFF** | **S.PRG = 16 DEFINICJI SPRITE'ÓW samolotów** (sloty $20-$2F) |
+| $CC00 | ekran radaru (bank3, bufor A) — **generowany przez silnik** (5008 zapisów) |
+| $CFF8/$4FF8 | wskaźniki sprite'ów (oba banki: `FD 2D 2C 20 24 24 28 28`) |
+| $D800 | kolory (menu: Z; gra: runtime silnika) |
+| $E000 | **1-5.PRG = charsety lotnisk** ($D018=$38 w bank3) |
+| $FF40/$7F40 | P.PRG = blip-zaznaczenie (ptr $FD) |
+
+### Stan VIC po 30M kroków (diag2.json)
+- SPENA=$F9 (sprite'y 0,3,4,5,6,7), SPXMSB=$F8, SPYEXP=$06, BSPRI=$F8
+- pozycje/kolory: spr0 blip FD (164,159) biały; spr3 $C800 (49,100); spr4/5 $C900
+  (249,193)/(105,153) żółte = SAMOLOTY; spr6/7 $CA00 (130,194)/(194,194)
+- MC0/MC1=$0B/$0C, kolory sprite'ów $D027-$D02E=$01/$07/$07/$03/$07/$07/$01/$01
+
+### Korekty dekodowania (run 2, po diagnozie artefaktów)
+
+1. **$D018 pola**: screen = bity 4-7, charset = bity 1-3. $D018=$38 → ekran
+   $CC00, **charset $E000 = charsets lotnisk 1-5** (a nie $C000!). Charset
+   menu (G, $D018=56) = **V blok 1 ($6800)**. Tytuł ($D018=30) = L ($3800) ✓.
+2. **Silnik nadpisuje $E000 w runtime** (4319 bajtów): generuje glify HUD
+   do charsetu — zegar "01:50:05", "HOU/HST" (Houston), "RUN", "FIX", "BST",
+   linie HUD. NIE wolno renderować klatek ze statycznym charsetem z PRG.
+3. **Sprite'y = LIVE RAM**: sloty samolotów ($C800/$C900/$CA00) silnik
+   wypełnia przy spawnie. Live dump: $24 ($C900) = **sprite SAMOLOTU**
+   (kadłub+skrzydła), $2C/$2D ($CB00/$CB40) = symbol VOR + **chmura burzowa**,
+   $FD = ramka blipu P ✓. S.PRG = 16 slotów + szablony ($CB00-$CBFF pełne).
+4. **MCM**: $D016=$18 (MCM ON). Kolor RAM bit3 = flaga MCM komórki;
+   pary pikseli: 00=bg, 01=$D026, 10=$D025, 11=kolor&7. Radar KA ma
+   charakterystyczne szerokie piksele — `game_frame_mcm.png` (render
+   `tools/render_ka_frame.py`) odpowiada prawdziwej grafice gry.
+5. **DEMО (DM=1, replay U.PRG)**: 40M kroków, sprite 1 ($CB40) aktywny
+   (VOR/chmura), ka_live_demo.bin + diag_demo.json.
+
+### Prawidłowe pary render
+- TYTUŁ: H($0400) + L($3800) + kolory R($D800) — standard text (pixel-perfect)
+- MENU: Y($4C00) + **V1**($6800) + kolory Z + ECM ($D011=$9B: glyph&$3F,
+  tło z bitów 6/7 → $D021=$0C/$D022/$D023/$D024)
+- GRA: live ekran $CC00 + **live** $E000 + live kolory + live sprite'y + MCM
+
+
