@@ -37,13 +37,7 @@ const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // original.  Aircraft speeds and station animation below are
 // derived separately (manual mi/min verified by trace; sprite
 // pointers cycle every 5-6 frames in the trace).
-// NOTE: the traced engine pace is 2.6 real-s per game-second.
-// 0.52 was tried and feels frantic (clock races, planes streak);
-// 1.3 s — game time running at ~0.77x real time — keeps the calm
-// original feel while heading changes land within seconds thanks
-// to the halved turn radius below.  TICK_S only sets the
-// wall-clock rate; every mechanic is per-tick (deviation noted).
-const TICK_S = 1.3;
+const TICK_S = 2.6; // real seconds per game second (measured 2.50-2.66)
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
@@ -339,8 +333,12 @@ export class KennedyRadar {
         snapRoute = [nearP, ...route.slice(1)];
       }
       if (snapRoute && snapRoute.length >= 2) {
+        // enter from the border gate, then join the corridor at
+        // the snap point — spawning directly at the corridor
+        // mouth (up to ~44 px inside) reads as appearing mid-screen
+        const gatePt: [number, number] = [routeIn[0][0], routeIn[0][1]];
         route.length = 0;
-        route.push(...snapRoute);
+        route.push(gatePt, ...snapRoute);
       }
     }
     const start = route[0];
@@ -488,7 +486,10 @@ export class KennedyRadar {
     if (!sa || sa.state === 'ROLLOUT' || sa.state === 'TAXI' || sa.state === 'DONE') return;
     // ±3 steps max: a ±180° target is ambiguous (engine turns
     // right), which would circle the wrong way on full stick
-    const steps = Math.max(-3, Math.min(3, Math.round(this.stickDx / 8)));
+    // dead zone: pressing the aircraft and holding still must not
+    // issue orders from a couple of px of press offset
+    const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+    const steps = Math.max(-3, Math.min(3, Math.round(effDx / 8)));
     if (steps !== 0) {
       sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
       // bounded lead ahead of the CURRENT heading: the target never
@@ -497,7 +498,8 @@ export class KennedyRadar {
       // turn direction), so a held deflection circles smoothly
       sa.cmdHd = (((sa.hd + steps * 45) % 360) + 360) % 360;
     }
-    const dAltSt = Math.max(-19, Math.min(19, Math.round(-this.stickDy / 8))) * 500;
+    const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
+    const dAltSt = Math.max(-19, Math.min(19, Math.round(-effDy / 8))) * 500;
     if (dAltSt !== 0) sa.landing = false;
     sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
     if (sa.cmdAlt === 0 && sa.destIsAirport) {
@@ -688,9 +690,7 @@ export class KennedyRadar {
       // Movement in b-units per tick (1 b0-unit = 2 px, 1 b1-unit =
       // 1 px; 1 grid dot = 8 b-units = 16x8 px). Engine headings are
       // the 8 compass points; a turn steps 45° per grid dot travelled
-      // in the original (manual: turning radius 1.5 mi) — the port
-      // steps every 4 b-units (halved radius, playability deviation;
-      // at the traced radius a JET needed ~40 s per 45° step).
+      // (manual: turning radius 1.5 mi).
       // Diagonal components are
       // normalized in b-space (engine $8A2F vector scaling).
       const u = a.speed;
@@ -699,8 +699,8 @@ export class KennedyRadar {
       let h45 = q45(a.hd);
       if (target45 !== h45) {
         a.turnAcc += u;
-        while (a.turnAcc >= 4 && target45 !== h45) {
-          a.turnAcc -= 4;
+        while (a.turnAcc >= 8 && target45 !== h45) {
+          a.turnAcc -= 8;
           const cw = ((target45 - h45) % 8 + 8) % 8; // clockwise 45° steps
           h45 = (h45 + (cw <= 4 ? 1 : -1) + 8) % 8; // shortest way; 180° -> right
         }
