@@ -462,19 +462,15 @@ export default function App() {
       <Win title="KENNEDY APPROACH" state={wins.welcome} width={340}
         onFocus={() => focusWin('welcome')} onMove={(x, y) => setWin('welcome', { x, y })}>
         <p className="blurb">
-          You are an air-traffic controller on a busy evening shift.
-          Click an aircraft on the radar to select it, then fly it like a C64
-          joystick: hold and drag — the stick works live as you deflect it:
-          left/right = heading, up/down = altitude. Inbound flights circle
-          in a holding pattern at the VOR when they arrive; deflect the
-          altitude all the way down on final and they descend to land.
-          Guide them onto the runway!
+          Click a plane, hold and drag like a joystick:
+          left/right turns, up/down climbs or descends.
+          Full down on final lands it.
         </p>
         <div className="btn-row">
           <button className="btn primary big" onClick={goOptions}>▶ START</button>
           <button className="btn" onClick={() => startRadar(0, true)}>DEMO FLIGHT</button>
         </div>
-        <p className="hint">mouse: drag = heading/altitude (live) · drag to 0 on final = descend &amp; land · wheel = altitude · keys: ←/→/↑/↓ · SPACE transmit · TAB next plane · ENTER land · H circle · F1 pause</p>
+        <p className="hint">drag = stick · wheel = altitude · ←/→/↑/↓ · SPACE transmit · TAB next · ENTER land · H hold · F1 pause</p>
       </Win>
 
       {/* ---------- OPTIONS ---------- */}

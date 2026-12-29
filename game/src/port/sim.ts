@@ -629,8 +629,12 @@ export class KennedyRadar {
         }
         // demo autopilot takes over for the landing near the route end
         // (last waypoints + within 90 px) — it flies the corridor in
-        // first, then takes a stable approach down the runway axis
+        // first, then takes a stable approach down the runway axis.
+        // Attract mode keeps ONE aircraft circling in the holding
+        // pattern at the VOR (the first arrival is left without
+        // clearance and holds; the autopilot lands the rest).
         if (a.mode === 'ROUTE' && this.demo && a.destIsAirport &&
+            this.aircraft.some(b => b !== a && b.holding) &&
             a.wp >= Math.max(0, last - 2) &&
             Math.hypot(ap.x - gx, ap.y + 17 - gy) < 90) {
           a.mode = 'MANUAL'; a.landing = true;
