@@ -173,6 +173,31 @@ const SPAWN_ALT_FT = 5000; // manual: incoming aircraft always enter at 5000 ft 
 // inside the strip end (2 px roll-in; rotation just past
 // the strip end, clear of the touchdown zone).
 const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20, NYC: 20 };
+// One-way runway: landings and takeoffs use a single direction
+// per field.  Evidence: demo RAM slot 13 rolls WEST from the
+// ground stack east of centre on the NYC strip (b2 0->2->28,
+// x 160->158->132); ATL ground records stack at centre+12 with
+// the same heading byte.  Horizontal fields roll WEST (hd 270)
+// from the east end inside the strip.  DEN is vertical; by the
+// same +12-along-axis stack convention the stack sits at the
+// south strip end (91+12=103) and the roll is NORTH (hd 0).
+const RWY_HD = (ap: { vertical: boolean }): number => ap.vertical ? 0 : 270;
+// Commanded-arrow pattern rendered WHITE without touching board
+// colors: the dumped arrow data uses solid multicolor pairs 11,
+// which render the CELL color (purple 4 on the map, faithful to
+// the original).  Forcing the glyph cells' colorRAM to 1 (the
+// previous approach) also recolored every board pixel in those
+// cells (runway strip, labels, dots turned white).  Remapping
+// data pairs 11 -> 10 renders screen-code color 1 (white) on map
+// cells — the same pair the plane icons' white bits use — and
+// leaves all non-arrow board pixels untouched.  Mask bytes
+// (every 6th byte, second half of each row group) unchanged.
+const ARROW_WHITE: number[] = ARROW_TABLE.map((b, i) => {
+  if (i % 6 >= 3) return b;
+  let out = 0;
+  for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
+  return out;
+});
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -375,18 +400,13 @@ export class KennedyRadar {
       startPt = [gx - ((nx - gx) / gl) * 26, gy - ((ny - gy) / gl) * 26];
     } else {
       // departures begin the takeoff roll at the runway threshold
-      // and ALWAYS roll along the runway axis, toward the exit
-      // side (the side route[1] leaves toward); spawn at the far
-      // threshold so the whole roll runs along the strip
+      // and ALWAYS roll in the field's one-way direction (RWY_HD):
+      // horizontal fields roll west from the east end inside the
+      // strip; DEN rolls north from the south end
       const fx = apG.x, fy = apG.y; // field ground point (strip centre)
       const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 2);
-      if (apG.vertical) {
-        rollHd = route[1][1] >= fy ? 180 : 0;
-        startPt = [fx, fy + (rollHd === 0 ? off : -off)];
-      } else {
-        rollHd = route[1][0] >= fx ? 90 : 270;
-        startPt = [fx + (rollHd === 90 ? -off : off), fy];
-      }
+      rollHd = RWY_HD(apG);
+      startPt = apG.vertical ? [fx, fy + off] : [fx + off, fy];
     }
     // spawn gating: arrivals keep their entry gate clear (30 px).
     // A departure starts ON the runway centreline, so the field
@@ -553,7 +573,6 @@ export class KennedyRadar {
     this.spawnT -= CLOCK_PER_TICK;
     if (this.spawnT <= 0) { this.spawn(); this.spawnT = SPAWN_INTERVAL[this.skill - 1] * (0.7 + Math.random() * 0.6); }
     const ap = this.airport.airport;
-    const axis = ap.vertical ? 0 : 90;
     this.integrateStick();
 
     for (const a of this.aircraft) {
@@ -660,19 +679,25 @@ export class KennedyRadar {
         // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y) strip centre
         const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y;
         const d = Math.hypot(agx - gx, agy - gy);
-        const toAp = (Math.atan2(agx - gx, -(agy - gy)) * 180 / Math.PI + 360) % 360;
-        const axisDir = Math.abs(((toAp - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+        const axisDir = RWY_HD(ap); // one-way: always the same final
         const r = axisDir * Math.PI / 180;
         const fx = agx - Math.sin(r) * 38, fy = agy + Math.cos(r) * 38; // fix before threshold
-        a.cmdHd = d > 34
-          ? (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360
-          : axisDir;
-        // descent profile: only descend to touchdown when roughly
-        // aligned with the runway axis — otherwise hold at 500/1500
-        // and manoeuvre to the fix (no more ground hits off-axis)
-        const axDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180),
-                                180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
-        a.cmdAlt = d < 26 && axDiff < 45 ? 0 : d <= 55 ? 500 : 1500;
+        // steer to the fix until inside the final gate: past the
+        // fix along the axis (window to just beyond the field),
+        // close to the centreline, and roughly facing the runway
+        // direction.  (A plain distance-to-centre switch oscillates
+        // now that the fix is always on the same side.)
+        const dirX = Math.sin(r), dirY = -Math.cos(r);
+        const alongFix = (gx - fx) * dirX + (gy - fy) * dirY;
+        const lat = (gx - agx) * (-dirY) + (gy - agy) * dirX;
+        const hdDiff = Math.abs(((a.hd - axisDir + 540) % 360) - 180);
+        const onFinal = alongFix >= -6 && alongFix <= 46 && Math.abs(lat) < 20 && hdDiff < 90;
+        a.cmdHd = onFinal ? axisDir
+          : (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
+        // descent profile: only descend to touchdown on the final
+        // gate, aligned — otherwise hold at 500/1500 and manoeuvre
+        // to the fix (no more ground hits off-axis)
+        a.cmdAlt = onFinal && hdDiff < 45 && d < 26 ? 0 : d <= 55 ? 500 : 1500;
       }
       let topNow = a.y - 5;
       if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
@@ -752,17 +777,18 @@ export class KennedyRadar {
       // ground-point distance to the airport ground point (the icon
       // centre floats trim px above it — landing geometry uses ground)
       const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y) - a.y);
-      const axisDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180), 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
-      if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && axisDiff < 60) {
+      const rwyHd = RWY_HD(ap);
+      const dirDiff = Math.abs(((a.hd - rwyHd + 540) % 360) - 180);
+      if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && dirDiff < 60) {
         a.state = 'LANDING'; a.cmdAlt = 0;
-        a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
-      } else if (a.state === 'INBOUND' && a.holding && a.cmdAlt === 0 && a.alt <= 1500) {
+        a.cmdHd = rwyHd;
+      } else if (a.state === 'INBOUND' && a.holding && a.cmdAlt === 0 && a.alt <= 1500 && dirDiff < 90) {
         // descending to zero out of the holding pattern: capture
         // the final approach (the oval is centred on the field fix,
         // so the aircraft is already in the landing geometry; from
         // here the sequence runs alt -> 0 -> touchdown)
         a.state = 'LANDING'; a.cmdAlt = 0;
-        a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+        a.cmdHd = rwyHd;
       }
       if (a.state === 'LANDING' && dGroundAp > 42 && a.alt > 300) {
         // missed the touchdown zone: go around and re-fly the
@@ -783,7 +809,7 @@ export class KennedyRadar {
       } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) {
-          if (a.destIsAirport && dGroundAp < 30 && axisDiff < 60) {
+          if (a.destIsAirport && dGroundAp < 30 && dirDiff < 60) {
             // reached zero over the field aligned (end of the
             // deflection-down sequence): touchdown, as from LANDING
             a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
@@ -988,16 +1014,12 @@ export class KennedyRadar {
       if (a.slot !== 0) {
         if (commanding) {
           const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
-          this.stampIcon(ARROW_TABLE, b3c * 42, zB5, zB7g, 7, 3);
-          // Deviation (explicit user requirement): the arrow must
-          // NOT be purple.  Live VC64 colorRAM dumps prove the map
-          // cells carry color 4, so the solid arrow bits (11 pairs)
-          // render purple in the original engine; force the glyph
-          // cells' color nibble to white (1) while commanding so
-          // the arrow stamps white like the aircraft glyph.
-          const c0 = Math.max(0, Math.floor(zB5 / 8)), c1 = Math.min(39, Math.floor((zB5 + 23) / 8));
-          const r0 = Math.max(0, Math.floor(zB7g / 8)), r1 = Math.min(24, Math.floor((zB7g + 6) / 8));
-          for (let cy2 = r0; cy2 <= r1; cy2++) for (let cx2 = c0; cx2 <= c1; cx2++) this.color[cy2 * 40 + cx2] = 1;
+          // ARROW_WHITE remaps the solid 11 pairs to 10 so the
+          // arrow renders white (screen-code color 1) like the
+          // aircraft glyph, WITHOUT recoloring board cells —
+          // forcing colorRAM nibbles whitened the strip, labels
+          // and dots inside the glyph rectangle.
+          this.stampIcon(ARROW_WHITE, b3c * 42, zB5, zB7g, 7, 3);
         } else {
           this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
         }
@@ -1222,14 +1244,16 @@ export class KennedyRadar {
     const ap = this.airport.airport;
     const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y; // ground space
     const d = Math.hypot(agx - gx, agy - gy);
-    const axis = ap.vertical ? 0 : 90;
-    const toAp = (Math.atan2(agx - gx, -(agy - gy)) * 180 / Math.PI + 360) % 360;
-    const axisDir = Math.abs(((toAp - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+    const axisDir = RWY_HD(ap); // one-way runway direction
     const r = axisDir * Math.PI / 180;
     const fx = agx - Math.sin(r) * 38, fy = agy + Math.cos(r) * 38; // fix before threshold
-    a.cmdHd = d > 34
-      ? (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360
-      : axisDir;
+    const dirX = Math.sin(r), dirY = -Math.cos(r);
+    const alongFix = (gx - fx) * dirX + (gy - fy) * dirY;
+    const lat = (gx - agx) * (-dirY) + (gy - agy) * dirX;
+    const hdDiff = Math.abs(((a.hd - axisDir + 540) % 360) - 180);
+    const onFinal = alongFix >= -6 && alongFix <= 46 && Math.abs(lat) < 20 && hdDiff < 90;
+    a.cmdHd = onFinal ? axisDir
+      : (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
     a.cmdAlt = d < 26 ? 0 : d <= 55 ? 500 : 1500;
     this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
   }
