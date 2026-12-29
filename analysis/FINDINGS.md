@@ -180,3 +180,38 @@ przeciw screenshotom VC64; źródło: `VICIIDraw.cpp`):
    Wynik walidacji (`analysis/render/live_check/v2/`): title/options/
    joboffers/access/eval/tape-eval = **1.0000**; ekrany radarowe
    0.9907–0.9994 (resztki = timing sprite'ów w chwili przechwycenia).
+
+## Taśma — pełny rozpakowywacz i obraz RAM (rozwiązane)
+
+Gramatyka strumienia (zweryfikowana bajt-w-bajt na sprzęcie):
+- Strumień = payload taśmy od offsetu $04FF, 47432 B konsumowane do końca.
+- 254 strony po 256 B ($0200-$FFFF), dekompresor w $0060/$008E (patrz wyżej).
+- Na stronę tryb RAW (256 B verbatim) albo LIT: pierwszy pobrany bajt strony
+  jest samomodyfikującym operandem `CMP` ($84) = bajt ucieczki (escape);
+  tokeny `[esc][cnt][val]` (run cnt×val, cnt=0→257 obcinane na końcu strony),
+  inaczej bajt dosłowny. Bajty $FF w danych są zwykłymi literałami.
+- Przed główną pętlą loader pobiera 47 bajtów cienia VIC ($D000,Y).
+- Reguła wyboru trybu strony w bloku PAGE ($FF/$DF/$97) nadal nie jest
+  odtworzona analitycznie — empiryczne tryby dla wszystkich 254 stron:
+  `analysis/memory/ka_tape1/tape_modes.bin`. Rekonstrukcja: beam-search
+  punktowany regionami dyskowymi + segmenty DFS exact-match + stitching
+  (`tools/tape_stitch.py`) z przypiętymi końcami strumienia, punktowany
+  RAM-em bootu taśmy. Wynik: `analysis/memory/ka_tape1/tape_image.bin`
+  (md5 `150cdf75e6e1fc7983205af68f25a1ef`) = RAM bootu taśmy poza 703 bajtami
+  modyfikowanymi w runtime (rysowanie radaru w szablonach $6000/$E000,
+  zmienne SVAR/rekordy, bufory głowy $0200).
+- Układ obrazu: głowa tekst+kód $0200-$07FF ("00, OK,00,00"…), 6 $0801,
+  W $2300, S $4800, wypełnienie $F4 $4C00-$4FFF, X $5000, M $5992, O $5EFC,
+  szablon bitmapy radarowej $6000-$7FFF (druga kopia $E000-$FFFF),
+  P $7F40, I $8000, T $8100, K $86E0, tabela rekordów $9400-$959F, A $95A0,
+  J $9800, N $C000, dane sprite'ów $C700-$CFFF, L $D000, charset 1 $D800.
+- Taśma NIE zawiera jako kopii dyskowych: V, charsetów 2-5, Y, Z, H, R,
+  F, G, G1, BOOT, Q, U ani programów-imion. Ogon dyskowego 6.PRG
+  (ładowanie z dysku) jest na taśmie zneutralizowany wypełnieniem $3A.
+- Różnice taśma vs pliki dyskowe (obraz vs org_prg): W, J, S, X, M, O, P,
+  L, 1 — bajt-w-bajt identyczne. I (8 B), T (8 B), K (11 B), N (4 B),
+  A (15 B) — wyłącznie bajty inicjowane/self-patchowane w runtime
+  (pliki dyskowe mają placeholdery $00; kod identyczny). 6.PRG: głowa
+  [0:$1780] identyczna, ogon 436/535 B inny (wypełnienie $3A zamiast kodu
+  ładowania z dysku). Części taśmowe można wyciąć z `tape_image.bin`
+  pod adresami powyżej (np. 6.PRG-taśma ≠ dyskowy od $1F81).
