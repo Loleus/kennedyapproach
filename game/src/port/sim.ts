@@ -25,9 +25,11 @@ const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'C
 //  - Game mode: the main loop is gated by the $8121 countdown (loaded
 //    from word32 at $26F1, IRQ-decremented at $837B, tested at $30E3
 //    against 2*word5). With word5 ~ 0 the gate opens after word32
-//    IRQs ~= 2 s real time; the game clock then advances +2 s per
-//    tick, i.e. in real time — exactly as the manual states ("the
-//    passage of time in the simulation is measured in real-time").
+//    IRQs ~= 2 s real time per engine pass. The port uses a 1 s tick
+//    with the clock advancing +1 s per tick — also real time (as the
+//    manual states, "the passage of time in the simulation is
+//    measured in real-time") but showing every second, and aircraft
+//    speeds halved per tick so their px/s match the engine pass.
 //    At this rate a jet (1 b-unit/tick, 8 b-units per grid dot) covers
 //    ~3.8 dots/min ~= the manual's 4 miles/min (light 2, Concorde 8).
 //  - Demo mode and SPACE-turbo both skip the gate ($26F1 is bypassed
@@ -36,9 +38,9 @@ const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'C
 //    IRQs (the $4695 waits inside the pass), latch $852A at PAL
 //    985248 Hz (T.PRG $8328) => 5*34090/985248 s ~= 173 ms per tick.
 //    Measured in the demo: clock +2 s and aircraft move every 5 IRQs.
-const TICK_S = 2.0; // game-mode tick: real-time (clock +2s per tick)
-const TURBO_TICK_S = 5 * 0x852A / 985248; // demo / SPACE-turbo tick ~= 173 ms
-const CLOCK_PER_TICK = 2; // game seconds per tick
+const TICK_S = 1.0; // game-mode tick: 1 s real time (clock +1s per tick)
+const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo tick ~= 173 ms
+const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
 
 // ---------------- radar ----------------
@@ -52,10 +54,11 @@ export interface Aircraft {
   turnAcc: number; // b-units travelled toward the next 45° turn step
 }
 
-// Speeds in b-units per engine tick (manual: light planes 2, jets 4,
+// Speeds in b-units per 1 s tick (manual: light planes 2, jets 4,
 // Concorde 8 miles per minute; 1 grid dot = 8 b-units). The engine
-// measures the jet at exactly 1 b-unit/tick, so ratios give 0.5/1/2.
-const AC_SPEEDS: Record<string, number> = { LIGHT: 0.5, JET: 1.0, CONCORDE: 2.0 };
+// measures the jet at exactly 1 b-unit per 2 s pass, so at a 1 s tick
+// the ratios give 0.25/0.5/1.0. (TYPE_KTS below stays 120/240/480.)
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.25, JET: 0.5, CONCORDE: 1.0 };
 // manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
 export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
 
@@ -275,12 +278,12 @@ export class KennedyRadar {
       const r = spec.hd * Math.PI / 180;
       const dx = Math.sin(r), dy = -Math.cos(r); // movement dir (x += sin, y -= cos)
       let x = spec.x, y = spec.y;
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 400; i++) {
         const top = y - trim - 5;
         if (x + 24 <= 0 || x >= 320 || top + 7 <= 0 || top >= 200) break;
-        x -= dx * 8; y -= dy * 8;
+        x -= dx * 2; y -= dy * 2;
       }
-      const extra = Math.random() * 40;
+      const extra = Math.random() * 4;
       x -= dx * extra; y -= dy * extra;
       const c = { x: x + 12, y: y - trim - 2 };
       const clear = this.aircraft.every(a => {
@@ -355,15 +358,16 @@ export class KennedyRadar {
     this.msgT -= dt;
     this.animT += dt;
     this.tickAcc += dt;
-    // demo (attract) and SPACE-turbo skip the $8121 gate: 5-IRQ tick
-    const period = (this.demo || this.turbo) ? TURBO_TICK_S : TICK_S;
+    // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
+    // at normal game pace in the port)
+    const period = this.turbo ? TURBO_TICK_S : TICK_S;
     while (this.tickAcc >= period) {
       this.tickAcc -= period;
       this.stepTick();
     }
   }
 
-  // one engine tick: clock +2 game-seconds, aircraft move
+  // one engine tick: clock +1 game-second, aircraft move
   stepTick(): void {
     this.clockSec += CLOCK_PER_TICK;
     this.spawnT -= CLOCK_PER_TICK;
