@@ -193,6 +193,7 @@ export class KennedyRadar {
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
   spawnT = 4;
+  spawnedTotal = 0; // successful spawns (first two of a shift are inbound)
   skill: number;
   demo: boolean;
   paused = false;
@@ -269,10 +270,17 @@ export class KennedyRadar {
     const concordeP = this.airport.code === 'NYC' ? 0.25 : 0.08;
     const type = roll < 0.15 ? 'LIGHT' : roll < 0.15 + concordeP ? 'CONCORDE' : 'JET';
     const alt = SPAWN_ALT_FT;
-    const destIsAirport = Math.random() < 0.45;
+    // the first aircraft of a shift FLY IN from behind the scope
+    // edge (inbound through a border gate) — never a departure
+    // popping in at the apron as the first thing on screen
+    const destIsAirport = this.spawnedTotal < 2 || Math.random() < 0.45;
     const gate = board.gates[(Math.random() * board.gates.length) | 0];
-    const routeIn = board.routes[gate.label];
+    let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return;
+    {
+      const bd = (p: [number, number]) => Math.min(p[0], 320 - p[0], p[1] - 40, 200 - p[1]);
+      if (bd(routeIn[routeIn.length - 1]) < bd(routeIn[0])) routeIn = [...routeIn].reverse();
+    }
     // inbound: gate -> airport along the corridor; outbound: reverse
     const route: [number, number][] = (destIsAirport ? routeIn : [...routeIn].reverse())
       .map(p => [p[0], p[1]] as [number, number]);
@@ -346,8 +354,17 @@ export class KennedyRadar {
     // taxi out to the threshold before the takeoff roll (stepTick
     // TAXI_OUT/TAKEOFF ground states)
     const apG = this.airport.airport;
-    const startPt: [number, number] = destIsAirport ? start
-      : apG.vertical ? [apG.x + 16, apG.y + 17] : [apG.x, apG.y + 17 + 16];
+    let startPt: [number, number];
+    if (destIsAirport) {
+      // start beyond the gate, off-screen, so the aircraft flies
+      // in from behind the scope edge instead of popping in at
+      // the gate point inside the scope
+      const [gx, gy] = route[0], [nx, ny] = route[1];
+      const gl = Math.hypot(nx - gx, ny - gy) || 1;
+      startPt = [gx - ((nx - gx) / gl) * 26, gy - ((ny - gy) / gl) * 26];
+    } else {
+      startPt = apG.vertical ? [apG.x + 16, apG.y + 17] : [apG.x, apG.y + 17 + 16];
+    }
     // keep the entry point clear so arrivals never rear-end each other
     // at the gate / airport (generator retries next tick)
     // spawn gating: 30 px around the runway threshold (as before the
@@ -407,6 +424,7 @@ export class KennedyRadar {
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
     });
+    this.spawnedTotal++;
   }
 
   say(msg: string, dur = 1.8): void { this.msg = msg; this.msgT = dur; }
