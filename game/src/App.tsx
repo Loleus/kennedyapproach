@@ -420,6 +420,18 @@ export default function App() {
     pollHud();
   };
 
+  // plain-language aircraft state for the traffic/control windows
+  // (so it is always clear what a selected aircraft is doing now)
+  const acState = (a: Aircraft): string =>
+    a.state === 'ROLLOUT' ? 'ROLLOUT' :
+    a.state === 'TAXI' ? 'TAXIING' :
+    a.state === 'TAXI_OUT' ? 'TAXIING OUT' :
+    a.state === 'TAKEOFF' ? 'TAKEOFF' :
+    a.state === 'LANDING' ? 'LANDING' :
+    a.holding ? 'HOLDING' :
+    a.landing ? 'ON APPROACH' :
+    a.mode === 'MANUAL' ? 'MANUAL (VECTORING)' :
+    (a.destIsAirport ? 'ENROUTE ↓' : 'ENROUTE ↑');
   const sel = hud?.aircraft.find((a) => a.id === hud.selectedId) ?? null;
   const radar = radarRef.current;
 
@@ -522,7 +534,7 @@ export default function App() {
                 <span className="ac-type">{a.type}</span>
                 <span className="ac-alt">{Math.round(a.alt)}ft</span>
                 <span className="ac-hd">{String(Math.round(a.hd)).padStart(3, '0')}°</span>
-                <span className="ac-dest">{a.destIsAirport ? RADARS[airportIdx].code : 'EXIT'}</span>
+                <span className="ac-dest">{a.destIsAirport ? RADARS[airportIdx].code : 'EXIT'} · {acState(a)}</span>
               </button>
             ))}
           </div>
@@ -553,6 +565,7 @@ export default function App() {
                 <br />
                 HDG {String(Math.round(sel.hd)).padStart(3, '0')}° → {String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0')}°
                 · ALT {Math.round(sel.alt)}ft → {Math.round(sel.cmdAlt ?? sel.alt)}ft
+                <br />STATE: {acState(sel)}
               </span>
             </div>
             <div className="ctl-label">HEADING</div>

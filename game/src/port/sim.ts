@@ -126,6 +126,17 @@ function msgCode(ch: string): number {
 const DETAIL_PATS = Uint8Array.from(BD.sprites.O);
 const SLED = Uint8Array.from(BD.sprites.sled);
 const SLED_BASE = 0x8FB0;
+// Deviation (user report: "junk" on the trail at high altitudes):
+// the engine reads trail bytes at $902D-2*rows, so above ~7500 ft
+// (rows>14) it stamps K.PRG code bytes as pattern.  Extend the
+// period-6 sled table ($9011) periodically below its start so the
+// trail stays a clean dotted shadow at every altitude.  Rows<=14
+// (ptr>=$9011) remain byte-identical to the original.
+{
+  const perOff = 0x9011 - SLED_BASE;
+  const per = SLED.slice(perOff, perOff + 6);
+  for (let i = 0; i < perOff; i++) SLED[i] = per[((i - perOff) % 6 + 6) % 6];
+}
 
 // altitude byte b2: 16 units per 1000 ft (engine: +2 b2/tick at jet
 // speed = 1000 ft per grid dot) -> b2 = alt/62.5 (80 = 5000 ft entry).
@@ -162,6 +173,7 @@ const STATIONS: Record<string, Record<number, Station>> = {
   FTW: {3:{x:305,y:100,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:233,y:161,col:7,ex:0,ey:0,prio:1,mc:0}, 5:{x:185,y:121,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:82,y:162,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:146,y:162,col:1,ex:0,ey:0,prio:1,mc:0}},
   DEN: {3:{x:305,y:148,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:185,y:193,col:7,ex:0,ey:0,prio:1,mc:0}},
   DCA: {3:{x:65,y:209,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:265,y:137,col:7,ex:0,ey:0,prio:1,mc:0}, 5:{x:249,y:201,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:66,y:138,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:130,y:138,col:1,ex:0,ey:0,prio:1,mc:0}},
+  NYC: {3:{x:305,y:100,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:249,y:193,col:7,ex:0,ey:0,prio:1,mc:0}, 5:{x:105,y:153,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:130,y:194,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:194,y:194,col:1,ex:0,ey:0,prio:1,mc:0}},
 };
 
 export class KennedyRadar {
@@ -257,11 +269,25 @@ export class KennedyRadar {
     const route: [number, number][] = (destIsAirport ? routeIn : [...routeIn].reverse())
       .map(p => [p[0], p[1]] as [number, number]);
     const start = route[0];
+    // departures appear at the apron/terminal (not mid-runway) and
+    // taxi out to the threshold before the takeoff roll (stepTick
+    // TAXI_OUT/TAKEOFF ground states)
+    const apG = this.airport.airport;
+    const startPt: [number, number] = destIsAirport ? start
+      : apG.vertical ? [apG.x + 16, apG.y + 17] : [apG.x, apG.y + 17 + 16];
     // keep the entry point clear so arrivals never rear-end each other
     // at the gate / airport (generator retries next tick)
-    const busy = this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30);
+    // spawn gating: 30 px around the runway threshold (as before the
+    // taxi-out change) — the wide check must NOT sit on the apron
+    // point, which lies under the final-approach path and starved
+    // spawns — plus a tight 16 px apron check against other ground
+    // movements so two departures never overlap on the apron
+    const busy = this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30)
+      || (!destIsAirport && this.aircraft.some(a =>
+           (a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') &&
+           Math.hypot(a.x + 12 - startPt[0], a.y - startPt[1]) <= 16));
     if (busy) return;
-    const x = start[0] - 12, y = start[1]; // record ground point (b0*2, b1)
+    const x = startPt[0] - 12, y = startPt[1]; // record ground point (b0*2, b1)
     // initial heading toward a point 24px along the route (the first
     // waypoints can be a 1px jog — aiming at it swings slow types
     // wide off the corridor line right at spawn)
@@ -277,6 +303,8 @@ export class KennedyRadar {
       acc += segLen;
     }
     const hd = (Math.atan2(hx - start[0], -(hy - start[1])) * 180 / Math.PI + 360) % 360;
+    const hdInit = destIsAirport ? hd
+      : ((((Math.round((((Math.atan2(apG.x - startPt[0], -((apG.y + 17) - startPt[1])) * 180 / Math.PI + 360) % 360)) / 45)) % 8) + 8) % 8) * 45;
     // Entry altitudes (manual + DM=1 spawn records): arrivals enter
     // at 5000 ft (b2=80) from the gates; departures lift off the
     // runway AT the airport (record A: b2=2 = 125 ft just airborne
@@ -299,10 +327,10 @@ export class KennedyRadar {
       // airport — inbound: gate -> airport; outbound: airport -> gate
       orig: destIsAirport ? gate.label : this.airport.code,
       dest: destIsAirport ? this.airport.code : gate.label,
-      destIsAirport, x, y, hd,
+      destIsAirport, x, y, hd: hdInit,
       alt: spawnAlt,
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt,
-      state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
+      state: destIsAirport ? 'INBOUND' : 'TAXI_OUT',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, landing: false, rollT: 0,
     });
@@ -402,15 +430,34 @@ export class KennedyRadar {
             // around the final-approach fix (a 180° reversal down the
             // airway throws the plane ~40 px off the line for minutes)
             if (!a.destIsAirport) break;
-            const C = a.route[a.route.length - 2];
-            const P = a.route[a.route.length - 1];
-            const a0 = Math.atan2(P[1] - C[1], P[0] - C[0]);
-            const vx = Math.sin(a.hd * Math.PI / 180), vy = -Math.cos(a.hd * Math.PI / 180);
-            const sgn = (-Math.sin(a0)) * vx + Math.cos(a0) * vy >= 0 ? 1 : -1;
+            const pts = a.route;
+            const closedLoop = pts.length > 2 &&
+              Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 3;
+            let Cc: [number, number], a0: number, sgn: number;
+            if (closedLoop) {
+              // already on a hold oval: rebuild around its centroid so
+              // the oval stays centred instead of walking away with
+              // every lap (the old code centred on a perimeter point)
+              const core = pts.slice(0, pts.length - 1);
+              Cc = [core.reduce((sm, p) => sm + p[0], 0) / core.length,
+                    core.reduce((sm, p) => sm + p[1], 0) / core.length];
+              const ang = (p: [number, number]) => Math.atan2(p[1] - Cc[1], p[0] - Cc[0]);
+              a0 = ang(pts[0]);
+              let dth = ang(pts[1]) - a0;
+              while (dth > Math.PI) dth -= 2 * Math.PI;
+              while (dth < -Math.PI) dth += 2 * Math.PI;
+              sgn = dth >= 0 ? 1 : -1;
+            } else {
+              Cc = pts[pts.length - 2];
+              const P = pts[pts.length - 1];
+              a0 = Math.atan2(P[1] - Cc[1], P[0] - Cc[0]);
+              const vx = Math.sin(a.hd * Math.PI / 180), vy = -Math.cos(a.hd * Math.PI / 180);
+              sgn = (-Math.sin(a0)) * vx + Math.cos(a0) * vy >= 0 ? 1 : -1;
+            }
             const oval: [number, number][] = [];
             for (let k = 0; k <= 10; k++) {
               const th = a0 + sgn * k * (Math.PI * 2 / 10);
-              oval.push([C[0] + 30 * Math.cos(th), C[1] + 18 * Math.sin(th)]);
+              oval.push([Cc[0] + 30 * Math.cos(th), Cc[1] + 18 * Math.sin(th)]);
             }
             a.route = oval; a.holding = true; a.routeDir = 1; a.wp = 1;
             break;
@@ -486,12 +533,48 @@ export class KennedyRadar {
         a.cmdAlt = d < 26 && axDiff < 45 ? 0 : d <= 55 ? 500 : 1500;
       }
       let topNow = a.y - 5;
-      if (a.state === 'ROLLOUT' || a.state === 'TAXI') {
-        // ground movement after touchdown: decelerating rollout
-        // down the runway axis, then a right turn off the runway
-        // and a short taxi clear (completion counts at taxi-off)
+      if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
+        // ground movement: after touchdown a decelerating rollout
+        // down the runway axis, a right turn off and a short taxi
+        // clear (completion counts at taxi-off); departures taxi
+        // out from the apron to the threshold, then accelerate
+        // down the runway and rotate into the climb (alt 125 ft,
+        // the original departure spawn record)
         a.rollT++;
-        if (a.state === 'ROLLOUT') {
+        if (a.state === 'TAXI_OUT') {
+          const tx = ap.x, ty = ap.y + 17;
+          const ang = (Math.atan2(tx - (a.x + 12), -(ty - a.y)) * 180 / Math.PI + 360) % 360;
+          a.hd = ((Math.round(ang / 45)) % 8) * 45;
+          const uG = a.speed * 4;
+          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
+          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
+          if (Math.hypot(tx - (a.x + 12), ty - a.y) < 7) {
+            a.state = 'TAKEOFF'; a.rollT = 0;
+            const r0 = a.route[1] ?? a.route[0];
+            const toR = (Math.atan2(r0[0] - ap.x, -(r0[1] - (ap.y + 17))) * 180 / Math.PI + 360) % 360;
+            a.hd = Math.abs(((toR - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+          }
+        } else if (a.state === 'TAKEOFF') {
+          const uG = a.speed * (3 + a.rollT);
+          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
+          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
+          // rotate just past the threshold (2-tick roll): a long
+          // roll along the runway axis sends the climbing departure
+          // down the extended centreline where arrivals fly final —
+          // demo A/B showed doubled midairs from that geometry
+          if (a.rollT >= 2) {
+            a.state = 'OUTBOUND'; a.alt = 125;
+            // head straight for the first enroute waypoint at
+            // rotation (the pre-taxi-out spawn did exactly this):
+            // droning along the extended centreline while the
+            // ROUTE turn rate catches up put the climbing departure
+            // into the arrival stream (demo A/B midairs)
+            const r1 = a.route[1] ?? a.route[0];
+            const ang1 = (Math.atan2(r1[0] - (a.x + 12), -(r1[1] - a.y)) * 180 / Math.PI + 360) % 360;
+            a.hd = ((Math.round(ang1 / 45)) % 8) * 45;
+            a.turnAcc = 0;
+          }
+        } else if (a.state === 'ROLLOUT') {
           const uG = a.speed * Math.max(2, 6 - a.rollT);
           a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
           a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
@@ -560,7 +643,7 @@ export class KennedyRadar {
           this.say(`${csT},LANDING!`, 3);
         }
         else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
-      } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
+      } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       }
@@ -577,7 +660,7 @@ export class KennedyRadar {
       for (let j = i + 1; j < this.aircraft.length; j++) {
         const a = this.aircraft[i], b = this.aircraft[j];
         if (a.state === 'DONE' || b.state === 'DONE') continue;
-        if (a.state === 'ROLLOUT' || a.state === 'TAXI' || b.state === 'ROLLOUT' || b.state === 'TAXI') continue; // ground ops: no airborne conflicts
+        if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF' || b.state === 'ROLLOUT' || b.state === 'TAXI' || b.state === 'TAXI_OUT' || b.state === 'TAKEOFF') continue; // ground ops: no airborne conflicts
         const ca = iconCenter(a), cb = iconCenter(b);
         // separation in grid dots (manual: <3 mi apart at <1000 ft apart
         // is a conflict); 1 dot = 16 px horizontally, 8 px vertically
@@ -697,7 +780,11 @@ export class KennedyRadar {
       this.barValue(0, sel.callsign);
       this.barValue(1, sel.orig);
       this.barValue(2, sel.dest);
-      this.barValue(3, String(Math.round(sel.alt / 100) * 100));
+      // ALT field follows the ordered altitude IMMEDIATELY while
+      // commanding (mouse drag / buttons), not only once the
+      // aircraft has climbed/descended to it
+      const barAlt = this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt;
+      this.barValue(3, String(Math.round(barAlt / 100) * 100));
     } else {
       // nothing selected: the value fields are blank (tape PNG evidence)
       this.barValue(0, ''); this.barValue(1, ''); this.barValue(2, ''); this.barValue(3, '');
@@ -745,12 +832,30 @@ export class KennedyRadar {
         if (commanding) {
           const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
           this.stampIcon(ARROW_TABLE, b3c * 42, zB5, zB7g, 7, 3);
+          // Deviation (explicit user requirement): the arrow must
+          // NOT be purple.  Live VC64 colorRAM dumps prove the map
+          // cells carry color 4, so the solid arrow bits (11 pairs)
+          // render purple in the original engine; force the glyph
+          // cells' color nibble to white (1) while commanding so
+          // the arrow stamps white like the aircraft glyph.
+          const c0 = Math.max(0, Math.floor(zB5 / 8)), c1 = Math.min(39, Math.floor((zB5 + 23) / 8));
+          const r0 = Math.max(0, Math.floor(zB7g / 8)), r1 = Math.min(24, Math.floor((zB7g + 6) / 8));
+          for (let cy2 = r0; cy2 <= r1; cy2++) for (let cx2 = c0; cx2 <= c1; cx2++) this.color[cy2 * 40 + cx2] = 1;
         } else {
           this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
         }
       }
-      if (trimCmd >= 2) {
-        const rows = trimCmd - 1;
+      // Trail length follows the SAME altitude as the glyph anchor:
+      // the commanded altitude only while commanding (the arrow
+      // floats at the ordered altitude and its trail reaches the
+      // ground point); in normal flight the actual altitude.  (It
+      // previously used trimCmd unconditionally, so any plane with
+      // a pending order trailed to the ORDERED altitude — e.g. a
+      // departure at 125 ft with cruise ordered dangled a 29-row
+      // column below its ground point: the "junk" under sprites.)
+      const trimTrail = commanding ? trimCmd : trim;
+      if (trimTrail >= 2) {
+        const rows = trimTrail - 1;
         const off = (0x902D - 2 * rows) - SLED_BASE;
         if (off >= 0) this.stampIcon(SLED, off, zB5 + 8, zB7g + 7, rows, 1);
       }
@@ -780,7 +885,7 @@ export class KennedyRadar {
       id: sel ? sel.callsign : '',
       orig: sel ? sel.orig : '',
       dest: sel ? sel.dest : '',
-      alt: sel ? String(Math.round(sel.alt / 100) * 100) : '',
+      alt: sel ? String(Math.round((this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt) / 100) * 100) : '',
       msg: this.msgT > 0 ? this.msg : '',
     };
   }
@@ -805,7 +910,9 @@ export class KennedyRadar {
       const trim = trimOfAlt(this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt); // rect follows the arrow while commanding
       const zB5 = Math.round(sel.x / 2) * 2;
       const zB7 = Math.round(sel.y) - trim - 5;
-      cursorOn = zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
+      // while FIRE is held (mouse-drag command entry) the frame
+      // disappears and only the arrow glyph shows (user requirement)
+      cursorOn = this.fireBaseHd === null && zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
       cx = zB5 + 4 + 24;
       cy = zB7 - 1 + 51;
     } else if (this.cursorFree) {
