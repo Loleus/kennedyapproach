@@ -249,36 +249,9 @@ export default function App() {
       offCtx.putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
-      // Status bar in the original layout/colours (from the C64 dumps):
-      // yellow-on-blue clock box top-left, white ID:/ORIG:/DEST:/ALT:
-      // labels with black values at right, blue radio-message strip
-      // below the bar. No invented text.
-      if (phaseRef.current === 'radar' && r) {
-        const sb = r.statusBar();
-        const cell = canvas.width / 40;
-        ctx.save();
-        ctx.font = `700 ${Math.round(cell * 0.95)}px "Courier New", ui-monospace, monospace`;
-        ctx.textBaseline = 'top';
-        const at = (text: string, col: number, row: number) => {
-          for (let i = 0; i < text.length; i++) ctx.fillText(text[i], (col + i) * cell + 3, row * cell + 3);
-        };
-        ctx.fillStyle = '#2e2bb9'; // C64 blue clock box, cols 0-7 row 0
-        ctx.fillRect(0, 0, 8 * cell, cell);
-        ctx.fillStyle = '#ecec70'; // yellow
-        at(sb.clock, 0, 0);
-        if (sb.demo) { at('- DEMO -', 0, 1); at('PRESS F7', 0, 2); }
-        ctx.fillStyle = '#ffffff'; // white labels, col 8
-        at('ID:', 8, 0); at('ORIG:', 8, 1); at('DEST:', 8, 2); at('ALT:', 8, 3);
-        ctx.fillStyle = '#000000'; // black values, col 13
-        at(sb.id, 13, 0); at(sb.orig, 13, 1); at(sb.dest, 13, 2); at(sb.alt, 13, 3);
-        if (sb.msg) { // blue radio strip just below the bar (row 4)
-          ctx.fillStyle = '#2e2bb9';
-          ctx.fillRect(0, 4 * cell, canvas.width, cell);
-          ctx.fillStyle = '#ffffff';
-          at(sb.msg, 0, 4);
-        }
-        ctx.restore();
-      }
+      // The status bar (clock, labels, values, - DEMO -, radio strip) is
+      // rendered into the bitmap itself by prepareFrame() with the
+      // original X.PRG charset glyphs — no canvas overlay.
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

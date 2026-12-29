@@ -76,7 +76,9 @@ class KACPU(BaseCPU):
     def _illegal(self, op, *args):
         if op in JAMS:
             return                        # JAM = NOP
-        raise Exception(f'unimpl opcode ${op:02X}')
+        # fall back to the base CPU's illegal-opcode table (the engine
+        # executes some of them, e.g. ISB abs,X, on certain paths)
+        return super()._illegal(op, *args)
 
     def step(self):
         # CIA Timer A countdown (2 cycles per visible step approximation)
