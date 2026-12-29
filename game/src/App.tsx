@@ -454,7 +454,7 @@ export default function App() {
         onPointerUp={onCanvasPointerUp}
         onPointerCancel={onCanvasPointerUp}
         onWheel={onCanvasWheel}
-        style={{ cursor: phase === 'radar' ? 'none' : 'default' }}
+        style={{ cursor: 'default' }}
         onContextMenu={(e) => e.preventDefault()}
       />
 
