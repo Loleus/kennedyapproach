@@ -9,11 +9,11 @@ import type { VicRegs, SpriteReg } from './vic';
 
 export { RADARS };
 
-const SPAWN_INTERVAL = [22, 16, 12, 9, 6.5];
-const MAX_AC = [4, 5, 6, 7, 8];
+const SPAWN_INTERVAL = [32, 24, 18, 13, 10];
+const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
-const CLOCK_RATE = 10; // game-seconds per real second
+const CLOCK_RATE = 5; // game-seconds per real second
 
 // ---------------- radar ----------------
 export interface Aircraft {
@@ -22,7 +22,15 @@ export interface Aircraft {
   cmdHd: number | null; cmdAlt: number | null; state: string;
 }
 
-const AC_SPEEDS: Record<string, number> = { LIGHT: 9, PROP: 13, JET: 18, CONCORDE: 24 };
+const AC_SPEEDS: Record<string, number> = { LIGHT: 4.5, PROP: 6.5, JET: 9, CONCORDE: 12 };
+
+// Aircraft markers: original sprite shapes (bank + ptr*64) by type.
+const TYPE_MARKER: Record<string, { ptr: number; col: number }> = {
+  LIGHT: { ptr: 0x2B, col: 1 },    // white dots
+  PROP: { ptr: 0x23, col: 3 },     // cyan diamond
+  JET: { ptr: 0x27, col: 7 },      // yellow plane glyph
+  CONCORDE: { ptr: 0x27, col: 1 }, // white plane glyph
+};
 
 export class KennedyRadar {
   airport: RadarAirport;
@@ -112,12 +120,12 @@ export class KennedyRadar {
       // turn toward target heading
       const tHd = a.cmdHd !== null ? a.cmdHd : a.hd;
       let diff = ((tHd - a.hd + 540) % 360) - 180;
-      const turn = 55 * dt;
+      const turn = 30 * dt;
       a.hd = (a.hd + Math.max(-turn, Math.min(turn, diff)) + 360) % 360;
       // altitude toward target
       const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
       const dAlt = tAlt - a.alt;
-      a.alt += Math.max(-600 * dt, Math.min(600 * dt, dAlt));
+      a.alt += Math.max(-300 * dt, Math.min(300 * dt, dAlt));
       // move
       const r = a.hd * Math.PI / 180;
       a.x += Math.sin(r) * a.speed * dt;
@@ -219,28 +227,34 @@ export class KennedyRadar {
       this.bmpText(10, 1, `ORIG: ${sel.orig}`, 0);
       this.bmpText(10, 2, `DEST: ${sel.destIsAirport ? this.airport.code : 'EXIT'} ${hdTxt}`, 0);
       this.bmpText(10, 3, `ALT:  ${altTxt}${sel.cmdAlt !== null && Math.round(sel.cmdAlt) !== Math.round(sel.alt) ? '>' : ' '}`, 0);
-      // selection box
-      const x0 = Math.round(sel.x) - 8, x1 = x0 + 15, y0 = Math.round(sel.y) - 8, y1 = y0 + 15;
-      for (let x = x0; x <= x1; x++) { this.setPair(x, y0, 3); this.setPair(x, y1, 3); }
-      for (let y = y0; y <= y1; y++) { this.setPair(x0, y, 3); this.setPair(x1, y, 3); }
-      for (let cy = (y0 >> 3); cy <= (y1 >> 3); cy++)
-        for (let cx = (x0 >> 3); cx <= (x1 >> 3); cx++)
-          if (cx >= 0 && cx < 40 && cy >= 4 && cy < 25) this.color[cy * 40 + cx] = 1;
+      // selection cursor is sprite 0 (single rectangle, see sprites())
     }
-    // sprite ptrs: all aircraft use sprite-0 shape (blip)
-    const blipPtr = this.clean[this.screenBase + 0x3F8];
-    for (let i = 0; i < 8; i++) this.work[this.screenBase + 0x3F8 + i] = blipPtr;
+    // sprite ptrs: sprite 0 keeps dump ptr 0xFD (selection rectangle);
+    // sprites 1..7 get per-type aircraft markers
+    for (let i = 0; i < 7; i++) {
+      const a = this.aircraft[i];
+      if (a) this.work[this.screenBase + 0x3F8 + 1 + i] = (TYPE_MARKER[a.type] ?? TYPE_MARKER.JET).ptr;
+    }
   }
 
   sprites(): SpriteReg[] {
+    const off: SpriteReg = { x: 0, y: 0, on: false, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 };
     const out: SpriteReg[] = [];
-    for (let i = 0; i < 8; i++) {
+    // sprite 0: THE selection rectangle (original ptr 0xFD shape) — one only,
+    // sitting on the selected aircraft
+    const sel = this.selected();
+    out.push(sel
+      ? { x: Math.round(sel.x) + 20, y: Math.round(sel.y) + 53, on: true, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }
+      : { ...off });
+    // sprites 1..7: aircraft markers (plane glyphs by type)
+    for (let i = 0; i < 7; i++) {
       const a = this.aircraft[i];
-      if (!a) { out.push({ x: 0, y: 0, on: false, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }); continue; }
+      if (!a) { out.push({ ...off }); continue; }
+      const m = TYPE_MARKER[a.type] ?? TYPE_MARKER.JET;
       out.push({
         x: Math.round(a.x) + 24, y: Math.round(a.y) + 51, on: true,
         mc: false, ex: false, ey: false, prio: false,
-        col: a.id === this.selectedId ? 1 : 3, c1: 11, c2: 12,
+        col: m.col, c1: 11, c2: 12,
       });
     }
     return out;
