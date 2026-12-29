@@ -70,6 +70,7 @@ export class KennedyRadar {
   spawnT = 4;
   skill: number;
   demo: boolean;
+  entryPoints: { x: number; y: number }[] = [];
   paused = false;
   msg = ''; msgT = 0;
   stats = { landings: 0, crashes: 0, conflictMin: 0, delayMin: 0 };
@@ -97,6 +98,11 @@ export class KennedyRadar {
         }
       }
     }
+    // Sector entry points = centres of the static plane icons erased
+    // above (aircraft enter/exit the sector at these map positions).
+    this.entryPoints = (ICON_RECTS[airport.code] ?? []).map(([x0, y0, x1, y1]) => ({
+      x: ((x0 + x1) / 2) * 8 + 4, y: ((y0 + y1) / 2) * 8 + 4,
+    }));
     for (let i = 0; i < 3; i++) this.spawn();
   }
 
@@ -105,20 +111,21 @@ export class KennedyRadar {
   spawn(): void {
     if (this.aircraft.length >= MAX_AC[this.skill - 1]) return;
     const ap = this.airport.airport;
-    const inbound = Math.random() < 0.75;
-    const edge = (Math.random() * 4) | 0;
-    let x = 0, y = 0;
-    if (edge === 0) { x = Math.random() * 320; y = -6; }
-    else if (edge === 1) { x = 326; y = 30 + Math.random() * 170; }
-    else if (edge === 2) { x = Math.random() * 320; y = 206; }
-    else { x = -6; y = 30 + Math.random() * 170; }
-    let hd: number;
-    if (inbound) {
-      const toAp = (Math.atan2(ap.x - x, -(ap.y - y)) * 180 / Math.PI + 360) % 360;
-      hd = (toAp + (Math.random() * 90 - 45) + 360) % 360;
-    } else {
-      hd = (Math.atan2(160 - x, -(100 - y)) * 180 / Math.PI + 360) % 360;
+    // Aircraft enter at a map entry point and fly straight in toward
+    // the airport (75%) or straight out of the sector (25%).
+    let ep = this.entryPoints[(Math.random() * this.entryPoints.length) | 0];
+    if (!ep) ep = { x: ap.x, y: ap.y };
+    for (let tries = 0; tries < 4; tries++) {
+      if (!this.aircraft.some(a => Math.hypot(a.x - ep.x, a.y - ep.y) < 26)) break;
+      ep = this.entryPoints[(Math.random() * this.entryPoints.length) | 0] ?? ep;
     }
+    const inbound = Math.random() < 0.75;
+    const toAp = (Math.atan2(ap.x - ep.x, -(ap.y - ep.y)) * 180 / Math.PI + 360) % 360;
+    const hd = ((inbound ? toAp : toAp + 180) + (Math.random() * 12 - 6) + 360) % 360;
+    const r = hd * Math.PI / 180;
+    const back = Math.random() * 12 + (this.aircraft.some(a => Math.hypot(a.x - ep.x, a.y - ep.y) < 26) ? 34 : 0); // appear just before the entry point, fly through it
+    const x = ep.x - Math.sin(r) * back;
+    const y = ep.y + Math.cos(r) * back;
     const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
     const type = types[(Math.random() * types.length) | 0];
     const cs = AIRLINES[(Math.random() * AIRLINES.length) | 0] + String(100 + ((Math.random() * 900) | 0));
@@ -179,10 +186,10 @@ export class KennedyRadar {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       }
-      // leaving the sector
-      if (a.x < -10 || a.x > 330 || a.y < 24 || a.y > 210) {
-        if (a.state === 'OUTBOUND' && a.alt >= 2000) { this.stats.landings++; }
-        else if (a.state === 'INBOUND') { this.stats.delayMin += 2; this.say('DELAY'); }
+      // leaving the sector (fully off-screen only: aircraft cross the
+      // top status rows and exit at the edges — never vanish mid-map)
+      if (a.x < -18 || a.x > 338 || a.y < -14 || a.y > 214) {
+        if (a.state === 'INBOUND') this.stats.delayMin += 2;
         a.state = 'DONE';
       }
     }
