@@ -9,16 +9,25 @@ import { KennedyRadar, TYPE_KTS, type Aircraft } from './port/sim';
 import { renderFrame, W, H, type VicRegs } from './port/vic';
 import './App.css';
 
-const GS_BY_SKILL = [7, 8, 9, 10, 11];
-const SALARY_BY_SKILL = [8000, 18000, 22000, 26000, 32000];
-const SKILL_NAMES = ['Novice', 'Trainee Controller', 'Controller', 'Senior Controller', 'Master Controller'];
-const SHIFTS: string[][] = [
-  ['TRAINEE', 'TRAINEE', 'TRAINEE', 'TRAINEE'],
-  ['GRAVEYARD', 'GRAVEYARD', 'TRAINEE', 'TRAINEE'],
-  ['AFTERNOON', 'AFTERNOON', 'AFTERNOON', 'AFTERNOON'],
-  ['MORNING', 'MORNING', 'MORNING', 'MORNING'],
-  ['PRIME TIME', 'PRIME TIME', 'PRIME TIME', 'PRIME TIME'],
-];
+// 6.PRG BASIC career logic (l20 RK=1; DATA l31; airports l34;
+// offers l500-515; GS/SL l100/599ff):
+//   SK$(1..5)/T%(1..5) = TRAINEE 1h, GRAVEYARD 4h, AFTERNOON 13h,
+//   MORNING 8h, PRIME TIME 5h; AR$(1..5) = ATL, FTW, DEN, DCA, NYC
+//   (same order as RADARS).  GS = RK+6 (RK clamped to 5 for GS),
+//   salary SL = (RK+1)*6000/yr, paid SL/12 per month.
+//   Offers: M1=1 (RK>5: (RK-5)*2+1), M2=5 (RK<3: RK*2); the shift
+//   skill at airport I (1-based) is S1 = RK-INT((I+1)/2)+1.  RK=1
+//   offers only ATL/FTW TRAINEE — no all-airport unlocks.
+const SKILL_NAMES = ['TRAINEE', 'GRAVEYARD', 'AFTERNOON', 'MORNING', 'PRIME TIME'];
+const SHIFT_HOURS = [1, 4, 13, 8, 5];
+const gsOfRk = (rk: number) => Math.min(rk, 5) + 6;
+const salaryMoOfRk = (rk: number) => Math.floor(((rk + 1) * 6000) / 12);
+function offerSkill(rk: number, ap1: number): number | null {
+  const m1 = rk > 5 ? (rk - 5) * 2 + 1 : 1;
+  const m2 = rk < 3 ? rk * 2 : 5;
+  if (ap1 < m1 || ap1 > m2) return null;
+  return rk - Math.floor((ap1 + 1) / 2) + 1;
+}
 
 type Phase = 'title' | 'options' | 'offers' | 'radar' | 'eval';
 
@@ -112,7 +121,7 @@ export default function App() {
   const offRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<ImageData | null>(null);
   const radarRef = useRef<KennedyRadar | null>(null);
-  const planeDragRef = useRef<{ mode: 'hd' | 'alt'; startY: number; startAlt: number } | null>(null);
+  const planeDragRef = useRef<{ startX: number; startY: number } | null>(null);
   const wheelThrottleRef = useRef(0);
   const titleFrameRef = useRef(buildTitleFrame());
 
@@ -120,7 +129,11 @@ export default function App() {
   const phaseRef = useRef<Phase>('title');
   phaseRef.current = phase;
 
-  const [skill, setSkill] = useState(2);
+  const [rk, setRk] = useState(() => {
+    try { return Math.max(1, Math.min(7, parseInt(localStorage.getItem('ka_rk') || '1', 10) || 1)); }
+    catch { return 1; }
+  });
+  const [shiftSkill, setShiftSkill] = useState(1); // offer skill (1..5) of the current/last shift
   const [airportIdx, setAirportIdx] = useState(0);
   const [hud, setHud] = useState<HudSnap | null>(null);
   const [evalData, setEvalData] = useState<EvalData | null>(null);
@@ -203,8 +216,8 @@ export default function App() {
       if (e.code === 'Tab') { if (!e.repeat) r.cycleSelection(e.shiftKey ? -1 : 1); pollHud(); return; }
       if (!r.selected()) r.cycleSelection(1);
       switch (e.code) {
-        case 'ArrowLeft': case 'KeyA': r.turnSelected(-15); break;
-        case 'ArrowRight': case 'KeyD': r.turnSelected(15); break;
+        case 'ArrowLeft': case 'KeyA': r.turnSelected(-45); break;
+        case 'ArrowRight': case 'KeyD': r.turnSelected(45); break;
         case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
         case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
         case 'Space': r.turbo = true; if (!e.repeat) r.fireSelected(); break;
@@ -289,34 +302,48 @@ export default function App() {
   }, [closeWin, openWin]);
 
   const startRadar = useCallback((idx: number, demo: boolean) => {
-    const sk = demo ? 1 : skill;
+    const sk = demo ? 1 : (offerSkill(rk, idx + 1) ?? 1);
+    setShiftSkill(sk);
     radarRef.current = new KennedyRadar(RADARS[idx], sk, demo);
     setAirportIdx(idx);
     setEvalData(null);
     setPhase('radar');
     closeWin('welcome'); closeWin('options'); closeWin('offers'); closeWin('eval');
-    // control is ON the aircraft (click/drag = heading arrow, right-drag
-    // / wheel = altitude) — windows stay closed; toolbar can open them
+    // control is ON the aircraft: hold FIRE on a plane and drag
+    // (left/right = turn, up/down = altitude), release = transmit;
+    // wheel also steps altitude — windows stay closed; toolbar can open them
     requestAnimationFrame(pollHud);
-  }, [skill, closeWin, openWin, pollHud]);
+  }, [rk, closeWin, openWin, pollHud]);
 
   const endShift = useCallback(() => {
     const r = radarRef.current;
     if (!r) return;
-    const earned = Math.max(0, SALARY_BY_SKILL[skill - 1] + r.stats.landings * 250 - r.stats.crashes * 1000);
-    const verdict = r.stats.crashes === 0 && r.stats.landings > 0
-      ? 'EXCELLENT WORK !' : r.stats.crashes <= 1 ? 'GOOD WORK !' : "YOU'VE BEEN FIRED !";
+    // 6.PRG l599-622: FP=INT((delayMin+29)/30); fired if crashes>0 or
+    // conflict minutes >1 or FP>=45; pay = SL/12 + max(0, 100*(CP-FP))
+    // (the EL emergency-landings term has no port counterpart yet, =0);
+    // promotion if !fired, conflictMin<=30 and RK<7 -> RK+1; fired -> RK=1.
+    const fp = Math.floor((r.stats.delayMin + 29) / 30);
+    const fired = r.stats.crashes > 0 || r.stats.conflictMin > 1 || fp >= 45;
+    const earned = salaryMoOfRk(rk) + Math.max(0, 100 * (r.stats.landings - fp));
+    const verdict = fired ? "YOU'VE BEEN FIRED !" :
+      r.stats.crashes === 0 && fp === 0 && r.stats.conflictMin === 0
+        ? 'CONGRATULATIONS, NO ERRORS !' : 'GOOD WORK !';
+    const newRk = fired ? 1 : (r.stats.conflictMin <= 30 && rk < 7 ? rk + 1 : rk);
+    if (newRk !== rk) {
+      setRk(newRk);
+      try { localStorage.setItem('ka_rk', String(newRk)); } catch { /* ignore */ }
+    }
     setEvalData({
       landings: r.stats.landings, crashes: r.stats.crashes,
       conflictMin: r.stats.conflictMin, delayMin: r.stats.delayMin,
-      earned, verdict, airportName: RADARS[airportIdx].name, skill,
+      earned, verdict, airportName: RADARS[airportIdx].name, skill: shiftSkill,
     });
     radarRef.current = null;
     setHud(null);
     setPhase('eval');
     closeWin('aircraft'); closeWin('control'); closeWin('status');
     openWin('eval', centerPos(360, 300));
-  }, [skill, airportIdx, closeWin, openWin]);
+  }, [rk, shiftSkill, airportIdx, closeWin, openWin]);
 
   const backToTitle = useCallback(() => {
     radarRef.current = null;
@@ -335,10 +362,10 @@ export default function App() {
     openWin('options', centerPos(360, 320));
   }, [closeWin, openWin]);
 
-  // direct control ON the aircraft (no windows): pointer down on/near a
-  // plane selects it and starts aiming its heading arrow; dragging
-  // rotates the arrow (heading), releasing transmits (radio ack).
-  // Right-drag changes altitude pixels live; the wheel steps altitude.
+  // Joystick control ON the aircraft (no windows): press on a plane =
+  // FIRE held; drag left/right = turn (45° steps), up/down = climb/
+  // descend (500 ft steps); release = transmit (radio readback).
+  // The wheel steps altitude by 500 ft (and transmits).
   const canvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
     return { x: (e.clientX - rect.left) * W / rect.width, y: (e.clientY - rect.top) * H / rect.height };
@@ -352,15 +379,10 @@ export default function App() {
     const { x, y } = canvasPos(e);
     const pick = r.pickNearest(x, y);
     if (pick) r.select(pick);
-    const sel = r.selected();
-    if (!sel) { pollHud(); return; }
+    if (!r.selected()) { pollHud(); return; }
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
-    if (e.button === 2) {
-      planeDragRef.current = { mode: 'alt', startY: y, startAlt: sel.cmdAlt ?? sel.alt };
-    } else {
-      planeDragRef.current = { mode: 'hd', startY: y, startAlt: sel.alt };
-      r.aimSelected(x, y);
-    }
+    planeDragRef.current = { startX: x, startY: y };
+    r.beginFire(); // FIRE held on the aircraft
     pollHud();
   };
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -368,15 +390,14 @@ export default function App() {
     const d = planeDragRef.current;
     if (!r || !d) return;
     const { x, y } = canvasPos(e);
-    if (d.mode === 'hd') r.aimSelected(x, y);
-    else r.dragAltitudeSelected(d.startAlt + (d.startY - y) * 62.5); // 1 altitude px = 62.5 ft
+    r.fireDrag(x - d.startX, y - d.startY);
   };
   const onCanvasPointerUp = () => {
     const r = radarRef.current;
     const d = planeDragRef.current;
     planeDragRef.current = null;
     if (!r || !d) return;
-    r.fireSelected(); // release = transmit: radio ack in the message strip
+    r.endFire(); // release FIRE = transmit
     pollHud();
   };
   const onCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -386,6 +407,7 @@ export default function App() {
     if (now - wheelThrottleRef.current < 130) return;
     wheelThrottleRef.current = now;
     r.altitudeSelected(e.deltaY < 0 ? 500 : -500);
+    r.fireSelected();
     pollHud();
   };
 
@@ -430,19 +452,19 @@ export default function App() {
       </Win>
 
       {/* ---------- OPTIONS ---------- */}
-      <Win title="OPTIONS — SKILL LEVEL" state={wins.options} width={360}
+      <Win title="OPTIONS — CAREER RANK (RK)" state={wins.options} width={360}
         onFocus={() => focusWin('options')} onClose={() => backToTitle()}
         onMove={(x, y) => setWin('options', { x, y })}>
         <div className="skill-list">
-          {SKILL_NAMES.map((name, i) => (
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
             <button
-              key={i}
-              className={`skill-row ${skill === i + 1 ? 'on' : ''}`}
-              onClick={() => setSkill(i + 1)}
+              key={n}
+              className={`skill-row ${rk === n ? 'on' : ''}`}
+              onClick={() => { setRk(n); try { localStorage.setItem('ka_rk', String(n)); } catch { /* ignore */ } }}
             >
-              <span className="skill-num">{i + 1}</span>
-              <span className="skill-name">{name}</span>
-              <span className="skill-pay">GS {GS_BY_SKILL[i]} · ${SALARY_BY_SKILL[i].toLocaleString()}</span>
+              <span className="skill-num">{n}</span>
+              <span className="skill-name">Controller rank RK</span>
+              <span className="skill-pay">GS {gsOfRk(n)} · ${salaryMoOfRk(n).toLocaleString()}/mo</span>
             </button>
           ))}
         </div>
@@ -457,20 +479,25 @@ export default function App() {
       <Win title="JOB OFFERS" state={wins.offers} width={380}
         onFocus={() => focusWin('offers')} onClose={() => { closeWin('offers'); setPhase('options'); openWin('options', centerPos(360, 320)); }}
         onMove={(x, y) => setWin('offers', { x, y })}>
-        <p className="blurb">Pick your airport — click a card to start your shift right away.</p>
+        <p className="blurb">Offers depend on your rank RK {rk} (6.PRG l500-515) — airports not yet offered to you stay locked.
+        </p>
         <div className="offer-list">
-          {RADARS.map((ap, i) => (
-            <button key={ap.code} className="offer-card" onClick={() => startRadar(i, false)}>
-              <span className="offer-code">{ap.code}</span>
-              <span className="offer-main">
-                <span className="offer-name">{ap.name}</span>
-                <span className="offer-sub">
-                  {SHIFTS[skill - 1][i]} shift · GS {GS_BY_SKILL[skill - 1]} · ${SALARY_BY_SKILL[skill - 1].toLocaleString()}
+          {RADARS.map((ap, i) => {
+            const sk = offerSkill(rk, i + 1);
+            if (sk === null) return null; // not offered at this RK yet
+            return (
+              <button key={ap.code} className="offer-card" onClick={() => startRadar(i, false)}>
+                <span className="offer-code">{ap.code}</span>
+                <span className="offer-main">
+                  <span className="offer-name">{ap.name}</span>
+                  <span className="offer-sub">
+                    {SKILL_NAMES[sk - 1]} shift {SHIFT_HOURS[sk - 1]}h · GS {gsOfRk(rk)} · ${salaryMoOfRk(rk).toLocaleString()}/mo
+                  </span>
                 </span>
-              </span>
-              <span className="offer-go">FLY →</span>
-            </button>
-          ))}
+                <span className="offer-go">FLY →</span>
+              </button>
+            );
+          })}
         </div>
         <div className="btn-row">
           <button className="btn" onClick={() => { closeWin('offers'); setPhase('options'); openWin('options', centerPos(360, 320)); }}>← BACK</button>
@@ -528,11 +555,11 @@ export default function App() {
             </div>
             <div className="ctl-label">HEADING</div>
             <div className="btn-row tight">
-              <button className="btn" onClick={cmd((r) => r.turnSelected(-15))}>◀ 15°</button>
+              <button className="btn" onClick={cmd((r) => r.turnSelected(-45))}>◀ 45°</button>
               {[0, 45, 90, 135, 180, 225, 270, 315].map((d) => (
                 <button key={d} className="btn small" onClick={cmd((r) => r.setHeadingSelected(d))}>{d}°</button>
               ))}
-              <button className="btn" onClick={cmd((r) => r.turnSelected(15))}>15° ▶</button>
+              <button className="btn" onClick={cmd((r) => r.turnSelected(45))}>45° ▶</button>
             </div>
             <div className="ctl-label">ALTITUDE</div>
             <div className="btn-row tight">
@@ -559,7 +586,7 @@ export default function App() {
         onMove={(x, y) => setWin('status', { x, y })}>
         <div className="status-grid">
           <div><span className="k">AIRPORT</span><span className="v">{RADARS[airportIdx].name} ({RADARS[airportIdx].code})</span></div>
-          <div><span className="k">SKILL</span><span className="v">{skill} — {SKILL_NAMES[skill - 1]}</span></div>
+          <div><span className="k">RANK</span><span className="v">RK {rk} · GS {gsOfRk(rk)} · {SKILL_NAMES[shiftSkill - 1]}</span></div>
           <div><span className="k">CLOCK</span><span className="v mono big">{hud?.clock ?? '--:--:--'}</span></div>
           <div><span className="k">LANDED</span><span className="v good">{hud?.landings ?? 0}</span></div>
           <div><span className="k">CRASHES</span><span className="v bad">{hud?.crashes ?? 0}</span></div>

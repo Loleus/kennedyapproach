@@ -26,19 +26,19 @@ const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
 // flight are the entry gate / this airport, never another board's
 // airport.  Planes fly the printed color-7 corridors between them.
-// Engine tick (W.PRG): the main loop is gated by the $8121 countdown
-// (loaded from word32 at $26F1, IRQ-decremented, tested at $30E3);
-// SPACE-turbo/demo skip the gate and tick every 5 CIA-A IRQs
-// (latch $852A = 34090 @ PAL 985248 Hz => ~173 ms/pass).
-// The word32 pass duration itself was never recovered from a writer,
-// so the game-mode pace is calibrated against the original C64 film
-// (VICE 50Hz recording): the user measured the previous 2.0 s/pass
-// build (Node-verified: tick 2.03 s, clock x0.49 real-time, JET
-// ~1.9 dots/min) as ~4x too fast against the film — hence the whole
-// game-mode pace divided by 4 (pass 8.0 s, clock +1 s/pass, aircraft
-// at the same per-pass rates).  Turbo scales with it.
-const TICK_S = 8.0; // game-mode tick: one engine pass, film-calibrated /4
-const TURBO_TICK_S = 4 * 5 * 0x852A / 985248; // SPACE-turbo, same /4 (~692 ms)
+// Pace, measured per-subsystem on the genuine game (vc64core trace,
+// skill 1, native speed — no uniform scalar): the bar clock ($0400)
+// advances 1 game-second every 125-133 PAL frames (20 ms) =>
+// 2.50-2.66 real seconds per game second.  One clock second = one
+// engine tick in the port (CLOCK_PER_TICK=1), so TICK_S=2.6
+// reproduces the original clock rate (~0.385x real time).
+// TURBO (SPACE held) skips the $8121 gate and ticks every 5 CIA
+// IRQs (latch $852A = 34090 @ 985248 Hz => ~173 ms), as in the
+// original.  Aircraft speeds and station animation below are
+// derived separately (manual mi/min verified by trace; sprite
+// pointers cycle every 5-6 frames in the trace).
+const TICK_S = 2.6; // real seconds per game second (measured 2.50-2.66)
+const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
 
@@ -63,12 +63,13 @@ export interface Aircraft {
   landing: boolean;
 }
 
-// Speeds in b-units per engine pass. Engine-measured per-pass rates
-// are LIGHT 0.5 / JET 1.0 / CONCORDE 2.0; the port runs them at half
-// rate (0.25/0.5/1.0) per pass and the pass itself is film-calibrated
-// to 8 s (see TICK_S), i.e. JET ~0.47 dots/min (1 grid dot = 8
-// b-units). TYPE_KTS stays the manual's 120/240/480 for display.
-const AC_SPEEDS: Record<string, number> = { LIGHT: 0.25, JET: 0.5, CONCORDE: 1.0 };
+// Speeds in b-units per game second (one engine tick).  Manual:
+// LIGHT/JET/CONCORDE = 2/4/8 miles per minute; 1 grid dot = 1 mile
+// = 8 b-units => 16/32/64 units/min = 0.267/0.533/1.067 per second.
+// Genuine trace (skill 1): JET records move 1 b-unit per ~233 frames
+// (~0.55 units/game-second) — matches the 0.533 derivation.
+// TYPE_KTS stays the manual's 120/240/480 for display.
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.267, JET: 0.533, CONCORDE: 1.067 };
 // manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
 export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
 
@@ -175,13 +176,15 @@ export class KennedyRadar {
   clockSec = 6600; // game seconds; engine clock starts at 01:50:00 (measured)
   tickAcc = 0;
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
-  animT = 0; // real seconds; station sprite pointers cycle every 3 IRQs
+  animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
   spawnT = 4;
   skill: number;
   demo: boolean;
   paused = false;
   msg = ''; msgT = 0;
+  fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
+  fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   lastDemoMsg = -999; // clockSec of the last demo radio call (throttle)
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
@@ -304,18 +307,24 @@ export class KennedyRadar {
   // from the engine's staging codes): "AM 513,TURN RIGHT->315,CLIMB->2000"
   // — no spaces after commas, "->" glued to the text and the number.
   ack(a: Aircraft): void {
+    // Pilot readback built from the T.PRG fragment tables (pointer
+    // table $8128, printed by K.PRG $8C93): TURN RIGHT-> (idx 6) /
+    // TURN LEFT-> (idx 8) + 3-digit heading numeral ($8230 table:
+    // 000,045,...,360), CLIMB-> (idx 11) / DESCEND->AT (idx 9+10) +
+    // altitude.  FIRE with no order pending -> the pilot answers
+    // "SAY HEADING AND ALTITUDE" ($82E4 fragment).
     const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
     const parts: string[] = [];
-    if ((a.mode === 'MANUAL' || this.demo) && a.cmdHd !== null) {
-      const d = ((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180;
-      if (Math.abs(d) >= 1) parts.push(`TURN ${d > 0 ? 'RIGHT' : 'LEFT'}->${((Math.round(a.cmdHd) % 360) + 360) % 360}`);
+    if (a.cmdHd !== null) {
+      const q = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
+      const cw = ((q(a.cmdHd) - q(a.hd)) % 8 + 8) % 8; // clockwise 45° steps (180° -> right, as in movement)
+      if (cw !== 0) parts.push(`TURN ${cw <= 4 ? 'RIGHT' : 'LEFT'}->${String(q(a.cmdHd) * 45).padStart(3, '0')}`);
     }
-    if (a.cmdAlt !== null) {
+    if (a.cmdAlt !== null && Math.abs(a.cmdAlt - a.alt) >= 250) {
       const tgt = Math.round(a.cmdAlt);
-      if (tgt > Math.round(a.alt)) parts.push(`CLIMB->${tgt}`);
-      else if (tgt < Math.round(a.alt)) parts.push(`DESCEND->${tgt}`);
+      parts.push(tgt > a.alt ? `CLIMB->${tgt}` : `DESCEND->AT ${tgt}`);
     }
-    this.say(parts.length ? `${cs},${parts.join(',')}` : `${cs},ROGER`, 3);
+    this.say(parts.length ? `${cs},${parts.join(',')}` : `${cs} SAY HEADING AND ALTITUDE`, 3);
   }
   // joystick fire button: transmit current commands
   fireSelected(): void { const a = this.selected(); if (a) this.ack(a); }
@@ -547,12 +556,6 @@ export class KennedyRadar {
   }
 
   // ----- bitmap HUD -----
-  setPair(x: number, y: number, pair: number): void {
-    const cell = ((y >> 3) * 40) + (x >> 3);
-    const idx = this.bmpBase + cell * 8 + (y & 7);
-    const sh = 6 - (x & 6);
-    this.work[idx] = (this.work[idx] & ~(3 << sh)) | (pair << sh);
-  }
 
   // Faithful port of the $8F84 blitter (K.asm) plus its $9108/$9145
   // callers: per row, copy width data bytes + width mask bytes, shift
@@ -610,12 +613,12 @@ export class KennedyRadar {
   prepareFrame(): void {
     this.work.set(this.clean);
     this.color.set(this.colorClean);
-    // station sprite pointers (screen+$3F8) cycle every 3 IRQs in the
-    // engine IRQ (T.PRG $83D7): variants base+0..3 of shapes $20/$24/
-    // $28 and the $2C-$2F blobs rotate — this is what gives the VOR
-    // marker its circle-in-circle animation frames.
+    // station sprite pointers (screen+$3F8): variants base+0..3 of
+    // shapes $20/$24/$28 and the $2C-$2F blobs rotate (T.PRG $83BE,
+    // gated every 3 IRQs).  Trace: pointer $4FF9 changes every 5-6
+    // PAL frames => one step per 0.11 s.
     {
-      const v = Math.floor(this.animT / (3 * 0x852A / 985248)) % 4;
+      const v = Math.floor(this.animT / 0.11) % 4;
       const ptrs = [0xFD, 0x2C + ((1 + v) & 3), 0x2C + v, 0x20 + v, 0x24 + v, 0x24 + v, 0x28 + v, 0x28 + v];
       for (let i = 0; i < 8; i++) this.work[this.screenBase + 0x3F8 + i] = ptrs[i];
     }
@@ -697,26 +700,10 @@ export class KennedyRadar {
         this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
       }
     }
-    // heading arrow on the selected aircraft (direct mouse control):
-    // a shaft from the icon along the commanded heading with a small
-    // arrow head — it follows the mouse while dragging (aimSelected)
-    const selA = this.selected();
-    if (selA) {
-      const c = iconCenter(selA);
-      const hdR = (selA.cmdHd ?? selA.hd) * Math.PI / 180;
-      const dx = Math.sin(hdR), dy = -Math.cos(hdR);
-      const plot = (x: number, y: number) => {
-        if (x >= 0 && x < 320 && y >= 40 && y < 200) this.setPair(x, y, 1);
-      };
-      for (let t = 15; t <= 38; t++) plot(Math.round(c.x + dx * t), Math.round(c.y + dy * t));
-      const tx = c.x + dx * 40, ty = c.y + dy * 40;
-      const base = Math.atan2(dy, dx);
-      for (const s of [-1, 1]) {
-        const ba = base + s * (Math.PI - 0.61);
-        for (let t = 0; t <= 9; t++)
-          plot(Math.round(tx + Math.cos(ba) * t), Math.round(ty + Math.sin(ba) * t));
-      }
-    }
+    // No heading arrow: the original shows only the sprite-0
+    // selection rectangle (P.PRG shape, drawn by sprites()).  Command
+    // entry is joystick-style FIRE+direction (beginFire/fireDrag/
+    // endFire below), exactly like the C64 stick.
     // No bar redraw after the stamps: the engine expands the bar and
     // THEN stamps the aircraft (K.PRG $902F order), so an icon entering
     // at a top gate stamps across the bar rows exactly like the
@@ -788,44 +775,62 @@ export class KennedyRadar {
     if (a && a.cmdAlt === null) a.cmdAlt = Math.round(a.alt / 500) * 500;
   }
   selectedOrNull(): Aircraft | null { return this.selected(); }
+  // Direction orders are PENDING until FIRE transmits them
+  // (joystick semantics): setters only change cmdHd/cmdAlt; the
+  // pilot readback happens in fireSelected()/endFire().
   turnSelected(deltaDeg: number): void {
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false; // heading order: leave the corridor
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
-    this.ack(a);
   }
   setHeadingSelected(deg: number): void {
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
-    this.ack(a);
   }
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
-    this.ack(a);
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
-    this.ack(a);
   }
-  // direct mouse control ON the aircraft (no windows): drag aims the
-  // heading arrow at the cursor; right-drag changes altitude pixels.
-  // The radio acknowledgment fires on release (fireSelected), like the
-  // original joystick-then-fire sequence.
-  aimSelected(x: number, y: number): void {
+  // Joystick FIRE semantics (original: the stick first moves the
+  // selection cursor over an aircraft — T.PRG $83DB; pressing FIRE on
+  // it and holding a direction builds the order — W.PRG $31C2 reads
+  // $DC00 directions in the main loop; releasing FIRE transmits):
+  //   stick left/right  = turn in 45° steps (the only headings the
+  //                       engine flies: 000/045/.../360 numerals)
+  //   stick up/down     = climb/descend in 500 ft steps
+  //   FIRE release      = transmit (pilot readback, ack())
+  // Mouse mapping: drag pixels from the press point = stick
+  // deflection (24 px per 45° step, 8 px per 500 ft).  Axes are
+  // independent — horizontal never changes altitude and vice versa.
+  // Reaction cadence: the order applies at the next serve of the
+  // aircraft (trace: one serve round ~230 frames ~ 1.8 game-sec);
+  // the port applies pending cmdHd/cmdAlt from the next tick.
+  beginFire(): void {
     const a = this.selected(); if (!a) return;
-    const c = iconCenter(a);
-    a.mode = 'MANUAL'; a.landing = false;
-    a.cmdHd = (Math.atan2(x - c.x, -(y - c.y)) * 180 / Math.PI + 360) % 360;
+    this.fireBaseHd = a.cmdHd ?? a.hd;
+    this.fireBaseAlt = a.cmdAlt ?? a.alt;
   }
-  dragAltitudeSelected(ft: number): void {
-    const a = this.selected(); if (!a) return;
-    a.landing = false;
-    a.cmdAlt = Math.max(0, Math.min(9500, ft));
+  fireDrag(dxPx: number, dyPx: number): void {
+    const a = this.selected(); if (!a || this.fireBaseHd === null || this.fireBaseAlt === null) return;
+    const d45 = Math.max(-4, Math.min(4, Math.round(dxPx / 24)));
+    if (d45 !== 0) { a.mode = 'MANUAL'; a.landing = false; }
+    const base45 = (((Math.round(this.fireBaseHd / 45) * 45) % 360) + 360) % 360;
+    a.cmdHd = (((base45 + d45 * 45) % 360) + 360) % 360;
+    const dAlt = Math.max(-19, Math.min(19, Math.round(-dyPx / 8))) * 500;
+    if (dAlt !== 0) a.landing = false;
+    a.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAlt));
+  }
+  endFire(): void {
+    const a = this.selected();
+    this.fireBaseHd = null; this.fireBaseAlt = null;
+    if (a) this.ack(a);
   }
   landSelected(): void {
     // steer to an approach fix on the runway axis, then along the axis,
