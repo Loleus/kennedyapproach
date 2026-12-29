@@ -31,10 +31,14 @@ export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 45
 // so only the moving aircraft glyphs remain on the scope.
 const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
   // [x0, y0, x1, y1, donorDx]
-  ATL: [[11, 5, 13, 13, 8], [29, 6, 31, 9, -6]],
-  FTW: [[34, 8, 36, 11, -6], [26, 10, 27, 12, -6], [23, 14, 25, 16, -6]],
-  DEN: [[19, 17, 21, 20, -6], [19, 5, 21, 7, -6]],
-  DCA: [[28, 7, 30, 10, -6], [21, 16, 26, 19, -6], [28, 21, 29, 24, -6]],
+  // Merged from (a) baked entry-point icons and (b) the full glyph
+  // footprints (main+trail+third) of the aircraft that were flying in
+  // the source dumps the maps were taken from — incomplete erasure
+  // left hanging fragments at the edges / off-corridor.
+  ATL: [[10, 4, 14, 13, -6], [28, 6, 32, 9, -6]],
+  FTW: [[34, 8, 36, 11, -4], [25, 10, 28, 13, -8], [22, 13, 26, 17, -6], [1, 8, 4, 12, 6]],
+  DEN: [[19, 17, 21, 20, -6], [18, 4, 22, 8, -6]],
+  DCA: [[27, 7, 31, 10, -6], [21, 16, 26, 19, -6], [26, 21, 30, 24, -6]],
 };
 
 // Full M.PRG icon area ($5992..$5EFC): main entries 0-32 + $9145 detail patterns.
@@ -100,15 +104,21 @@ export class KennedyRadar {
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
     this.bmpBase = airport.bank + airport.charsetRel;
     this.screenBase = airport.bank + airport.screenRel;
-    // erase static plane icons from the map bitmap (donor cell 6 to the left)
-    for (const [x0, y0, x1, y1, dx] of ICON_RECTS[airport.code] ?? []) {
-      for (let cy = y0; cy <= y1; cy++) {
-        for (let cx = x0; cx <= x1; cx++) {
-          const sx = Math.min(39, Math.max(0, cx + dx));
-          const cell = cy * 40 + cx, scell = cy * 40 + sx;
-          for (let r = 0; r < 8; r++) this.clean[this.bmpBase + cell * 8 + r] = this.clean[this.bmpBase + scell * 8 + r];
-          this.clean[this.screenBase + cell] = this.clean[this.screenBase + scell];
-          this.colorClean[cell] = this.colorClean[scell];
+    // Erase baked icons + source-dump aircraft glyphs from the map
+    // bitmap; donors are read from a pristine snapshot and chosen to
+    // avoid every erasure rect, so no glyph ink is ever copied over.
+    {
+      const srcBmp = this.clean.slice();
+      const srcCol = this.colorClean.slice();
+      for (const [x0, y0, x1, y1, dx] of ICON_RECTS[airport.code] ?? []) {
+        for (let cy = y0; cy <= y1; cy++) {
+          for (let cx = x0; cx <= x1; cx++) {
+            const sx = Math.min(39, Math.max(0, cx + dx));
+            const cell = cy * 40 + cx, scell = cy * 40 + sx;
+            for (let r = 0; r < 8; r++) this.clean[this.bmpBase + cell * 8 + r] = srcBmp[this.bmpBase + scell * 8 + r];
+            this.clean[this.screenBase + cell] = srcBmp[this.screenBase + scell];
+            this.colorClean[cell] = srcCol[scell];
+          }
         }
       }
     }
@@ -143,7 +153,7 @@ export class KennedyRadar {
     // Enter from just beyond the edge (behind the status bar for the
     // top entries) and fly in — the glyph emerges gradually, as in the
     // original (pre-staged records activate at the corridor ends).
-    const back = Math.random() * 10;
+    const back = Math.random() * 6;
     x -= Math.sin(r) * back; y += Math.cos(r) * back;
     const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
     const type = types[(Math.random() * types.length) | 0];
