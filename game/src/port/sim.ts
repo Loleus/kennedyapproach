@@ -166,6 +166,13 @@ const TYPE_GRP: Record<string, number> = { LIGHT: 2, JET: 1, CONCORDE: 0 };
 // corridor to/from the airport — exactly where the original
 // generator puts them (DM=1 spawn records sit on corridor lines).
 const SPAWN_ALT_FT = 5000; // manual: incoming aircraft always enter at 5000 ft (b2=80)
+// Runway strip half-lengths measured on board renders (longest
+// solid yellow run along the strip centreline; field point is
+// the strip centre (ap.x, ap.y) — dump records at the airport
+// sit at b1=ap.y, e.g. ATL 124).  Departures spawn this far
+// inside the strip end (2 px roll-in; rotation just past
+// the strip end, clear of the touchdown zone).
+const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20, NYC: 20 };
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -286,6 +293,10 @@ export class KennedyRadar {
     // inbound: gate -> airport along the corridor; outbound: reverse
     const route: [number, number][] = (destIsAirport ? routeIn : [...routeIn].reverse())
       .map(p => [p[0], p[1]] as [number, number]);
+    // the corridor's airport end snaps onto the runway strip
+    // centre (stored routes terminate at the label anchor point,
+    // ~17 px off the strip)
+    route[destIsAirport ? route.length - 1 : 0] = [this.airport.airport.x, this.airport.airport.y];
     if (destIsAirport) {
       // enter ON the corridor: several printed gate labels sit a few
       // cells away from where their corridor line actually starts
@@ -367,13 +378,14 @@ export class KennedyRadar {
       // and ALWAYS roll along the runway axis, toward the exit
       // side (the side route[1] leaves toward); spawn at the far
       // threshold so the whole roll runs along the strip
-      const fx = apG.x, fy = apG.y + 17; // field ground point
+      const fx = apG.x, fy = apG.y; // field ground point (strip centre)
+      const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 2);
       if (apG.vertical) {
         rollHd = route[1][1] >= fy ? 180 : 0;
-        startPt = [fx, fy + (rollHd === 0 ? 30 : -30)];
+        startPt = [fx, fy + (rollHd === 0 ? off : -off)];
       } else {
         rollHd = route[1][0] >= fx ? 90 : 270;
-        startPt = [fx + (rollHd === 90 ? -30 : 30), fy];
+        startPt = [fx + (rollHd === 90 ? -off : off), fy];
       }
     }
     // spawn gating: arrivals keep their entry gate clear (30 px).
@@ -383,7 +395,7 @@ export class KennedyRadar {
     // roll) and the threshold clear of ground operations.
     const busy = destIsAirport
       ? this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30)
-      : this.aircraft.some(a => Math.hypot(a.x + 12 - apG.x, a.y - (apG.y + 17)) <= 34)
+      : this.aircraft.some(a => Math.hypot(a.x + 12 - apG.x, a.y - apG.y) <= 48)
         || this.aircraft.some(a =>
           (a.state === 'TAKEOFF' || a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT') &&
           Math.hypot(a.x + 12 - startPt[0], a.y - startPt[1]) <= 26);
@@ -636,7 +648,7 @@ export class KennedyRadar {
         if (a.mode === 'ROUTE' && this.demo && a.destIsAirport &&
             this.aircraft.some(b => b !== a && b.holding) &&
             a.wp >= Math.max(0, last - 2) &&
-            Math.hypot(ap.x - gx, ap.y + 17 - gy) < 90) {
+            Math.hypot(ap.x - gx, ap.y - gy) < 90) {
           a.mode = 'MANUAL'; a.landing = true;
           this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
           this.lastDemoMsg = this.clockSec;
@@ -645,8 +657,8 @@ export class KennedyRadar {
       // final-approach guidance (LAND button / demo autopilot):
       // recomputed every tick until the LANDING state takes over
       if (a.landing && a.mode === 'MANUAL' && a.state !== 'LANDING' && a.destIsAirport) {
-        // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y+17)
-        const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y + 17;
+        // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y) strip centre
+        const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y;
         const d = Math.hypot(agx - gx, agy - gy);
         const toAp = (Math.atan2(agx - gx, -(agy - gy)) * 180 / Math.PI + 360) % 360;
         const axisDir = Math.abs(((toAp - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
@@ -739,7 +751,7 @@ export class KennedyRadar {
       // landing / ground (icon centre vs airport point)
       // ground-point distance to the airport ground point (the icon
       // centre floats trim px above it — landing geometry uses ground)
-      const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y + 17) - a.y);
+      const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y) - a.y);
       const axisDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180), 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
       if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && axisDiff < 60) {
         a.state = 'LANDING'; a.cmdAlt = 0;
@@ -998,8 +1010,10 @@ export class KennedyRadar {
       // 125 ft with cruise ordered dangled a 29-row column below
       // its ground point: the "junk" under sprites.)
       const trimTrail = commanding ? trimVis : trim;
-      if (trimTrail >= 1) {
-        const rows = Math.max(1, trimTrail - 1);
+      {
+        // always stamped (stub at ground level): gating on
+        // trim>=1 made the column vanish below ~500 ft
+        const rows = Math.max(2, trimTrail - 1);
         const off = (0x902D - 2 * rows) - SLED_BASE;
         if (off >= 0) {
           // stamped twice 1 px apart: the sled pattern has empty
@@ -1206,7 +1220,7 @@ export class KennedyRadar {
     if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
     a.mode = 'MANUAL'; a.landing = true;
     const ap = this.airport.airport;
-    const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y + 17; // ground space
+    const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y; // ground space
     const d = Math.hypot(agx - gx, agy - gy);
     const axis = ap.vertical ? 0 : 90;
     const toAp = (Math.atan2(agx - gx, -(agy - gy)) * 180 / Math.PI + 360) % 360;
@@ -1244,7 +1258,7 @@ export class KennedyRadar {
   private enterHold(a: Aircraft): void {
     if (!a.routeBeforeHold) a.routeBeforeHold = a.route.map(p => [p[0], p[1]] as [number, number]);
     const ap = this.airport.airport;
-    const C: [number, number] = [ap.x, ap.y + 17];
+    const C: [number, number] = [ap.x, ap.y];
     const oval: [number, number][] = [];
     for (let k = 0; k <= 10; k++) {
       const th = k * (Math.PI * 2 / 10);
