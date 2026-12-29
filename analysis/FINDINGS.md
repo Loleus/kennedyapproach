@@ -114,8 +114,29 @@ pętla gry, 5008 zapisów ekranu, pełny stan VIC).
   (249,193)/(105,153) żółte = SAMOLOTY; spr6/7 $CA00 (130,194)/(194,194)
 - MC0/MC1=$0B/$0C, kolory sprite'ów $D027-$D02E=$01/$07/$07/$03/$07/$07/$01/$01
 
-### Render prawdziwej klatki
-`analysis/render/game_frame_1.png` — ekran $CC00 + charset ATLANTA ($E000)
-+ 6 sprite'ów silnika. Widać teren, pasy (pomarańcz), samoloty, blip.
-Kolory do dopracowania: color RAM silnika + $D021-$D024 per klatka (MCM).
+### Korekty dekodowania (run 2, po diagnozie artefaktów)
+
+1. **$D018 pola**: screen = bity 4-7, charset = bity 1-3. $D018=$38 → ekran
+   $CC00, **charset $E000 = charsets lotnisk 1-5** (a nie $C000!). Charset
+   menu (G, $D018=56) = **V blok 1 ($6800)**. Tytuł ($D018=30) = L ($3800) ✓.
+2. **Silnik nadpisuje $E000 w runtime** (4319 bajtów): generuje glify HUD
+   do charsetu — zegar "01:50:05", "HOU/HST" (Houston), "RUN", "FIX", "BST",
+   linie HUD. NIE wolno renderować klatek ze statycznym charsetem z PRG.
+3. **Sprite'y = LIVE RAM**: sloty samolotów ($C800/$C900/$CA00) silnik
+   wypełnia przy spawnie. Live dump: $24 ($C900) = **sprite SAMOLOTU**
+   (kadłub+skrzydła), $2C/$2D ($CB00/$CB40) = symbol VOR + **chmura burzowa**,
+   $FD = ramka blipu P ✓. S.PRG = 16 slotów + szablony ($CB00-$CBFF pełne).
+4. **MCM**: $D016=$18 (MCM ON). Kolor RAM bit3 = flaga MCM komórki;
+   pary pikseli: 00=bg, 01=$D026, 10=$D025, 11=kolor&7. Radar KA ma
+   charakterystyczne szerokie piksele — `game_frame_mcm.png` (render
+   `tools/render_ka_frame.py`) odpowiada prawdziwej grafice gry.
+5. **DEMО (DM=1, replay U.PRG)**: 40M kroków, sprite 1 ($CB40) aktywny
+   (VOR/chmura), ka_live_demo.bin + diag_demo.json.
+
+### Prawidłowe pary render
+- TYTUŁ: H($0400) + L($3800) + kolory R($D800) — standard text (pixel-perfect)
+- MENU: Y($4C00) + **V1**($6800) + kolory Z + ECM ($D011=$9B: glyph&$3F,
+  tło z bitów 6/7 → $D021=$0C/$D022/$D023/$D024)
+- GRA: live ekran $CC00 + **live** $E000 + live kolory + live sprite'y + MCM
+
 

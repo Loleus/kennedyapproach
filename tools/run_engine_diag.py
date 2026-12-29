@@ -137,6 +137,9 @@ def main():
         'A': cpu.A, 'X': cpu.X, 'Y': cpu.Y, 'PC': cpu.PC, 'mem1': cpu.mem[1],
     }
     (MEMDIR / 'diag.json').write_text(json.dumps(out, indent=2))
+    # full live RAM snapshot — sprite blocks and engine data live here
+    (MEMDIR / 'ka_live.bin').write_bytes(bytes(cpu.mem))
+    print(f"live RAM snapshot written ({len(cpu.mem)} bytes)")
     print(f"halted: {halted} after {steps} steps")
     print(f"VIC final: " + ' '.join(f'{k}={v:02X}' for k, v in vic_final.items() if v))
     print(f"sprite ptrs CFF8: {ptr_c}")
