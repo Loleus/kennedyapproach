@@ -11,7 +11,7 @@
 // UI (windows/buttons) lives in App.tsx; this module is pure logic +
 // per-frame bitmap preparation.
 
-import { RADARS, ICON_TABLE, type RadarAirport } from './assets';
+import { RADARS, ICON_TABLE, ARROW_TABLE, type RadarAirport } from './assets';
 import { BOARD_ROUTES } from './routes';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
@@ -556,12 +556,6 @@ export class KennedyRadar {
   }
 
   // ----- bitmap HUD -----
-  setPair(x: number, y: number, pair: number): void {
-    const cell = ((y >> 3) * 40) + (x >> 3);
-    const idx = this.bmpBase + cell * 8 + (y & 7);
-    const sh = 6 - (x & 6);
-    this.work[idx] = (this.work[idx] & ~(3 << sh)) | (pair << sh);
-  }
 
   // Faithful port of the $8F84 blitter (K.asm) plus its $9108/$9145
   // callers: per row, copy width data bytes + width mask bytes, shift
@@ -696,42 +690,30 @@ export class KennedyRadar {
       const zB5 = Math.round(a.x / 2) * 2;
       const zB7 = Math.round(a.y) - trim - 5;
       // slot 0 is the engine's cursor record: no main icon blit ($90E4)
-      if (a.slot !== 0) this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
+      // Command entry (FIRE held on this aircraft): the engine stamps
+      // the ARROW glyph (M.PRG entries 24-31, ARROW_TABLE) instead of
+      // the plane icon — bucket from the COMMANDED heading, glyph
+      // floating by the COMMANDED altitude (trimCmd), so the arrow
+      // visibly descends/ascends with the altitude order, like the
+      // original.  On release (transmit) the plane glyph returns.
+      const commanding = this.fireBaseHd !== null && a.id === this.selectedId;
       const trimCmd = a.cmdAlt !== null ? trimOfAlt(a.cmdAlt) : trim;
+      const zB7g = commanding ? Math.round(a.y) - trimCmd - 5 : zB7;
+      if (a.slot !== 0) {
+        if (commanding) {
+          const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
+          this.stampIcon(ARROW_TABLE, b3c * 42, zB5, zB7g, 7, 3);
+        } else {
+          this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
+        }
+      }
       if (trimCmd >= 2) {
         const rows = trimCmd - 1;
         const off = (0x902D - 2 * rows) - SLED_BASE;
-        if (off >= 0) this.stampIcon(SLED, off, zB5 + 8, zB7 + 7, rows, 1);
+        if (off >= 0) this.stampIcon(SLED, off, zB5 + 8, zB7g + 7, rows, 1);
       }
       if (a.slot * 10 + 10 <= DETAIL_PATS.length) {
-        this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
-      }
-    }
-    // Heading indicator while FIRE is held on the aircraft (mouse
-    // fireDrag session): a short shaft along the QUANTIZED commanded
-    // heading (45° engine steps), drawn only during the drag — it is
-    // the stick-deflection readout and disappears on release
-    // (transmit).  The original's in-flight heading cue is the icon
-    // glyph itself (heading bucket b3) plus the sprite-0 selection
-    // rectangle; altitude is cued by the trail length above.
-    if (this.fireBaseHd !== null) {
-      const selA = this.selected();
-      if (selA && selA.cmdHd !== null) {
-        const c = iconCenter(selA);
-        const q45 = (((Math.round(selA.cmdHd / 45)) % 8) + 8) % 8;
-        const hdR = q45 * 45 * Math.PI / 180;
-        const dx = Math.sin(hdR), dy = -Math.cos(hdR);
-        const plot = (x: number, y: number) => {
-          if (x >= 0 && x < 320 && y >= 40 && y < 200) this.setPair(x, y, 1);
-        };
-        for (let t = 15; t <= 38; t++) plot(Math.round(c.x + dx * t), Math.round(c.y + dy * t));
-        const tx = c.x + dx * 40, ty = c.y + dy * 40;
-        const base = Math.atan2(dy, dx);
-        for (const sg of [-1, 1]) {
-          const ba = base + sg * (Math.PI - 0.61);
-          for (let t = 0; t <= 9; t++)
-            plot(Math.round(tx + Math.cos(ba) * t), Math.round(ty + Math.sin(ba) * t));
-        }
+        this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7g + 8, 5, 1);
       }
     }
     // No bar redraw after the stamps: the engine expands the bar and
@@ -776,7 +758,7 @@ export class KennedyRadar {
       // cols 0..19, rows 0..6. Frame the 24x7 icon glyph with it:
       // rect left = icon-left + 2, rect top = icon top (zB7).
       // VIC sprite reg = screen px + (24, 51) (vic.ts).
-      const trim = trimOfAlt(sel.alt);
+      const trim = trimOfAlt(this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt); // rect follows the arrow while commanding
       const zB5 = Math.round(sel.x / 2) * 2;
       const zB7 = Math.round(sel.y) - trim - 5;
       cursorOn = zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
