@@ -199,9 +199,13 @@ export class KennedyRadar {
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
-  // frame top-left in screen px while no aircraft is locked by it;
-  // null = cursor hidden (demo attract before first mouse move)
-  cursorFree: { x: number; y: number } | null = null;
+  // frame top-left in screen px.  The joystick cursor is on screen
+  // ALL the time (it rests wherever the player left it, visible
+  // from boot at a default spot); it sits on an aircraft only while
+  // the pointer is over that aircraft (hoverId).  It never glues to
+  // the selected aircraft and chases it around the scope.
+  cursorFree: { x: number; y: number } = { x: 150, y: 110 };
+  hoverId: number | null = null; // aircraft under the free cursor
   lastDemoMsg = -999; // clockSec of the last demo radio call (throttle)
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
@@ -893,31 +897,29 @@ export class KennedyRadar {
   sprites(): SpriteReg[] {
     const off: SpriteReg = { x: 0, y: 0, on: false, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 };
     const out: SpriteReg[] = [];
-    // sprite 0: THE selection rectangle (original ptr 0xFD shape) — one only,
-    // sitting on the selected aircraft
-    const sel = this.selected();
+    // sprite 0: THE joystick cursor frame (original ptr 0xFD shape)
     // Sprite 0 shape (P.PRG) is a 20x7 rect at the sprite origin:
     // screen rect = (x-24, y-51). Centre it on the drawn glyph, which
     // sits trim pixels above the ground position (altitude byte2).
     let cx = 0, cy = 0, cursorOn = false;
-    if (sel) {
-      // P.PRG sprite-0 shape is a hollow 20x7 rect at sprite-local
-      // cols 0..19, rows 0..6.  Original alignment (T.PRG $83DB +
-      // K.PRG $90E4): sprite screen left = $8662*2-8 = glyph-left+4,
-      // screen top = $8664-6 = glyph-top-1 (glyph-left=(b0-6)*2,
-      // glyph-top=b1-trim-5, $8662=b0, $8664=b1-trim).
-      // VIC sprite reg = screen px + (24, 51) (vic.ts).
-      const trim = trimOfAlt(this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt); // rect follows the arrow while commanding
-      const zB5 = Math.round(sel.x / 2) * 2;
-      const zB7 = Math.round(sel.y) - trim - 5;
-      // while FIRE is held (mouse-drag command entry) the frame
-      // disappears and only the arrow glyph shows (user requirement)
-      cursorOn = this.fireBaseHd === null && zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
+    // sprite 0 IS the joystick cursor (T.PRG $83DB): it follows the
+    // pointer everywhere and is on screen all the time.  When the
+    // pointer is over an aircraft the frame sits on that glyph
+    // (original alignment, K.PRG $90E4: screen left = glyph-left+4,
+    // top = glyph-top-1).  Selection does NOT glue it to the plane.
+    const hover = this.hoverId !== null && this.fireBaseHd === null
+      ? this.aircraft.find(a => a.id === this.hoverId && a.state !== 'DONE') ?? null
+      : null;
+    if (hover) {
+      const trim = trimOfAlt(hover.alt);
+      const zB5 = Math.round(hover.x / 2) * 2;
+      const zB7 = Math.round(hover.y) - trim - 5;
+      cursorOn = zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
       cx = zB5 + 4 + 24;
       cy = zB7 - 1 + 51;
-    } else if (this.cursorFree) {
-      // free joystick/mouse cursor (T.PRG $83DB): the frame floats
-      // where the player puts it until FIRE selects an aircraft
+    } else if (this.fireBaseHd === null) {
+      // free cursor, visible always (hidden only while FIRE-dragging
+      // parameters: user requirement, arrow glyph shows instead)
       cursorOn = true;
       cx = this.cursorFree.x + 24;
       cy = this.cursorFree.y + 51;
@@ -946,6 +948,16 @@ export class KennedyRadar {
       x: Math.max(-4, Math.min(300, x - 10)),
       y: Math.max(26, Math.min(191, y - 3)),
     };
+    const hov = this.pickNearest(x, y);
+    this.hoverId = hov ? hov.id : null;
+  }
+  // keyboard selection (Tab) moves the free cursor onto the newly
+  // selected aircraft, like deflecting the joystick over to it
+  cursorToSelection(): void {
+    const sel = this.selected();
+    if (!sel) { this.hoverId = null; return; }
+    const c = iconCenter(sel);
+    this.setCursorFree(c.x, c.y);
   }
   select(a: Aircraft | null): void {
     this.selectedId = a ? a.id : null;

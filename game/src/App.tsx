@@ -213,7 +213,7 @@ export default function App() {
       if (!JOY.includes(e.code)) return;
       e.preventDefault();
       if (e.code === 'F1') { r.paused = !r.paused; pollHud(); return; }
-      if (e.code === 'Tab') { if (!e.repeat) r.cycleSelection(e.shiftKey ? -1 : 1); pollHud(); return; }
+      if (e.code === 'Tab') { if (!e.repeat) { r.cycleSelection(e.shiftKey ? -1 : 1); r.cursorToSelection(); } pollHud(); return; }
       if (!r.selected()) r.cycleSelection(1);
       switch (e.code) {
         case 'ArrowLeft': case 'KeyA': r.turnSelected(-45); break;

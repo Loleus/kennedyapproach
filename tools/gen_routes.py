@@ -113,6 +113,10 @@ for ap in ['ATL', 'FTW', 'DEN', 'DCA', 'NYC']:
             gates.append({'label': 'WSH', 'x': 196, 'y': 140})
             routes['WSH'] = [[196, 140], [220, 140], [196, 116], [188, 116],
                              [180, 108], [172, 108], [164, 100], [84, 100], [84, 117]]
+    # entry gates live on the board BORDER only; interior letter
+    # clusters (DAL/WSH/LGA...) are neighbouring airports printed on
+    # the board — arrivals must never pop in mid-scope there
+    gates = [g for g in gates if g['x'] <= 20 or g['x'] >= 300 or g['y'] <= 48 or g['y'] >= 192]
     result[ap] = {'airportGround': [agx, agy], 'gates': gates, 'routes': routes}
     print(f'{ap}: airport=({ax},{ay}) gates={[g["label"] for g in gates]}')
     for g in gates: print(f'    {g["label"]:4s} wp={len(routes[g["label"]])} {routes[g["label"]]}')

@@ -350,11 +350,6 @@ export const BOARD_ROUTES: Record<string, BoardRouteData> = {
     "y": 84
    },
    {
-    "label": "DAL",
-    "x": 244.0,
-    "y": 92
-   },
-   {
     "label": "LA",
     "x": 8.0,
     "y": 124
@@ -1165,12 +1160,7 @@ export const BOARD_ROUTES: Record<string, BoardRouteData> = {
     "x": 228.0,
     "y": 196
    },
-   {
-    "label": "WSH",
-    "x": 196,
-    "y": 140
-   }
-  ],
+   ],
   "routes": {
    "CHI": [
     [
@@ -1581,11 +1571,6 @@ export const BOARD_ROUTES: Record<string, BoardRouteData> = {
     "label": "BST",
     "x": 228.0,
     "y": 44
-   },
-   {
-    "label": "LGA",
-    "x": 156.0,
-    "y": 92
    },
    {
     "label": "CHI",
