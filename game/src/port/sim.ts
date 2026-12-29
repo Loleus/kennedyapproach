@@ -272,16 +272,18 @@ export class KennedyRadar {
       acc += segLen;
     }
     const hd = (Math.atan2(hx - start[0], -(hy - start[1])) * 180 / Math.PI + 360) % 360;
-    // altitude lanes by flow direction and speed class (record dumps:
-    // opposing traffic on the same corridor flies at separated
-    // altitudes): on any segment the two flows are opposite, and
-    // faster classes must not rear-end slower ones in the same lane —
-    // inbound LIGHT 5000 (manual entry altitude) / JET 6000 /
-    // CONCORDE 7000, outbound 8000 / 9000 / 9500
-    const LANE_ALT: Record<string, [number, number]> = {
-      LIGHT: [alt, 8000], JET: [6000, 9000], CONCORDE: [7000, 9500],
-    };
-    const spawnAlt = (LANE_ALT[type] ?? LANE_ALT.JET)[destIsAirport ? 0 : 1];
+    // Entry altitudes (manual + DM=1 spawn records): arrivals enter
+    // at 5000 ft (b2=80) from the gates; departures lift off the
+    // runway AT the airport (record A: b2=2 = 125 ft just airborne
+    // at the field) and climb to their cruise lane (8000/9000/9500
+    // by type) while exiting along the corridor.  Nothing
+    // materializes at cruise altitude.
+    const CRUISE_ALT: Record<string, number> = { LIGHT: 8000, JET: 9000, CONCORDE: 9500 };
+    // arrival entry lanes by type (separated flows, dump evidence);
+    // LIGHT enters at the manual's 5000 ft
+    const ENTRY_ALT: Record<string, number> = { LIGHT: alt, JET: 6000, CONCORDE: 7000 };
+    const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 125;
+    const cruiseAlt = CRUISE_ALT[type] ?? CRUISE_ALT.JET;
     const csNum = String(100 + ((Math.random() * 900) | 0));
     const cs = type === 'LIGHT' ? 'N' + csNum
       : type === 'CONCORDE' ? 'AF' + csNum
@@ -294,7 +296,7 @@ export class KennedyRadar {
       dest: destIsAirport ? this.airport.code : gate.label,
       destIsAirport, x, y, hd,
       alt: spawnAlt,
-      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null,
+      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt,
       state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, landing: false,
@@ -515,6 +517,12 @@ export class KennedyRadar {
       if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && axisDiff < 60) {
         a.state = 'LANDING'; a.cmdAlt = 0;
         a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+      }
+      if (a.state === 'LANDING' && dGroundAp > 42 && a.alt > 300) {
+        // missed the touchdown zone: go around and re-fly the
+        // approach (guidance re-engages via `landing`) instead of
+        // descending into the ground past the field
+        a.state = 'INBOUND'; a.cmdAlt = 1500; a.landing = true;
       }
       if (a.state === 'LANDING' && a.alt <= 0) {
         if (dGroundAp < 30) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
