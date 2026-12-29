@@ -9,11 +9,11 @@ import type { VicRegs, SpriteReg } from './vic';
 
 export { RADARS };
 
-const SPAWN_INTERVAL = [32, 24, 18, 13, 10];
+const SPAWN_INTERVAL = [45, 34, 26, 19, 14];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
-const CLOCK_RATE = 5; // game-seconds per real second
+const CLOCK_RATE = 3; // game-seconds per real second
 
 // ---------------- radar ----------------
 export interface Aircraft {
@@ -22,14 +22,16 @@ export interface Aircraft {
   cmdHd: number | null; cmdAlt: number | null; state: string;
 }
 
-const AC_SPEEDS: Record<string, number> = { LIGHT: 4.5, PROP: 6.5, JET: 9, CONCORDE: 12 };
+const AC_SPEEDS: Record<string, number> = { LIGHT: 2.2, PROP: 3.2, JET: 4.5, CONCORDE: 6 };
+export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 450, CONCORDE: 1200 };
 
 // Aircraft markers: original sprite shapes (bank + ptr*64) by type.
+// every aircraft gets the plane glyph (0x27); color encodes the type
 const TYPE_MARKER: Record<string, { ptr: number; col: number }> = {
-  LIGHT: { ptr: 0x2B, col: 1 },    // white dots
-  PROP: { ptr: 0x23, col: 3 },     // cyan diamond
-  JET: { ptr: 0x27, col: 7 },      // yellow plane glyph
-  CONCORDE: { ptr: 0x27, col: 1 }, // white plane glyph
+  LIGHT: { ptr: 0x27, col: 13 },    // lt green plane
+  PROP: { ptr: 0x27, col: 3 },      // cyan plane
+  JET: { ptr: 0x27, col: 7 },       // yellow plane
+  CONCORDE: { ptr: 0x27, col: 1 },  // white plane
 };
 
 export class KennedyRadar {
@@ -120,12 +122,12 @@ export class KennedyRadar {
       // turn toward target heading
       const tHd = a.cmdHd !== null ? a.cmdHd : a.hd;
       let diff = ((tHd - a.hd + 540) % 360) - 180;
-      const turn = 30 * dt;
+      const turn = 24 * dt;
       a.hd = (a.hd + Math.max(-turn, Math.min(turn, diff)) + 360) % 360;
       // altitude toward target
       const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
       const dAlt = tAlt - a.alt;
-      a.alt += Math.max(-300 * dt, Math.min(300 * dt, dAlt));
+      a.alt += Math.max(-180 * dt, Math.min(180 * dt, dAlt));
       // move
       const r = a.hd * Math.PI / 180;
       a.x += Math.sin(r) * a.speed * dt;
@@ -133,12 +135,12 @@ export class KennedyRadar {
       // landing / ground
       const dAp = Math.hypot(ap.x - a.x, ap.y - a.y);
       const axisDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180), 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
-      if (a.state === 'INBOUND' && dAp < 10 && a.alt <= 1000 && axisDiff < 35) {
+      if (a.state === 'INBOUND' && dAp < 16 && a.alt <= 1000 && axisDiff < 50) {
         a.state = 'LANDING'; a.cmdAlt = 0;
         a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
       }
       if (a.state === 'LANDING' && a.alt <= 0) {
-        if (dAp < 18) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
+        if (dAp < 26) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
         else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       } else if (a.alt <= 0 && a.state !== 'LANDING') {
         // descended into ground away from airport (only if player commanded 0)
@@ -197,8 +199,8 @@ export class KennedyRadar {
         const bits = OPTIONS.charset[g + r];
         let v = 0;
         for (let p = 0; p < 4; p++) {
-          const bit = (bits >> (7 - p * 2)) & 1;
-          v |= (bit ? 3 : 2) << (6 - p * 2);
+          const two = (bits >> (6 - p * 2)) & 3; // both 1x pixels under this 2px pair
+          v |= (two ? 3 : 2) << (6 - p * 2);
         }
         this.work[this.bmpBase + cell * 8 + r] = v;
       }
@@ -223,11 +225,26 @@ export class KennedyRadar {
     if (sel) {
       const hdTxt = String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0');
       const altTxt = String(Math.round(sel.alt / 100) * 100);
+      const trend = sel.cmdAlt === null || Math.round(sel.cmdAlt) === Math.round(sel.alt)
+        ? ' ' : sel.cmdAlt > sel.alt ? '>' : '<';
       this.bmpText(10, 0, `ID:   ${sel.callsign}`, 0);
-      this.bmpText(10, 1, `ORIG: ${sel.orig}`, 0);
-      this.bmpText(10, 2, `DEST: ${sel.destIsAirport ? this.airport.code : 'EXIT'} ${hdTxt}`, 0);
-      this.bmpText(10, 3, `ALT:  ${altTxt}${sel.cmdAlt !== null && Math.round(sel.cmdAlt) !== Math.round(sel.alt) ? '>' : ' '}`, 0);
+      this.bmpText(10, 1, `ORIG: ${sel.orig} ${sel.type}`, 0);
+      this.bmpText(10, 2, `DEST: ${sel.destIsAirport ? this.airport.code : 'OUT'} HDG ${hdTxt}`, 0);
+      this.bmpText(10, 3, `ALT:  ${altTxt}${trend} SPD ${TYPE_KTS[sel.type] ?? 0}`, 0);
       // selection cursor is sprite 0 (single rectangle, see sprites())
+    }
+    // heading vectors: short line ahead of each plane, in marker color
+    for (const a of this.aircraft) {
+      const m = TYPE_MARKER[a.type] ?? TYPE_MARKER.JET;
+      const rad = a.hd * Math.PI / 180;
+      for (let t = 8; t <= 18; t += 2) {
+        const px = Math.round(a.x + 6 + Math.sin(rad) * t);
+        const py = Math.round(a.y + 5 - Math.cos(rad) * t);
+        const cx = px >> 3, cy = py >> 3;
+        if (px < 0 || px >= 320 || py < 32 || py >= 200 || cx < 0 || cx >= 40 || cy < 4 || cy >= 25) continue;
+        this.setPair(px, py, 3);
+        this.color[cy * 40 + cx] = m.col;
+      }
     }
     // sprite ptrs: sprite 0 keeps dump ptr 0xFD (selection rectangle);
     // sprites 1..7 get per-type aircraft markers
@@ -287,11 +304,19 @@ export class KennedyRadar {
     this.say('ROGER');
   }
   landSelected(): void {
-    // steer onto the airport and fly a stepped approach profile down
+    // steer to an approach fix on the runway axis, then along the axis,
+    // flying a stepped approach profile down
     const a = this.selected(); if (!a || !a.destIsAirport) return;
     const ap = this.airport.airport;
     const d = Math.hypot(ap.x - a.x, ap.y - a.y);
-    a.cmdHd = (Math.atan2(ap.x - a.x, -(ap.y - a.y)) * 180 / Math.PI + 360) % 360;
+    const axis = ap.vertical ? 0 : 90;
+    const toAp = (Math.atan2(ap.x - a.x, -(ap.y - a.y)) * 180 / Math.PI + 360) % 360;
+    const axisDir = Math.abs(((toAp - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+    const r = axisDir * Math.PI / 180;
+    const fx = ap.x - Math.sin(r) * 38, fy = ap.y + Math.cos(r) * 38; // fix before threshold
+    a.cmdHd = d > 34
+      ? (Math.atan2(fx - a.x, -(fy - a.y)) * 180 / Math.PI + 360) % 360
+      : axisDir;
     a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, Math.round(a.alt / 500) * 500);
     this.say('CLEARED TO LAND');
   }

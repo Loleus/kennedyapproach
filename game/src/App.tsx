@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TITLE_PIC, RADARS } from './port/assets';
-import { KennedyRadar, type Aircraft } from './port/sim';
+import { KennedyRadar, TYPE_KTS, type Aircraft } from './port/sim';
 import { renderFrame, W, H, type VicRegs } from './port/vic';
 import './App.css';
 
@@ -419,6 +419,8 @@ export default function App() {
             <div className="ctl-head">
               <span className="ctl-cs">{sel.callsign}</span>
               <span className="ctl-sub">
+                {sel.type} · SPD {TYPE_KTS[sel.type] ?? 0} kt · DIST {Math.round(Math.hypot(RADARS[airportIdx].airport.x - sel.x, RADARS[airportIdx].airport.y - sel.y) / 2)} NM
+                <br />
                 HDG {String(Math.round(sel.hd)).padStart(3, '0')}° → {String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0')}°
                 · ALT {Math.round(sel.alt)}ft → {Math.round(sel.cmdAlt ?? sel.alt)}ft
               </span>
