@@ -9,7 +9,7 @@ import type { VicRegs, SpriteReg } from './vic';
 
 export { RADARS };
 
-const SPAWN_INTERVAL = [45, 34, 26, 19, 14];
+const SPAWN_INTERVAL = [60, 45, 34, 25, 18];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
@@ -22,7 +22,7 @@ export interface Aircraft {
   cmdHd: number | null; cmdAlt: number | null; state: string;
 }
 
-const AC_SPEEDS: Record<string, number> = { LIGHT: 2.2, PROP: 3.2, JET: 4.5, CONCORDE: 6 };
+const AC_SPEEDS: Record<string, number> = { LIGHT: 1.1, PROP: 1.6, JET: 2.3, CONCORDE: 3.0 };
 export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 450, CONCORDE: 1200 };
 
 // Aircraft markers: original sprite shapes (bank + ptr*64) by type.
@@ -37,32 +37,35 @@ const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
   DCA: [[28, 7, 30, 10, -6], [21, 16, 26, 19, -6], [28, 21, 29, 24, -6]],
 };
 
-// Aircraft are drawn INTO the bitmap as plane icons (pair3 pixels), rotated
-// in 45-degree steps by heading — exactly like the original engine. The
-// pattern below is the NE-heading icon extracted from the VC64 demo dump
-// (ka_demo1 ram_05 bitmap). Sprites 1-7 are static radar stations.
+// Aircraft are drawn INTO the bitmap as filled plane icons (pair3 pixels),
+// rotated continuously by heading (supersampled inverse mapping) — like the
+// original engine, but with a solid top-view silhouette so the plane reads
+// clearly at every heading. Sprites 1-7 are static radar stations.
 const TYPE_COLOR: Record<string, number> = { LIGHT: 13, PROP: 3, JET: 7, CONCORDE: 1 };
-const ICON_PTS: [number, number][] = [[13,0],[17,0],[12,1],[13,1],[16,1],[17,1],[3,2],[4,2],[5,2],[7,2],[8,2],[9,2],[11,2],[12,2],[15,2],[16,2],[2,3],[6,3],[10,3],[11,3],[14,3],[15,3],[1,4],[5,4],[9,4],[10,4],[14,4],[4,5],[5,5],[8,5],[9,5],[3,6],[4,6],[7,6],[8,6],[2,7],[3,7],[6,7],[7,7],[1,8],[2,8],[6,8]];
-const ICON_ROT: [number, number][][] = (() => {
-  const cx = 8.5, cy = 4;
-  const nose = Math.atan2(0 - cy, 17 - cx); // source icon points NE
-  const rots: [number, number][][] = [];
-  for (let sIdx = 0; sIdx < 8; sIdx++) {
-    const th = (sIdx * 45 - 90) * Math.PI / 180 - nose;
-    const cos = Math.cos(th), sin = Math.sin(th);
-    const seen = new Set<string>();
-    const pts: [number, number][] = [];
-    for (const [x, y] of ICON_PTS) {
-      const dx = x - cx, dy = y - cy;
-      const rx = Math.round(dx * cos - dy * sin);
-      const ry = Math.round(dx * sin + dy * cos);
-      const k = rx + ',' + ry;
-      if (!seen.has(k)) { seen.add(k); pts.push([rx, ry]); }
-    }
-    rots.push(pts);
-  }
-  return rots;
-})();
+const PLANE_ROWS = [
+  ".........##.........",
+  "........####........",
+  ".........##.........",
+  ".........##.........",
+  ".........##.........",
+  "......##.##.##......",
+  "....####.##.####....",
+  "..######.##.######..",
+  "..######.##.######..",
+  "...#####.##.#####...",
+  ".........##.........",
+  ".........##.........",
+  ".........##.........",
+  ".........##.........",
+  ".......#.##.#.......",
+  ".....###.##.###.....",
+  "......##.##.##......",
+  ".........##.........",
+  ".........##.........",
+  "....................",
+];
+const PLANE_SET = new Set<string>();
+PLANE_ROWS.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') PLANE_SET.add(i + ',' + j); });
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -173,12 +176,12 @@ export class KennedyRadar {
       // turn toward target heading
       const tHd = a.cmdHd !== null ? a.cmdHd : a.hd;
       let diff = ((tHd - a.hd + 540) % 360) - 180;
-      const turn = 24 * dt;
+      const turn = 12 * dt;
       a.hd = (a.hd + Math.max(-turn, Math.min(turn, diff)) + 360) % 360;
       // altitude toward target
       const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
       const dAlt = tAlt - a.alt;
-      a.alt += Math.max(-180 * dt, Math.min(180 * dt, dAlt));
+      a.alt += Math.max(-90 * dt, Math.min(90 * dt, dAlt));
       // move
       const r = a.hd * Math.PI / 180;
       a.x += Math.sin(r) * a.speed * dt;
@@ -269,14 +272,27 @@ export class KennedyRadar {
     // aircraft icons drawn into the bitmap (original engine behaviour);
     // sprite ptrs stay as dumped (0 = cursor, 1-7 = radar stations)
     for (const a of this.aircraft) {
-      const sector = Math.round(a.hd / 45) % 8;
       const col = TYPE_COLOR[a.type] ?? 7;
       const ax = Math.round(a.x), ay = Math.round(a.y);
-      for (const [dx, dy] of ICON_ROT[sector]) {
-        const px = ax + dx, py = ay + dy;
-        if (px < 0 || px >= 320 || py < 32 || py >= 200) continue;
-        this.setPair(px, py, 3);
-        this.color[(py >> 3) * 40 + (px >> 3)] = col;
+      const th = a.hd * Math.PI / 180;
+      const cos = Math.cos(th), sin = Math.sin(th);
+      for (let dy = -13; dy <= 13; dy++) {
+        for (let dx = -13; dx <= 13; dx++) {
+          let hits = 0;
+          for (let sy = -1; sy <= 1; sy += 2) {
+            for (let sx = -1; sx <= 1; sx += 2) {
+              const px = dx + sx * 0.25, py = dy + sy * 0.25;
+              const ux = px * cos + py * sin, uy = -px * sin + py * cos; // inverse rotation
+              const ci = Math.floor(ux + 9.5), cj = Math.floor(uy + 10);
+              if (PLANE_SET.has(ci + ',' + cj)) hits++;
+            }
+          }
+          if (hits < 2) continue;
+          const px = ax + dx, py = ay + dy;
+          if (px < 0 || px >= 320 || py < 32 || py >= 200) continue;
+          this.setPair(px, py, 3);
+          this.color[(py >> 3) * 40 + (px >> 3)] = col;
+        }
       }
     }
   }

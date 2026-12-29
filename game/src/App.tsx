@@ -197,12 +197,18 @@ export default function App() {
     const img = imgRef.current!;
     let raf = 0;
     let last = performance.now();
+    let palAcc = 0; // PAL is 50 Hz: step the sim in fixed 20 ms ticks
     const loop = (t: number) => {
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const r = radarRef.current;
       if (phaseRef.current === 'radar' && r) {
-        if (!r.paused) r.update(dt);
+        if (!r.paused) {
+          palAcc += dt;
+          let n = 0;
+          while (palAcc >= 0.02 && n < 4) { r.update(0.02); palAcc -= 0.02; n++; }
+          if (palAcc >= 0.02) palAcc = 0; // drop backlog instead of spiralling
+        }
         r.prepareFrame();
         renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
       } else {
