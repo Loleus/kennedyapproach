@@ -193,7 +193,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (phaseRef.current !== 'radar') return;
       const r = radarRef.current;
-      if (!r || r.demo) return;
+      if (!r) return;
+      if (r.demo) r.demo = false; // any key takes control from the demo
       if (!JOY.includes(e.code)) return;
       e.preventDefault();
       if (e.code === 'F1') { r.paused = !r.paused; pollHud(); return; }
@@ -292,8 +293,10 @@ export default function App() {
     setEvalData(null);
     setPhase('radar');
     closeWin('welcome'); closeWin('options'); closeWin('offers'); closeWin('eval');
-    // no windows auto-open: the scope stays clean, control is by
-    // joystick keys; Traffic/Control/Status are on the toolbar if wanted
+    // mouse control must be discoverable: Traffic + Control open by
+    // default (docked left/right, draggable, closable); in demo they
+    // stay closed so the attract scope is clean
+    if (!demo) { openWin('aircraft'); openWin('control'); }
     requestAnimationFrame(pollHud);
   }, [skill, closeWin, openWin, pollHud]);
 
@@ -337,12 +340,20 @@ export default function App() {
     if (phase === 'title') { goOptions(); return; }
     if (phase !== 'radar') return;
     const r = radarRef.current;
-    if (!r || r.demo) return;
+    if (!r) return;
+    // any click takes control from the attract demo (like pressing
+    // fire on the C64) — mouse input must never feel dead
+    if (r.demo) r.demo = false;
     const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
     const x = (e.clientX - rect.left) * W / rect.width;
     const y = (e.clientY - rect.top) * H / rect.height;
     const pick = r.pickNearest(x, y);
-    if (pick) { r.select(pick); pollHud(); }
+    if (pick) {
+      r.select(pick);
+      if (!wins.control.open) openWin('control');
+      if (!wins.aircraft.open) openWin('aircraft');
+      pollHud();
+    }
   };
 
   const cmd = (fn: (r: KennedyRadar) => void) => () => {

@@ -12,6 +12,7 @@
 // per-frame bitmap preparation.
 
 import { RADARS, ICON_TABLE, type RadarAirport } from './assets';
+import { BOARD_ROUTES } from './routes';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
 
@@ -20,10 +21,11 @@ export { RADARS };
 const SPAWN_INTERVAL = [30, 22, 16, 12, 9];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
-// external cities for ORIG/DEST: the game's own five airports
-// (6.PRG line 34: ATLANTA, DALLAS-FT.WORTH, DENVER, WASHINGTON D.C.,
-// NEW YORK) — the current airport is excluded at pick time
-const ORIGS = ['ATL', 'FTW', 'DEN', 'DCA', 'NYC'];
+// Aircraft enter/exit through the gates PRINTED on the current board
+// (city labels at the corridor ends — routes.ts, extracted from
+// board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
+// flight are the entry gate / this airport, never another board's
+// airport.  Planes fly the printed color-7 corridors between them.
 // Engine tick, measured from the original code (W.PRG):
 //  - Game mode: the main loop is gated by the $8121 countdown (loaded
 //    from word32 at $26F1, IRQ-decremented at $837B, tested at $30E3
@@ -54,6 +56,16 @@ export interface Aircraft {
   cmdHd: number | null; cmdAlt: number | null; state: string;
   entered: boolean; // true once any part of the icon has been on screen
   turnAcc: number; // b-units travelled toward the next 45° turn step
+  // corridor flight: ROUTE follows the printed airway waypoints
+  // (ground point x+12/y) until the player issues a heading command
+  // (MANUAL) — altitude commands keep the route.  `landing` marks
+  // active final-approach guidance (LAND button / demo autopilot).
+  mode: 'ROUTE' | 'MANUAL';
+  route: [number, number][]; // ground-point waypoints in px
+  wp: number;                // index of the waypoint being flown to
+  routeDir: number;          // +1 toward the route end (oval hold loops it)
+  holding: boolean;          // true once circling the airport-hold oval
+  landing: boolean;
 }
 
 // Speeds in b-units per engine pass (2 s tick). Engine-measured
@@ -139,33 +151,12 @@ function iconCenter(a: Aircraft): { x: number; y: number } {
 // Type -> sprite size group (original record byte11): 0 large, 1 medium,
 // 2 small. Heading bucket byte3 has math angle (b3-4)*45deg (b3=4: east).
 const TYPE_GRP: Record<string, number> = { LIGHT: 2, JET: 1, CONCORDE: 0 };
-// Entry lines recovered from the original record dumps ($9400 records):
-// anchors (x=icon-left=(b0-6)*2, y=b1, hd=(270-45*b3)%360) from
-// pre-staged (b10=FF) and active records — ATL x88/184/232 + h100,
-// FTW h132 + diagonals, DEN x152 + left-edge (b0=2), DCA x216 + h155.
-// spawn() walks back along the heading until the icon is off-screen so
-// aircraft slide in from the edges instead of popping into mid-map.
-// Cruise altitude by type (record byte2 in hundreds of ft; jets 80=8000ft).
-const ENTRIES: Record<string, { x: number; y: number; hd: number }[]> = {
-  ATL: [
-    { x: 88, y: 120, hd: 180 }, { x: 88, y: 120, hd: 0 },
-    { x: 88, y: 98, hd: 0 }, { x: 88, y: 98, hd: 180 },
-    { x: 184, y: 119, hd: 0 }, { x: 232, y: 85, hd: 180 }, { x: 232, y: 135, hd: 0 },
-    { x: 120, y: 100, hd: 90 }, { x: 120, y: 100, hd: 270 },
-  ],
-  FTW: [
-    { x: 100, y: 132, hd: 90 }, { x: 230, y: 132, hd: 270 },
-    { x: 202, y: 101, hd: 135 }, { x: 268, y: 90, hd: 225 },
-  ],
-  DEN: [
-    { x: 152, y: 164, hd: 180 }, { x: 152, y: 156, hd: 0 },
-    { x: 152, y: 156, hd: 45 }, { x: -8, y: 76, hd: 135 },
-  ],
-  DCA: [
-    { x: 216, y: 164, hd: 45 }, { x: 216, y: 190, hd: 0 }, { x: 216, y: 44, hd: 180 },
-    { x: 170, y: 155, hd: 135 }, { x: 192, y: 156, hd: 270 },
-  ],
-};
+// Entry gates + corridor routes come from BOARD_ROUTES (routes.ts):
+// the city labels printed at the corridor ends of THIS board, with
+// Dijkstra paths over the board's color-7 airway cells.  Aircraft
+// spawn at a gate ground point (record b0*2=x+12, b1=y) and fly the
+// corridor to/from the airport — exactly where the original
+// generator puts them (DM=1 spawn records sit on corridor lines).
 const SPAWN_ALT_FT = 5000; // manual: incoming aircraft always enter at 5000 ft (b2=80)
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
@@ -243,91 +234,72 @@ export class KennedyRadar {
   spawn(): void {
     const cap = this.demo ? 10 : MAX_AC[this.skill - 1]; // demo ram_02 shows 8 concurrent
     if (this.aircraft.length >= cap) return;
+    const board = BOARD_ROUTES[this.airport.code];
+    if (!board || !board.gates.length) return;
     const used = new Set(this.aircraft.map(a => a.slot));
     // record slot 0 is special in the engine (cursor record: no main icon
     // blit, $90E4) — aircraft use slots 1..25 like the real records do
     let slot = 1; while (used.has(slot)) slot++;
-    const entries = ENTRIES[this.airport.code] ?? ENTRIES['ATL'];
-    if (!entries.length) return;
     // type mix (record dumps: grp1 jets dominate 39/42; light planes are
     // "November" flights, Concordes are Air France — mostly at New York)
     const roll = Math.random();
     const concordeP = this.airport.code === 'NYC' ? 0.25 : 0.08;
     const type = roll < 0.15 ? 'LIGHT' : roll < 0.15 + concordeP ? 'CONCORDE' : 'JET';
     const alt = SPAWN_ALT_FT;
-    const trim = trimOfAlt(alt);
-    // walk back along the heading until the icon is fully off-screen
-    // (icon spans x..x+23, top = y-trim-5 .. +6); try entries in random
-    // order and keep the first start point clear of traffic already on
-    // that track, so arrivals never rear-end each other at the edge
     const destIsAirport = Math.random() < 0.45;
-    let placed: { x: number; y: number; hd: number } | null = null;
-    if (!destIsAirport) {
-      // departure: starts at the airport (ORIG = this airport) and
-      // flies out of the scope toward a random edge point
-      const ap = this.airport.airport;
-      const busy = this.aircraft.some(a => {
-        const oc = iconCenter(a);
-        return Math.hypot(oc.x - ap.x, oc.y - ap.y) <= 34;
-      });
-      if (busy) return; // departure slot occupied — retry next tick
-      const edge = (Math.random() * 4) | 0;
-      const ex = edge === 0 ? 0 : edge === 1 ? 320 : Math.random() * 320;
-      const ey = edge === 2 ? 0 : edge === 3 ? 200 : Math.random() * 200;
-      const hd = (Math.atan2(ex - ap.x, -(ey - ap.y)) * 180 / Math.PI + 360) % 360;
-      placed = { x: ap.x - 12, y: ap.y + trim + 2, hd };
-    }
-    const order = destIsAirport ? [...entries].sort(() => Math.random() - 0.5) : [];
-    for (const spec of order) {
-      const r = spec.hd * Math.PI / 180;
-      const dx = Math.sin(r), dy = -Math.cos(r); // movement dir (x += sin, y -= cos)
-      let x = spec.x, y = spec.y;
-      for (let i = 0; i < 400; i++) {
-        const top = y - trim - 5;
-        if (x + 24 <= 0 || x >= 320 || top + 7 <= 0 || top >= 200) break;
-        x -= dx * 2; y -= dy * 2;
+    const gate = board.gates[(Math.random() * board.gates.length) | 0];
+    const routeIn = board.routes[gate.label];
+    if (!routeIn || routeIn.length < 2) return;
+    // inbound: gate -> airport along the corridor; outbound: reverse
+    const route: [number, number][] = (destIsAirport ? routeIn : [...routeIn].reverse())
+      .map(p => [p[0], p[1]] as [number, number]);
+    const start = route[0];
+    // keep the entry point clear so arrivals never rear-end each other
+    // at the gate / airport (generator retries next tick)
+    const busy = this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30);
+    if (busy) return;
+    const x = start[0] - 12, y = start[1]; // record ground point (b0*2, b1)
+    // initial heading toward a point 24px along the route (the first
+    // waypoints can be a 1px jog — aiming at it swings slow types
+    // wide off the corridor line right at spawn)
+    let hx = route[1][0], hy = route[1][1], acc = 0;
+    for (let i = 0; i + 1 < route.length && acc < 24; i++) {
+      const segLen = Math.hypot(route[i + 1][0] - route[i][0], route[i + 1][1] - route[i][1]);
+      if (acc + segLen >= 24) {
+        const t = segLen ? (24 - acc) / segLen : 0;
+        hx = route[i][0] + t * (route[i + 1][0] - route[i][0]);
+        hy = route[i][1] + t * (route[i + 1][1] - route[i][1]);
+        break;
       }
-      const extra = Math.random() * 4;
-      x -= dx * extra; y -= dy * extra;
-      const c = { x: x + 12, y: y - trim - 2 };
-      const clear = this.aircraft.every(a => {
-        const oc = iconCenter(a);
-        return Math.hypot(oc.x - c.x, oc.y - c.y) > 34;
-      });
-      if (clear) { placed = { x, y, hd: spec.hd }; break; }
+      acc += segLen;
     }
-    if (!placed) return; // all entry tracks busy — generator retries next tick
-    const { x, y, hd } = placed;
-    // opposing traffic on the same corridor line flies at a separated
-    // altitude (as in the original record dumps), never head-on equal
-    let spawnAlt = alt;
-    for (const a of this.aircraft) {
-      const opp = ((Math.round(a.hd) - Math.round(hd)) % 180 + 360) % 180 === 0 &&
-                  Math.abs(((Math.round(a.hd) - Math.round(hd)) % 360 + 360) % 360) === 180;
-      if (!opp) continue;
-      const sameLine = Math.abs(a.x - x) < 8 || Math.abs(a.y - y) < 8;
-      if (sameLine && Math.abs(a.alt - spawnAlt) < 1000) {
-        spawnAlt = spawnAlt >= 5000 ? spawnAlt - 1000 : spawnAlt + 1000;
-      }
-    }
+    const hd = (Math.atan2(hx - start[0], -(hy - start[1])) * 180 / Math.PI + 360) % 360;
+    // altitude lanes by flow direction and speed class (record dumps:
+    // opposing traffic on the same corridor flies at separated
+    // altitudes): on any segment the two flows are opposite, and
+    // faster classes must not rear-end slower ones in the same lane —
+    // inbound LIGHT 5000 (manual entry altitude) / JET 6000 /
+    // CONCORDE 7000, outbound 8000 / 9000 / 9500
+    const LANE_ALT: Record<string, [number, number]> = {
+      LIGHT: [alt, 8000], JET: [6000, 9000], CONCORDE: [7000, 9500],
+    };
+    const spawnAlt = (LANE_ALT[type] ?? LANE_ALT.JET)[destIsAirport ? 0 : 1];
     const csNum = String(100 + ((Math.random() * 900) | 0));
     const cs = type === 'LIGHT' ? 'N' + csNum
       : type === 'CONCORDE' ? 'AF' + csNum
       : AIRLINES[(Math.random() * AIRLINES.length) | 0] + csNum;
-    const city = () => {
-      const pool = ORIGS.filter(c => c !== this.airport.code);
-      return pool[(Math.random() * pool.length) | 0];
-    };
     this.aircraft.push({
       id: this.nextId++, slot, callsign: cs,
-      // inbound: DEST is this airport (on the scope); outbound: ORIG is
-      orig: destIsAirport ? city() : this.airport.code,
-      dest: destIsAirport ? this.airport.code : city(),
+      // ORIG/DEST are the gate label printed on THIS board and this
+      // airport — inbound: gate -> airport; outbound: airport -> gate
+      orig: destIsAirport ? gate.label : this.airport.code,
+      dest: destIsAirport ? this.airport.code : gate.label,
       destIsAirport, x, y, hd,
       alt: spawnAlt,
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null,
       state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
       entered: false, turnAcc: 0,
+      mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, landing: false,
     });
   }
 
@@ -339,7 +311,7 @@ export class KennedyRadar {
   ack(a: Aircraft): void {
     const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
     const parts: string[] = [];
-    if (a.cmdHd !== null) {
+    if (a.mode === 'MANUAL' && a.cmdHd !== null) {
       const d = ((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180;
       if (Math.abs(d) >= 1) parts.push(`TURN ${d > 0 ? 'RIGHT' : 'LEFT'}->${((Math.round(a.cmdHd) % 360) + 360) % 360}`);
     }
@@ -385,15 +357,111 @@ export class KennedyRadar {
     const axis = ap.vertical ? 0 : 90;
 
     for (const a of this.aircraft) {
-      // autopilot (demo) — steer the drawn icon centre onto the airport
-      const cen = iconCenter(a);
-      if (this.demo) {
-        if (a.destIsAirport) {
-          const want = (Math.atan2(ap.x - cen.x, -(ap.y - cen.y)) * 180 / Math.PI + 360) % 360;
-          a.cmdHd = want;
-          const d = Math.hypot(ap.x - cen.x, ap.y - cen.y);
-          a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, a.alt);
-        } else { a.cmdHd = a.hd; a.cmdAlt = a.alt; }
+      // corridor flight (default): steer the ground point (x+12, y)
+      // onto the next route waypoint — the printed airway lines.
+      // A heading command switches the aircraft to MANUAL; altitude
+      // commands keep the route (climb/descend while following it).
+      if (a.mode === 'ROUTE') {
+        const gx = a.x + 12, gy = a.y;
+        const last = a.route.length - 1;
+        // inbound aircraft reaching the airport without clearance hold
+        // along the last corridor stretch (ping-pong a few waypoints)
+        // instead of streaking across the scope off-corridor; the
+        // player breaks the hold with LAND / a heading order
+        // waypoint captured: close enough, or past its perpendicular
+        // plane — pure distance alone orbits forever at corners whose
+        // waypoint sits inside the 45°-step turning circle
+        const reached = (i: number): boolean => {
+          const t = a.route[i];
+          const d = Math.hypot(t[0] - gx, t[1] - gy);
+          if (d < 10) return true;
+          const q = a.route[i - a.routeDir];
+          if (!q) return false;
+          const passed = (gx - t[0]) * (t[0] - q[0]) + (gy - t[1]) * (t[1] - q[1]) > 0;
+          // final waypoint: uncapped passed capture (else the plane
+          // orbits outside the scope past the gate/airport forever);
+          // intermediate waypoints: only near (no corner skipping)
+          return i === a.route.length - 1 ? passed : (d < 18 && passed);
+        };
+        while (a.wp >= 0 && a.wp <= last && reached(a.wp)) {
+          a.wp += a.routeDir;
+          if (a.wp > last) {
+            // reached the route end: outbound leaves the scope straight
+            // ahead; inbound without clearance holds on a small oval
+            // around the final-approach fix (a 180° reversal down the
+            // airway throws the plane ~40 px off the line for minutes)
+            if (!a.destIsAirport) break;
+            const C = a.route[a.route.length - 2];
+            const P = a.route[a.route.length - 1];
+            const a0 = Math.atan2(P[1] - C[1], P[0] - C[0]);
+            const vx = Math.sin(a.hd * Math.PI / 180), vy = -Math.cos(a.hd * Math.PI / 180);
+            const sgn = (-Math.sin(a0)) * vx + Math.cos(a0) * vy >= 0 ? 1 : -1;
+            const oval: [number, number][] = [];
+            for (let k = 0; k <= 10; k++) {
+              const th = a0 + sgn * k * (Math.PI * 2 / 10);
+              oval.push([C[0] + 30 * Math.cos(th), C[1] + 18 * Math.sin(th)]);
+            }
+            a.route = oval; a.holding = true; a.routeDir = 1; a.wp = 1;
+            break;
+          }
+        }
+        const lastR = a.route.length - 1; // route may have swapped to the hold oval
+        if (a.mode === 'ROUTE' && a.wp >= 0 && a.wp <= lastR) {
+          // carrot following: project the ground point onto the nearby
+          // polyline, aim 16 px ahead along-track — with the 45° turn
+          // steps this tracks the printed line far tighter than
+          // waypoint-to-waypoint pursuit (no corner swings/orbits);
+          // reached() above still does the bookkeeping (hold/exit/demo)
+          const cum = [0];
+          for (let i = 0; i < lastR; i++)
+            cum.push(cum[i] + Math.hypot(a.route[i + 1][0] - a.route[i][0], a.route[i + 1][1] - a.route[i][1]));
+          let sProj = a.wp > 0 ? cum[a.wp - 1] : 0, bestD = Infinity;
+          const iLo = Math.max(0, a.wp - 2), iHi = Math.min(lastR - 1, a.wp + 1);
+          for (let i = iLo; i <= iHi; i++) {
+            const p = a.route[i], q = a.route[i + 1];
+            const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy;
+            let t = L2 ? ((gx - p[0]) * dx + (gy - p[1]) * dy) / L2 : 0;
+            t = Math.max(0, Math.min(1, t));
+            const d = Math.hypot(gx - (p[0] + t * dx), gy - (p[1] + t * dy));
+            if (d < bestD) { bestD = d; sProj = cum[i] + t * (cum[i + 1] - cum[i]); }
+          }
+          let sC = Math.max(0, Math.min(cum[lastR], sProj + a.routeDir * 16));
+          let seg = 0;
+          while (seg < lastR - 1 && cum[seg + 1] < sC) seg++;
+          const segLen = cum[seg + 1] - cum[seg];
+          const tt = segLen ? (sC - cum[seg]) / segLen : 0;
+          const cx = a.route[seg][0] + tt * (a.route[seg + 1][0] - a.route[seg][0]);
+          const cy = a.route[seg][1] + tt * (a.route[seg + 1][1] - a.route[seg][1]);
+          a.cmdHd = (Math.atan2(cx - gx, -(cy - gy)) * 180 / Math.PI + 360) % 360;
+        }
+        // demo autopilot takes over for the landing near the route end
+        // (last waypoints + within 90 px) — it flies the corridor in
+        // first, then takes a stable approach down the runway axis
+        if (a.mode === 'ROUTE' && this.demo && a.destIsAirport &&
+            a.wp >= Math.max(0, last - 2) &&
+            Math.hypot(ap.x - gx, ap.y + 17 - gy) < 90) {
+          a.mode = 'MANUAL'; a.landing = true;
+        }
+      }
+      // final-approach guidance (LAND button / demo autopilot):
+      // recomputed every tick until the LANDING state takes over
+      if (a.landing && a.mode === 'MANUAL' && a.state !== 'LANDING' && a.destIsAirport) {
+        // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y+17)
+        const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y + 17;
+        const d = Math.hypot(agx - gx, agy - gy);
+        const toAp = (Math.atan2(agx - gx, -(agy - gy)) * 180 / Math.PI + 360) % 360;
+        const axisDir = Math.abs(((toAp - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+        const r = axisDir * Math.PI / 180;
+        const fx = agx - Math.sin(r) * 38, fy = agy + Math.cos(r) * 38; // fix before threshold
+        a.cmdHd = d > 34
+          ? (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360
+          : axisDir;
+        // descent profile: only descend to touchdown when roughly
+        // aligned with the runway axis — otherwise hold at 500/1500
+        // and manoeuvre to the fix (no more ground hits off-axis)
+        const axDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180),
+                                180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
+        a.cmdAlt = d < 26 && axDiff < 45 ? 0 : d <= 55 ? 500 : 1500;
       }
       // Movement in b-units per tick (1 b0-unit = 2 px, 1 b1-unit =
       // 1 px; 1 grid dot = 8 b-units = 16x8 px). Engine headings are
@@ -425,15 +493,16 @@ export class KennedyRadar {
       const topNow = a.y - trimNow - 5;
       if (!a.entered && a.x + 24 >= 0 && a.x < 320 && topNow < 200 && topNow + 7 >= 0) a.entered = true;
       // landing / ground (icon centre vs airport point)
-      const cen2 = iconCenter(a);
-      const dAp = Math.hypot(ap.x - cen2.x, ap.y - cen2.y);
+      // ground-point distance to the airport ground point (the icon
+      // centre floats trim px above it — landing geometry uses ground)
+      const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y + 17) - a.y);
       const axisDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180), 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
-      if (a.state === 'INBOUND' && dAp < 16 && a.alt <= 1000 && axisDiff < 50) {
+      if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && axisDiff < 60) {
         a.state = 'LANDING'; a.cmdAlt = 0;
         a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
       }
       if (a.state === 'LANDING' && a.alt <= 0) {
-        if (dAp < 26) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
+        if (dGroundAp < 30) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
         else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       } else if (a.alt <= 0 && a.state !== 'LANDING') {
         // descended into ground away from airport (only if player commanded 0)
@@ -622,13 +691,11 @@ export class KennedyRadar {
         this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
       }
     }
-    // The status bar is redrawn over the stamps: aircraft slide in/out
-    // from behind the blue bar (rows 0-4), never painted across it.
-    for (let cell = 0; cell < 200; cell++) {
-      const code = codes[cell];
-      const dst = this.bmpBase + cell * 8;
-      for (let r = 0; r < 8; r++) this.work[dst + r] = CHARSET[r * 256 + code];
-    }
+    // No bar redraw after the stamps: the engine expands the bar and
+    // THEN stamps the aircraft (K.PRG $902F order), so an icon entering
+    // at a top gate stamps across the bar rows exactly like the
+    // original (next frame's expansion restores the bar).  Redrawing
+    // the bar here would clip the top-gate icons in half.
   }
 
   // Status-bar fields for the shell windows.  The radar bar itself is
@@ -690,55 +757,65 @@ export class KennedyRadar {
   // ----- external commands (used by React windows / canvas clicks) -----
   select(a: Aircraft | null): void {
     this.selectedId = a ? a.id : null;
-    if (a) { a.cmdHd = Math.round(a.hd); a.cmdAlt = Math.round(a.alt / 500) * 500; }
+    // selecting does not touch the flight mode: a ROUTE aircraft keeps
+    // following its corridor until the player issues a heading order
+    if (a && a.cmdAlt === null) a.cmdAlt = Math.round(a.alt / 500) * 500;
   }
   selectedOrNull(): Aircraft | null { return this.selected(); }
   turnSelected(deltaDeg: number): void {
     const a = this.selected(); if (!a) return;
+    a.mode = 'MANUAL'; a.landing = false; // heading order: leave the corridor
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
     this.ack(a);
   }
   setHeadingSelected(deg: number): void {
     const a = this.selected(); if (!a) return;
+    a.mode = 'MANUAL'; a.landing = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
     this.ack(a);
   }
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
+    a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
     this.ack(a);
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
+    a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
     this.ack(a);
   }
   landSelected(): void {
     // steer to an approach fix on the runway axis, then along the axis,
-    // flying a stepped approach profile down
+    // flying a stepped approach profile down (guidance recomputed
+    // every tick in stepTick while `landing` is set)
     const a = this.selected(); if (!a || !a.destIsAirport) return;
+    a.mode = 'MANUAL'; a.landing = true;
     const ap = this.airport.airport;
-    const d = Math.hypot(ap.x - a.x, ap.y - a.y);
+    const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y + 17; // ground space
+    const d = Math.hypot(agx - gx, agy - gy);
     const axis = ap.vertical ? 0 : 90;
-    const toAp = (Math.atan2(ap.x - a.x, -(ap.y - a.y)) * 180 / Math.PI + 360) % 360;
+    const toAp = (Math.atan2(agx - gx, -(agy - gy)) * 180 / Math.PI + 360) % 360;
     const axisDir = Math.abs(((toAp - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
     const r = axisDir * Math.PI / 180;
-    const fx = ap.x - Math.sin(r) * 38, fy = ap.y + Math.cos(r) * 38; // fix before threshold
+    const fx = agx - Math.sin(r) * 38, fy = agy + Math.cos(r) * 38; // fix before threshold
     a.cmdHd = d > 34
-      ? (Math.atan2(fx - a.x, -(fy - a.y)) * 180 / Math.PI + 360) % 360
+      ? (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360
       : axisDir;
-    a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, Math.round(a.alt / 500) * 500);
+    a.cmdAlt = d < 26 ? 0 : d <= 55 ? 500 : 1500;
     this.say(`${a.callsign} CLEARED TO LAND`.replace(/^([A-Za-z]+)(\d+)/, '$1 $2'), 3);
   }
   exitSelected(): void {
     const a = this.selected(); if (!a) return;
+    a.mode = 'MANUAL'; a.landing = false;
     a.cmdHd = (Math.atan2(160 - a.x, -(100 - a.y)) * 180 / Math.PI + 360) % 360;
     a.cmdAlt = 4000; // manual: aircraft exit the area at 4000 ft
     a.destIsAirport = false;
     this.ack(a);
   }
   pickNearest(x: number, y: number): Aircraft | null {
-    let best: Aircraft | null = null, bd = 22;
+    let best: Aircraft | null = null, bd = 26;
     for (const a of this.aircraft) {
       const c = iconCenter(a);
       const d = Math.hypot(c.x - x, c.y - y);
