@@ -22,7 +22,7 @@ export interface Aircraft {
   cmdHd: number | null; cmdAlt: number | null; state: string;
 }
 
-const AC_SPEEDS: Record<string, number> = { LIGHT: 1.1, PROP: 1.6, JET: 2.3, CONCORDE: 3.0 };
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.9, PROP: 1.2, JET: 1.5, CONCORDE: 2.0 };
 export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 450, CONCORDE: 1200 };
 
 // Aircraft markers: original sprite shapes (bank + ptr*64) by type.
@@ -82,7 +82,6 @@ export class KennedyRadar {
   spawnT = 4;
   skill: number;
   demo: boolean;
-  entryPoints: { x: number; y: number }[] = [];
   paused = false;
   msg = ''; msgT = 0;
   stats = { landings: 0, crashes: 0, conflictMin: 0, delayMin: 0 };
@@ -110,11 +109,6 @@ export class KennedyRadar {
         }
       }
     }
-    // Sector entry points = centres of the static plane icons erased
-    // above (aircraft enter/exit the sector at these map positions).
-    this.entryPoints = (ICON_RECTS[airport.code] ?? []).map(([x0, y0, x1, y1]) => ({
-      x: ((x0 + x1) / 2) * 8 + 4, y: ((y0 + y1) / 2) * 8 + 4,
-    }));
     for (let i = 0; i < MAX_AC[skill - 1]; i++) this.spawn(true); // scope opens with traffic enroute, as in the original
   }
 
@@ -122,19 +116,15 @@ export class KennedyRadar {
 
   spawn(atStart = false): void {
     if (this.aircraft.length >= MAX_AC[this.skill - 1]) return;
-    const ap = this.airport.airport;
     // Generator from the original dumps: aircraft appear at corridor
     // ends (or map entry points) and fly straight along the airway at
     // cruise altitude; they leave at the far end or land when vectored.
     const cor = CORRIDORS[this.airport.code] ?? { v: [], h: [] };
     const specs: { x: number; y: number; hd: number }[] = [];
-    for (const x of cor.v) { specs.push({ x, y: 44, hd: 180 }); specs.push({ x, y: 188, hd: 0 }); }
-    for (const y of cor.h) { specs.push({ x: 12, y, hd: 90 }); specs.push({ x: 308, y, hd: 270 }); }
-    for (const ep of this.entryPoints) {
-      const toAp = (Math.atan2(ap.x - ep.x, -(ap.y - ep.y)) * 180 / Math.PI + 360) % 360;
-      specs.push({ x: ep.x, y: ep.y, hd: toAp });
-      specs.push({ x: ep.x, y: ep.y, hd: (toAp + 180) % 360 });
-    }
+    // Enter from off-screen: from under the top status bar, from below
+    // the bottom edge, or from the side edges — never pop into mid-map.
+    for (const x of cor.v) { specs.push({ x, y: 42, hd: 180 }); specs.push({ x, y: 214, hd: 0 }); }
+    for (const y of cor.h) { specs.push({ x: -8, y, hd: 90 }); specs.push({ x: 328, y, hd: 270 }); }
     if (!specs.length) return;
     const spec = specs[(Math.random() * specs.length) | 0];
     const r = spec.hd * Math.PI / 180;
@@ -266,7 +256,7 @@ export class KennedyRadar {
           }
         }
       }
-      if (yy >= 0 && yy < 200) {
+      if (yy >= 32 && yy < 200) { // rows 0-3 are the status bar: aircraft pass underneath it
         const base = bmp + ((yy >> 3) * 320) + (yy & 7) + Math.floor(zB5 / 8) * 8;
         for (let i = 0; i <= width; i++) {
           const o = base + i * 8;
@@ -364,8 +354,18 @@ export class KennedyRadar {
     // sprite 0: THE selection rectangle (original ptr 0xFD shape) — one only,
     // sitting on the selected aircraft
     const sel = this.selected();
+    // Sprite 0 shape (P.PRG) is a 20x7 rect at the sprite origin:
+    // screen rect = (x-24, y-51). Centre it on the drawn glyph, which
+    // sits trim pixels above the ground position (altitude byte2).
+    let cx = 0, cy = 0;
+    if (sel) {
+      const b2 = Math.max(0, Math.min(255, Math.round(sel.alt / 100)));
+      const trim = (b2 >> 3) + (b2 >> 4);
+      cx = Math.round(sel.x / 2) * 2 + 15; // rect centre col 9.5 -> +24-9.5 ~ +15
+      cy = Math.round(sel.y) - trim + 48;  // rect centre row 3 -> +51-3 = +48
+    }
     out.push(sel
-      ? { x: Math.round(sel.x) + 20, y: Math.round(sel.y) + 53, on: true, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }
+      ? { x: cx, y: cy, on: true, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }
       : { ...off });
     // sprites 1..7: static radar stations (dumped positions/shapes)
     const st = STATIONS[this.airport.code] ?? {};
