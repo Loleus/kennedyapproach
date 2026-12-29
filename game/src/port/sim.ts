@@ -253,8 +253,24 @@ export class KennedyRadar {
     // (icon spans x..x+23, top = y-trim-5 .. +6); try entries in random
     // order and keep the first start point clear of traffic already on
     // that track, so arrivals never rear-end each other at the edge
-    const order = [...entries].sort(() => Math.random() - 0.5);
+    const destIsAirport = Math.random() < 0.45;
     let placed: { x: number; y: number; hd: number } | null = null;
+    if (!destIsAirport) {
+      // departure: starts at the airport (ORIG = this airport) and
+      // flies out of the scope toward a random edge point
+      const ap = this.airport.airport;
+      const busy = this.aircraft.some(a => {
+        const oc = iconCenter(a);
+        return Math.hypot(oc.x - ap.x, oc.y - ap.y) <= 34;
+      });
+      if (busy) return; // departure slot occupied — retry next tick
+      const edge = (Math.random() * 4) | 0;
+      const ex = edge === 0 ? 0 : edge === 1 ? 320 : Math.random() * 320;
+      const ey = edge === 2 ? 0 : edge === 3 ? 200 : Math.random() * 200;
+      const hd = (Math.atan2(ex - ap.x, -(ey - ap.y)) * 180 / Math.PI + 360) % 360;
+      placed = { x: ap.x - 12, y: ap.y + trim + 2, hd };
+    }
+    const order = destIsAirport ? [...entries].sort(() => Math.random() - 0.5) : [];
     for (const spec of order) {
       const r = spec.hd * Math.PI / 180;
       const dx = Math.sin(r), dy = -Math.cos(r); // movement dir (x += sin, y -= cos)
@@ -291,11 +307,12 @@ export class KennedyRadar {
     const cs = type === 'LIGHT' ? 'N' + csNum
       : type === 'CONCORDE' ? 'AF' + csNum
       : AIRLINES[(Math.random() * AIRLINES.length) | 0] + csNum;
-    const destIsAirport = Math.random() < 0.45;
+    const city = () => ORIGS[(Math.random() * ORIGS.length) | 0];
     this.aircraft.push({
       id: this.nextId++, slot, callsign: cs,
-      orig: ORIGS[(Math.random() * ORIGS.length) | 0],
-      dest: destIsAirport ? this.airport.code : ORIGS[(Math.random() * ORIGS.length) | 0],
+      // inbound: DEST is this airport (on the scope); outbound: ORIG is
+      orig: destIsAirport ? city() : this.airport.code,
+      dest: destIsAirport ? this.airport.code : city(),
       destIsAirport, x, y, hd,
       alt: spawnAlt,
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null,
@@ -708,7 +725,7 @@ export class KennedyRadar {
     this.ack(a);
   }
   pickNearest(x: number, y: number): Aircraft | null {
-    let best: Aircraft | null = null, bd = 14;
+    let best: Aircraft | null = null, bd = 22;
     for (const a of this.aircraft) {
       const c = iconCenter(a);
       const d = Math.hypot(c.x - x, c.y - y);

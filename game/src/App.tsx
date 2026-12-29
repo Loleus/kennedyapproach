@@ -35,6 +35,7 @@ interface HudSnap {
   conflictMin: number;
   paused: boolean;
   demo: boolean;
+  turbo: boolean;
 }
 
 interface EvalData {
@@ -158,7 +159,7 @@ export default function App() {
   const pollHud = useCallback(() => {
     const r = radarRef.current;
     if (!r) { setHud(null); return; }
-    const t = 3600 + Math.floor(r.clockSec);
+    const t = Math.floor(r.clockSec);
     const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
     const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
     const ss = String(t % 60).padStart(2, '0');
@@ -172,6 +173,7 @@ export default function App() {
       conflictMin: r.stats.conflictMin,
       paused: r.paused,
       demo: r.demo,
+      turbo: r.turbo,
     });
   }, []);
 
@@ -212,9 +214,17 @@ export default function App() {
       if (e.code === 'Space' && radarRef.current) radarRef.current.turbo = false;
       if (JOY.includes(e.code)) e.preventDefault();
     };
+    const onBlur = () => { if (radarRef.current) radarRef.current.turbo = false; };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp); };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onBlur);
+    };
   }, [pollHud]);
 
   // ---- render loop ----
@@ -485,6 +495,7 @@ export default function App() {
               <button className="btn" onClick={cmd((r) => r.altitudeSelected(500))}>▲ 500</button>
             </div>
             <div className="btn-row">
+              <button className="btn" onClick={cmd((r) => r.fireSelected())}>📻 TRANSMIT</button>
               <button className="btn primary" disabled={!sel.destIsAirport} onClick={cmd((r) => r.landSelected())}>🛬 LAND</button>
               <button className="btn" onClick={cmd((r) => r.exitSelected())}>EXIT SECTOR →</button>
             </div>
@@ -505,6 +516,10 @@ export default function App() {
           <div><span className="k">LANDED</span><span className="v good">{hud?.landings ?? 0}</span></div>
           <div><span className="k">CRASHES</span><span className="v bad">{hud?.crashes ?? 0}</span></div>
           <div><span className="k">CONFLICTS</span><span className="v">{(hud?.conflictMin ?? 0).toFixed(1)} min</span></div>
+        </div>
+        <div className="btn-row">
+          <button className="btn" onClick={cmd((r) => { r.paused = !r.paused; })}>{hud?.paused ? '▶ RESUME' : '⏸ PAUSE (F1)'}</button>
+          {hud?.turbo && <span className="v mono big">⏩ TURBO</span>}
         </div>
         {hud?.msg && <div className="status-msg">📻 {hud.msg}</div>}
       </Win>
