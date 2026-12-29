@@ -184,7 +184,8 @@ export default function App() {
 
   // ---- joystick-style control, like the C64 original ----
   // stick left/right = heading, stick up/down = altitude,
-  // fire (SPACE) = transmit, TAB = next aircraft, ENTER = land.
+  // fire (SPACE tap) = transmit, SPACE held = time acceleration
+  // (turbo, like the original), TAB = next aircraft, ENTER = land.
   useEffect(() => {
     const JOY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Tab', 'Enter', 'Backspace', 'F1'];
     const onKey = (e: KeyboardEvent) => {
@@ -201,13 +202,16 @@ export default function App() {
         case 'ArrowRight': case 'KeyD': r.turnSelected(15); break;
         case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
         case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
-        case 'Space': if (!e.repeat) r.fireSelected(); break;
+        case 'Space': r.turbo = true; if (!e.repeat) r.fireSelected(); break;
         case 'Enter': if (!e.repeat) r.landSelected(); break;
         case 'Backspace': if (!e.repeat) r.exitSelected(); break;
       }
       pollHud();
     };
-    const onKeyUp = (e: KeyboardEvent) => { if (JOY.includes(e.code)) e.preventDefault(); };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && radarRef.current) radarRef.current.turbo = false;
+      if (JOY.includes(e.code)) e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp); };
@@ -364,7 +368,7 @@ export default function App() {
           <button className="btn primary big" onClick={goOptions}>▶ START</button>
           <button className="btn" onClick={() => startRadar(0, true)}>DEMO FLIGHT</button>
         </div>
-        <p className="hint">←/→ heading · ↑/↓ altitude · SPACE transmit · TAB next plane · ENTER land · F1 pause</p>
+        <p className="hint">←/→ heading · ↑/↓ altitude · SPACE transmit · hold SPACE = fast time · TAB next plane · ENTER land · F1 pause</p>
       </Win>
 
       {/* ---------- OPTIONS ---------- */}

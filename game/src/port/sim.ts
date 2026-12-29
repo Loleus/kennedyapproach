@@ -21,13 +21,23 @@ const SPAWN_INTERVAL = [30, 22, 16, 12, 9];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
-// Engine tick (measured from the original): every 5 CIA-A IRQs the
-// simulation advances — game clock +2s (digits at $0400 via $8C7B) and
-// every aircraft moves. The game always runs the slow IRQ mode:
-// latch $852A cycles at PAL 985248 Hz (T.PRG $8328; the $4295 fast-mode
-// setter at $8103/$8342 has no callers) => one tick = 5*34090/985248
-// s ~= 173 ms real time.
-const TICK_S = 5 * 0x852A / 985248;
+// Engine tick, measured from the original code (W.PRG):
+//  - Game mode: the main loop is gated by the $8121 countdown (loaded
+//    from word32 at $26F1, IRQ-decremented at $837B, tested at $30E3
+//    against 2*word5). With word5 ~ 0 the gate opens after word32
+//    IRQs ~= 2 s real time; the game clock then advances +2 s per
+//    tick, i.e. in real time — exactly as the manual states ("the
+//    passage of time in the simulation is measured in real-time").
+//    At this rate a jet (1 b-unit/tick, 8 b-units per grid dot) covers
+//    ~3.8 dots/min ~= the manual's 4 miles/min (light 2, Concorde 8).
+//  - Demo mode and SPACE-turbo both skip the gate ($26F1 is bypassed
+//    when word27 != 0; holding SPACE — scan index 59, $C5==$3B at
+//    $2706 — zeroes $8121): the pass then advances every 5 CIA-A
+//    IRQs (the $4695 waits inside the pass), latch $852A at PAL
+//    985248 Hz (T.PRG $8328) => 5*34090/985248 s ~= 173 ms per tick.
+//    Measured in the demo: clock +2 s and aircraft move every 5 IRQs.
+const TICK_S = 2.0; // game-mode tick: real-time (clock +2s per tick)
+const TURBO_TICK_S = 5 * 0x852A / 985248; // demo / SPACE-turbo tick ~= 173 ms
 const CLOCK_PER_TICK = 2; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
 
@@ -172,6 +182,7 @@ export class KennedyRadar {
   nextId = 1;
   clockSec = 6600; // game seconds; engine clock starts at 01:50:00 (measured)
   tickAcc = 0;
+  turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
   animT = 0; // real seconds; station sprite pointers cycle every 3 IRQs
   selectedId: number | null = null;
   spawnT = 4;
@@ -327,13 +338,15 @@ export class KennedyRadar {
     this.msgT -= dt;
     this.animT += dt;
     this.tickAcc += dt;
-    while (this.tickAcc >= TICK_S) {
-      this.tickAcc -= TICK_S;
+    // demo (attract) and SPACE-turbo skip the $8121 gate: 5-IRQ tick
+    const period = (this.demo || this.turbo) ? TURBO_TICK_S : TICK_S;
+    while (this.tickAcc >= period) {
+      this.tickAcc -= period;
       this.stepTick();
     }
   }
 
-  // one engine tick (5 IRQs): clock +2 game-seconds, aircraft move
+  // one engine tick: clock +2 game-seconds, aircraft move
   stepTick(): void {
     this.clockSec += CLOCK_PER_TICK;
     this.spawnT -= CLOCK_PER_TICK;
