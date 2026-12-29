@@ -20,25 +20,27 @@ export { RADARS };
 const SPAWN_INTERVAL = [30, 22, 16, 12, 9];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
-const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
+// external cities for ORIG/DEST: the game's own five airports
+// (6.PRG line 34: ATLANTA, DALLAS-FT.WORTH, DENVER, WASHINGTON D.C.,
+// NEW YORK) — the current airport is excluded at pick time
+const ORIGS = ['ATL', 'FTW', 'DEN', 'DCA', 'NYC'];
 // Engine tick, measured from the original code (W.PRG):
 //  - Game mode: the main loop is gated by the $8121 countdown (loaded
 //    from word32 at $26F1, IRQ-decremented at $837B, tested at $30E3
 //    against 2*word5). With word5 ~ 0 the gate opens after word32
-//    IRQs ~= 2 s real time per engine pass. The port uses a 1 s tick
-//    with the clock advancing +1 s per tick — also real time (as the
-//    manual states, "the passage of time in the simulation is
-//    measured in real-time") but showing every second, and aircraft
-//    speeds halved per tick so their px/s match the engine pass.
-//    At this rate a jet (1 b-unit/tick, 8 b-units per grid dot) covers
-//    ~3.8 dots/min ~= the manual's 4 miles/min (light 2, Concorde 8).
+//    IRQs ~= 2 s real time per engine pass. The port tick is one
+//    engine pass (2 s): the clock advances +1 s per pass (shows every
+//    second; the engine's +2/pass clock only ever shows even seconds
+//    and runs at manual "real-time" only if the pass is exactly 2 s),
+//    and aircraft move at the engine per-pass rates scaled to the
+//    user-verified pace (jet 1.87 dots/min).
 //  - Demo mode and SPACE-turbo both skip the gate ($26F1 is bypassed
 //    when word27 != 0; holding SPACE — scan index 59, $C5==$3B at
 //    $2706 — zeroes $8121): the pass then advances every 5 CIA-A
 //    IRQs (the $4695 waits inside the pass), latch $852A at PAL
 //    985248 Hz (T.PRG $8328) => 5*34090/985248 s ~= 173 ms per tick.
 //    Measured in the demo: clock +2 s and aircraft move every 5 IRQs.
-const TICK_S = 1.0; // game-mode tick: 1 s real time (clock +1s per tick)
+const TICK_S = 2.0; // game-mode tick: one engine pass (~2 s gate)
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo tick ~= 173 ms
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
@@ -54,10 +56,12 @@ export interface Aircraft {
   turnAcc: number; // b-units travelled toward the next 45° turn step
 }
 
-// Speeds in b-units per 1 s tick (manual: light planes 2, jets 4,
-// Concorde 8 miles per minute; 1 grid dot = 8 b-units). The engine
-// measures the jet at exactly 1 b-unit per 2 s pass, so at a 1 s tick
-// the ratios give 0.25/0.5/1.0. (TYPE_KTS below stays 120/240/480.)
+// Speeds in b-units per engine pass (2 s tick). Engine-measured
+// per-pass rates are LIGHT 0.5 / JET 1.0 / CONCORDE 2.0 (manual:
+// 2/4/8 miles per minute at a 2 s pass); the port runs them at half
+// rate (0.25/0.5/1.0) — the pace players verify against the original
+// (jet 1.87 dots/min, 1 grid dot = 8 b-units). TYPE_KTS stays the
+// manual's 120/240/480 for display.
 const AC_SPEEDS: Record<string, number> = { LIGHT: 0.25, JET: 0.5, CONCORDE: 1.0 };
 // manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
 export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
@@ -310,7 +314,10 @@ export class KennedyRadar {
     const cs = type === 'LIGHT' ? 'N' + csNum
       : type === 'CONCORDE' ? 'AF' + csNum
       : AIRLINES[(Math.random() * AIRLINES.length) | 0] + csNum;
-    const city = () => ORIGS[(Math.random() * ORIGS.length) | 0];
+    const city = () => {
+      const pool = ORIGS.filter(c => c !== this.airport.code);
+      return pool[(Math.random() * pool.length) | 0];
+    };
     this.aircraft.push({
       id: this.nextId++, slot, callsign: cs,
       // inbound: DEST is this airport (on the scope); outbound: ORIG is
@@ -355,7 +362,9 @@ export class KennedyRadar {
 
   update(dt: number): void {
     if (this.paused) return;
-    this.msgT -= dt;
+    // NOTE: msgT is not decayed — the radio strip (row 4) keeps the
+    // last message until the next one replaces it, like the engine's
+    // staging buffer (printed via $8C93, never blanked between calls).
     this.animT += dt;
     this.tickAcc += dt;
     // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
