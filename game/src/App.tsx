@@ -380,11 +380,10 @@ export default function App() {
     const { x, y } = canvasPos(e);
     const pick = r.pickNearest(x, y);
     if (!pick) { r.select(null); r.setCursorFree(x, y); pollHud(); return; } // FIRE off-aircraft: free cursor stays at the pointer
-    const wasSelected = r.selectedId === pick.id; // click on an already-selected plane = circle/hold toggle (no drag)
     r.select(pick);
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
     planeDragRef.current = { startX: x, startY: y };
-    r.beginFire(wasSelected); // FIRE held on the aircraft
+    r.beginFire(); // FIRE held on the aircraft (stick neutral anchored here)
     pollHud();
   };
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -456,16 +455,17 @@ export default function App() {
         <p className="blurb">
           You are an air-traffic controller on a busy evening shift.
           Click an aircraft on the radar to select it, then fly it like a C64
-          joystick: hold and drag — left/right = heading, up/down = altitude,
-          release to transmit. Click a selected flight again and it circles
-          in a holding pattern; drag its altitude all the way down to 0 to
-          clear it to land. Guide inbound flights onto the runway!
+          joystick: hold and drag — the stick works live as you deflect it:
+          left/right = heading, up/down = altitude. Inbound flights circle
+          in a holding pattern at the VOR when they arrive; deflect the
+          altitude all the way down on final and they descend to land.
+          Guide them onto the runway!
         </p>
         <div className="btn-row">
           <button className="btn primary big" onClick={goOptions}>▶ START</button>
           <button className="btn" onClick={() => startRadar(0, true)}>DEMO FLIGHT</button>
         </div>
-        <p className="hint">mouse: drag = heading/altitude · click selected plane = circle/hold · drag to 0 = LAND · wheel = altitude · keys: ←/→/↑/↓ · SPACE transmit · TAB next plane · ENTER land · H hold · F1 pause</p>
+        <p className="hint">mouse: drag = heading/altitude (live) · drag to 0 on final = descend &amp; land · wheel = altitude · keys: ←/→/↑/↓ · SPACE transmit · TAB next plane · ENTER land · H circle · F1 pause</p>
       </Win>
 
       {/* ---------- OPTIONS ---------- */}

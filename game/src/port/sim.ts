@@ -200,9 +200,6 @@ export class KennedyRadar {
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
-  fireLandCmd = false; // LAND commanded by full-down drag this FIRE hold
-  fireMoved = false; // stick deflected >=10px during this FIRE hold (drag vs click)
-  fireWasSelected = false; // aircraft was already selected when FIRE was pressed
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -500,40 +497,17 @@ export class KennedyRadar {
           a.wp += a.routeDir;
           if (a.wp > last) {
             // reached the route end: outbound leaves the scope straight
-            // ahead; inbound without clearance holds on a small oval
-            // around the final-approach fix (a 180° reversal down the
-            // airway throws the plane ~40 px off the line for minutes)
+            // ahead; inbound without landing clearance CIRCLES
+            // (kołowanie) on the hold oval at the field fix until the
+            // player deflects the stick down to descend and land
             if (!a.destIsAirport) break;
-            const pts = a.route;
-            const closedLoop = pts.length > 2 &&
-              Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 3;
-            let Cc: [number, number], a0: number, sgn: number;
-            if (closedLoop) {
-              // already on a hold oval: rebuild around its centroid so
-              // the oval stays centred instead of walking away with
-              // every lap (the old code centred on a perimeter point)
-              const core = pts.slice(0, pts.length - 1);
-              Cc = [core.reduce((sm, p) => sm + p[0], 0) / core.length,
-                    core.reduce((sm, p) => sm + p[1], 0) / core.length];
-              const ang = (p: [number, number]) => Math.atan2(p[1] - Cc[1], p[0] - Cc[0]);
-              a0 = ang(pts[0]);
-              let dth = ang(pts[1]) - a0;
-              while (dth > Math.PI) dth -= 2 * Math.PI;
-              while (dth < -Math.PI) dth += 2 * Math.PI;
-              sgn = dth >= 0 ? 1 : -1;
+            if (!a.holding) {
+              this.enterHold(a);
+              const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+              this.say(`${cs},HOLDING AT VOR`, 3);
             } else {
-              Cc = pts[pts.length - 2];
-              const P = pts[pts.length - 1];
-              a0 = Math.atan2(P[1] - Cc[1], P[0] - Cc[0]);
-              const vx = Math.sin(a.hd * Math.PI / 180), vy = -Math.cos(a.hd * Math.PI / 180);
-              sgn = (-Math.sin(a0)) * vx + Math.cos(a0) * vy >= 0 ? 1 : -1;
+              a.wp = 1; // loop the hold oval
             }
-            const oval: [number, number][] = [];
-            for (let k = 0; k <= 10; k++) {
-              const th = a0 + sgn * k * (Math.PI * 2 / 10);
-              oval.push([Cc[0] + 30 * Math.cos(th), Cc[1] + 18 * Math.sin(th)]);
-            }
-            a.route = oval; a.holding = true; a.routeDir = 1; a.wp = 1;
             break;
           }
         }
@@ -700,6 +674,13 @@ export class KennedyRadar {
       if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && axisDiff < 60) {
         a.state = 'LANDING'; a.cmdAlt = 0;
         a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+      } else if (a.state === 'INBOUND' && a.holding && a.cmdAlt === 0 && a.alt <= 1500) {
+        // descending to zero out of the holding pattern: capture
+        // the final approach (the oval is centred on the field fix,
+        // so the aircraft is already in the landing geometry; from
+        // here the sequence runs alt -> 0 -> touchdown)
+        a.state = 'LANDING'; a.cmdAlt = 0;
+        a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
       }
       if (a.state === 'LANDING' && dGroundAp > 42 && a.alt > 300) {
         // missed the touchdown zone: go around and re-fly the
@@ -708,7 +689,7 @@ export class KennedyRadar {
         a.state = 'INBOUND'; a.cmdAlt = 1500; a.landing = true;
       }
       if (a.state === 'LANDING' && a.alt <= 0) {
-        if (dGroundAp < 30) {
+        if (dGroundAp <= 30) {
           // touchdown: roll out down the runway, then taxi clear
           // (the aircraft stays on the ground after landing; the
           // flight completion counts when it taxis off)
@@ -719,7 +700,15 @@ export class KennedyRadar {
         else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
         // descended into ground away from airport (only if player commanded 0)
-        if (a.cmdAlt === 0) { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
+        if (a.cmdAlt === 0) {
+          if (a.destIsAirport && dGroundAp < 30 && axisDiff < 60) {
+            // reached zero over the field aligned (end of the
+            // deflection-down sequence): touchdown, as from LANDING
+            a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
+            const csT = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+            this.say(`${csT},LANDING!`, 3);
+          } else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
+        }
       }
       // leaving the sector: only after the icon has been on screen,
       // remove it once fully past an edge (never vanish mid-map)
@@ -1048,35 +1037,29 @@ export class KennedyRadar {
   // pilot readback happens in fireSelected()/endFire().
   turnSelected(deltaDeg: number): void {
     const a = this.selected(); if (!a) return;
-    a.mode = 'MANUAL'; a.landing = false; // heading order: leave the corridor
+    a.mode = 'MANUAL'; a.landing = false; a.holding = false; // heading order: leave the corridor / the circle
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
   }
   setHeadingSelected(deg: number): void {
     const a = this.selected(); if (!a) return;
-    a.mode = 'MANUAL'; a.landing = false;
+    a.mode = 'MANUAL'; a.landing = false; a.holding = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
   }
-  // mouse/joystick sequence completion: an altitude order of
-  // exactly 0 on an inbound aircraft is a LAND command (guidance
-  // owns the profile; CLEAR->LAND readback), not a ground-impact
-  // order — applies to drag, wheel and altitude buttons uniformly
-  private maybeLandAtZero(a: Aircraft): void {
-    if (a.cmdAlt === 0 && a.destIsAirport && !a.landing &&
-        a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
-      this.landSelected();
-    }
-  }
+  // Joystick sequence: stick down = descend order (to 0 if held
+  // fully down).  Reaching altitude zero near the field on final
+  // captures the LANDING state automatically (stepTick); ordering
+  // 0 away from the field is a ground-impact order, as in the
+  // original.  Explicit clearance (LAND button / Enter / demo)
+  // still engages approach guidance via landSelected().
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
-    this.maybeLandAtZero(a);
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
-    this.maybeLandAtZero(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the
   // selection cursor over an aircraft — T.PRG $83DB; pressing FIRE on
@@ -1092,60 +1075,33 @@ export class KennedyRadar {
   // Reaction cadence: the order applies at the next serve of the
   // aircraft (trace: one serve round ~230 frames ~ 1.8 game-sec);
   // the port applies pending cmdHd/cmdAlt from the next tick.
-  beginFire(wasSelected = false): void {
+  // Commands come from stick DEFLECTION (drag), applied live while
+  // deflected — never from press/release gestures.  FIRE press only
+  // selects the aircraft under the cursor and anchors the stick
+  // neutral point; release only speaks the pilot readback.
+  beginFire(): void {
     const a = this.selected(); if (!a) return;
-    this.fireWasSelected = wasSelected;
-    this.fireMoved = false;
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
-    this.fireLandCmd = false;
-    // joystick taxi command: pressing FIRE on an aircraft that is
-    // still rolling out after touchdown orders it to taxi off the
-    // runway now (same turn-off the sequence performs automatically
-    // a few ticks later when left alone)
-    if (a.state === 'ROLLOUT') {
-      a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360;
-      const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-      this.say(`${cs},TAXIING`, 3);
-    }
   }
   fireDrag(dxPx: number, dyPx: number): void {
     const a = this.selected(); if (!a || this.fireBaseHd === null || this.fireBaseAlt === null) return;
-    if (this.fireLandCmd) return; // LAND already commanded this hold: guidance owns the aircraft
-    if (Math.abs(dxPx) >= 10 || Math.abs(dyPx) >= 10) this.fireMoved = true;
     const d45 = Math.max(-4, Math.min(4, Math.round(dxPx / 24)));
-    if (d45 !== 0) { a.mode = 'MANUAL'; a.landing = false; }
+    if (d45 !== 0) { a.mode = 'MANUAL'; a.landing = false; a.holding = false; }
     const base45 = (((Math.round(this.fireBaseHd / 45) * 45) % 360) + 360) % 360;
     a.cmdHd = (((base45 + d45 * 45) % 360) + 360) % 360;
     const dAlt = Math.max(-19, Math.min(19, Math.round(-dyPx / 8))) * 500;
     if (dAlt !== 0) a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAlt));
-    // joystick LAND command: dragging the altitude order all the way
-    // down to 0 on an inbound aircraft = CLEAR->LAND (approach
-    // guidance takes over the profile, like the LAND button).
-    // Sequenced with the mouse alone: select, drag heading/altitude,
-    // drag fully down to land, release to transmit.
-    if (dAlt < 0 && a.cmdAlt === 0) {
-      this.maybeLandAtZero(a);
-      if (a.landing) this.fireLandCmd = true;
-    }
+    // full-down deflection => altitude order 0: the aircraft
+    // descends; on final at the field the LANDING state captures
+    // automatically (stepTick) through touchdown/rollout/taxi-off
   }
   endFire(): void {
     const a = this.selected();
-    const wasLand = this.fireLandCmd;
-    const wasClick = this.fireWasSelected && !this.fireMoved;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
-    this.fireLandCmd = false; this.fireMoved = false; this.fireWasSelected = false;
-    // joystick/mouse circling command (kołowanie w powietrzu):
-    // clicking an already-selected inbound aircraft (FIRE press with
-    // no stick deflection) toggles the holding pattern — circle
-    // before landing; click again to resume the corridor route
-    if (a && wasClick && !wasLand && a.destIsAirport && a.state === 'INBOUND') {
-      this.holdSelected();
-      return;
-    }
-    if (a && !wasLand && a.state !== 'ROLLOUT' && a.state !== 'TAXI') this.ack(a);
+    if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') this.ack(a); // release = pilot readback only
   }
   landSelected(): void {
     // steer to an approach fix on the runway axis, then along the axis,
@@ -1188,12 +1144,9 @@ export class KennedyRadar {
     a.holding = false; a.mode = 'ROUTE'; a.routeDir = 1; a.landing = false;
     a.cmdHd = null; a.cmdAlt = null;
   }
-  holdSelected(): void {
-    const a = this.selected(); if (!a || !a.destIsAirport) return;
-    if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
-    // toggle: pressing the hold command on an already-circling
-    // aircraft releases it back onto its corridor route
-    if (a.holding) { this.resumeRoute(a); return; }
+  // enter the holding oval (kołowanie) around the field fix; the
+  // corridor route is saved for resumeRoute()
+  private enterHold(a: Aircraft): void {
     if (!a.routeBeforeHold) a.routeBeforeHold = a.route.map(p => [p[0], p[1]] as [number, number]);
     const ap = this.airport.airport;
     const C: [number, number] = [ap.x, ap.y + 17];
@@ -1203,6 +1156,14 @@ export class KennedyRadar {
       oval.push([C[0] + 30 * Math.cos(th), C[1] + 18 * Math.sin(th)]);
     }
     a.mode = 'ROUTE'; a.route = oval; a.wp = 1; a.routeDir = 1; a.holding = true;
+  }
+  holdSelected(): void {
+    const a = this.selected(); if (!a || !a.destIsAirport) return;
+    if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
+    // toggle for H key / HOLD button (extra to the stick): pressing
+    // it on an already-circling aircraft releases it to the route
+    if (a.holding) { this.resumeRoute(a); return; }
+    this.enterHold(a);
     a.landing = false; a.cmdHd = null; a.cmdAlt = null; a.state = 'INBOUND';
     const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
     this.say(`${cs},HOLDING AT VOR`, 3);
