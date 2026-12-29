@@ -169,8 +169,12 @@ def main():
     _, xbody = body('X')
     _, sbody = body('S')
     _, pbody = body('P')
+    _, obody = body('O')
+    _, kbody = body('K')
+    sled = kbody[0x8FB0 - 0x86E0:0x9030 - 0x86E0]  # trail sled bytes $8FB0..$902F
     data = {'charset': list(xbody[:2048]), 'airports': {},
-            'sprites': {'S': list(sbody), 'P': list(pbody)}}
+            'sprites': {'S': list(sbody), 'P': list(pbody), 'O': list(obody),
+                        'sled': list(sled)}}
     if OUT.exists():
         old = json.loads(OUT.read_text())
         if old.get('charset') == data['charset']:

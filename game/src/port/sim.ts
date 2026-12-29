@@ -11,7 +11,7 @@
 // UI (windows/buttons) lives in App.tsx; this module is pure logic +
 // per-frame bitmap preparation.
 
-import { RADARS, ICON_TABLE, ICON_MTAIL, ICON_TRAIL, type RadarAirport } from './assets';
+import { RADARS, ICON_TABLE, type RadarAirport } from './assets';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
 
@@ -26,8 +26,11 @@ const CLOCK_RATE = 1; // game clock runs in real time
 // ---------------- radar ----------------
 export interface Aircraft {
   id: number; slot: number; callsign: string; orig: string; dest: string; destIsAirport: boolean;
+  // x = icon-left px (original (b0-6)*2), y = record b1 px.  The drawn
+  // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/100.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
   cmdHd: number | null; cmdAlt: number | null; state: string;
+  entered: boolean; // true once any part of the icon has been on screen
 }
 
 const AC_SPEEDS: Record<string, number> = { LIGHT: 0.9, PROP: 1.2, JET: 1.5, CONCORDE: 2.0 };
@@ -44,7 +47,7 @@ export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 45
 const BD = boardData as unknown as {
   charset: number[];
   airports: Record<string, { codes: number[]; colors: number[] }>;
-  sprites: { S: number[]; P: number[] };
+  sprites: { S: number[]; P: number[]; O: number[]; sled: number[] };
 };
 const CHARSET = Uint8Array.from(BD.charset);
 const SPRITE_SHAPES_S = Uint8Array.from(BD.sprites.S);
@@ -78,8 +81,23 @@ function msgCode(ch: string): number {
   return 0x20;
 }
 
-// Full M.PRG icon area ($5992..$5EFC): main entries 0-32 + $9145 detail patterns.
-const ICON_AREA = new Uint8Array([...ICON_TABLE, ...ICON_MTAIL]);
+// $9145 detail patterns: O.PRG body loaded at $5EFC (10 bytes per slot:
+// 5 rows x data+mask). Trail sled bytes: K.PRG $8FB0..$902F — the $9108
+// trail reads at $902D-2*rows, i.e. real sled/code bytes (period-6 table
+// $9011 only covers rows<=14; higher trims read the bytes before it).
+const DETAIL_PATS = Uint8Array.from(BD.sprites.O);
+const SLED = Uint8Array.from(BD.sprites.sled);
+const SLED_BASE = 0x8FB0;
+
+// altitude trim (original $6D): (b2>>3)+(b2>>4), b2 = altitude/100
+function trimOfAlt(alt: number): number {
+  const b2 = Math.max(0, Math.min(255, Math.round(alt / 100)));
+  return (b2 >> 3) + (b2 >> 4);
+}
+// drawn icon centre in screen px: icon is 24x7 at (x, y-trim-5)
+function iconCenter(a: Aircraft): { x: number; y: number } {
+  return { x: a.x + 12, y: a.y - trimOfAlt(a.alt) - 2 };
+}
 
 // Aircraft are drawn INTO the bitmap with the original engine's own
 // blitter (K.asm $8F84): table icon (3x7 cells) + altitude shadow trail
@@ -89,16 +107,32 @@ const ICON_AREA = new Uint8Array([...ICON_TABLE, ...ICON_MTAIL]);
 // Type -> sprite size group (original record byte11): 0 large, 1 medium,
 // 2 small. Heading bucket byte3 has math angle (b3-4)*45deg (b3=4: east).
 const TYPE_GRP: Record<string, number> = { LIGHT: 2, PROP: 1, JET: 1, CONCORDE: 0 };
-// Airway corridors (px) recovered from the original record dumps
-// (ka_demo1 WAS: verticals x=72/216, horizontals y=84/156;
-// ka_atlanta1 ATL: x=88/184/232, tape ATL: y=100; ka_offer2 FTW: y=132;
-// ka_offer3 DEN: x=152). Aircraft fly straight along corridors.
+// Entry lines recovered from the original record dumps ($9400 records):
+// anchors (x=icon-left=(b0-6)*2, y=b1, hd=(270-45*b3)%360) from
+// pre-staged (b10=FF) and active records — ATL x88/184/232 + h100,
+// FTW h132 + diagonals, DEN x152 + left-edge (b0=2), DCA x216 + h155.
+// spawn() walks back along the heading until the icon is off-screen so
+// aircraft slide in from the edges instead of popping into mid-map.
 // Cruise altitude by type (record byte2 in hundreds of ft; jets 80=8000ft).
-const CORRIDORS: Record<string, { v: number[]; h: number[] }> = {
-  ATL: { v: [88, 184, 232], h: [100] },
-  FTW: { v: [], h: [132] },
-  DEN: { v: [152], h: [] },
-  DCA: { v: [72, 216], h: [84, 156] },
+const ENTRIES: Record<string, { x: number; y: number; hd: number }[]> = {
+  ATL: [
+    { x: 88, y: 120, hd: 180 }, { x: 88, y: 120, hd: 0 },
+    { x: 88, y: 98, hd: 0 }, { x: 88, y: 98, hd: 180 },
+    { x: 184, y: 119, hd: 0 }, { x: 232, y: 85, hd: 180 }, { x: 232, y: 135, hd: 0 },
+    { x: 120, y: 100, hd: 90 }, { x: 120, y: 100, hd: 270 },
+  ],
+  FTW: [
+    { x: 100, y: 132, hd: 90 }, { x: 230, y: 132, hd: 270 },
+    { x: 202, y: 101, hd: 135 }, { x: 268, y: 90, hd: 225 },
+  ],
+  DEN: [
+    { x: 152, y: 164, hd: 180 }, { x: 152, y: 156, hd: 0 },
+    { x: 152, y: 156, hd: 45 }, { x: -8, y: 76, hd: 135 },
+  ],
+  DCA: [
+    { x: 216, y: 164, hd: 45 }, { x: 216, y: 190, hd: 0 }, { x: 216, y: 44, hd: 180 },
+    { x: 170, y: 155, hd: 135 }, { x: 192, y: 156, hd: 270 },
+  ],
 };
 const SPAWN_ALT: Record<string, number> = { LIGHT: 2500, PROP: 5000, JET: 8000, CONCORDE: 8000 };
 
@@ -175,37 +209,64 @@ export class KennedyRadar {
     const cap = this.demo ? 10 : MAX_AC[this.skill - 1]; // demo ram_02 shows 8 concurrent
     if (this.aircraft.length >= cap) return;
     const used = new Set(this.aircraft.map(a => a.slot));
-    let slot = 0; while (used.has(slot)) slot++; // lowest free record slot (0..25)
-    // Generator from the original dumps: aircraft appear at corridor
-    // ends (or map entry points) and fly straight along the airway at
-    // cruise altitude; they leave at the far end or land when vectored.
-    const cor = CORRIDORS[this.airport.code] ?? { v: [], h: [] };
-    const specs: { x: number; y: number; hd: number }[] = [];
-    // Enter from off-screen: from under the top status bar, from below
-    // the bottom edge, or from the side edges — never pop into mid-map.
-    for (const x of cor.v) { specs.push({ x, y: 42, hd: 180 }); specs.push({ x, y: 214, hd: 0 }); }
-    for (const y of cor.h) { specs.push({ x: -8, y, hd: 90 }); specs.push({ x: 328, y, hd: 270 }); }
-    if (!specs.length) return;
-    const spec = specs[(Math.random() * specs.length) | 0];
-    const r = spec.hd * Math.PI / 180;
-    let x = spec.x, y = spec.y;
-    // Enter from just beyond the edge (behind the status bar for the
-    // top entries) and fly in — the glyph emerges gradually, as in the
-    // original (pre-staged records activate at the corridor ends).
-    const back = Math.random() * 6;
-    x -= Math.sin(r) * back; y += Math.cos(r) * back;
+    // record slot 0 is special in the engine (cursor record: no main icon
+    // blit, $90E4) — aircraft use slots 1..25 like the real records do
+    let slot = 1; while (used.has(slot)) slot++;
+    const entries = ENTRIES[this.airport.code] ?? ENTRIES['ATL'];
+    if (!entries.length) return;
     const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
     const type = types[(Math.random() * types.length) | 0];
+    const alt = SPAWN_ALT[type] ?? 8000;
+    const trim = trimOfAlt(alt);
+    // walk back along the heading until the icon is fully off-screen
+    // (icon spans x..x+23, top = y-trim-5 .. +6); try entries in random
+    // order and keep the first start point clear of traffic already on
+    // that track, so arrivals never rear-end each other at the edge
+    const order = [...entries].sort(() => Math.random() - 0.5);
+    let placed: { x: number; y: number; hd: number } | null = null;
+    for (const spec of order) {
+      const r = spec.hd * Math.PI / 180;
+      const dx = Math.sin(r), dy = -Math.cos(r); // movement dir (x += sin, y -= cos)
+      let x = spec.x, y = spec.y;
+      for (let i = 0; i < 300; i++) {
+        const top = y - trim - 5;
+        if (x + 24 <= 0 || x >= 320 || top + 7 <= 0 || top >= 200) break;
+        x -= dx * 8; y -= dy * 8;
+      }
+      const extra = Math.random() * 40;
+      x -= dx * extra; y -= dy * extra;
+      const c = { x: x + 12, y: y - trim - 2 };
+      const clear = this.aircraft.every(a => {
+        const oc = iconCenter(a);
+        return Math.hypot(oc.x - c.x, oc.y - c.y) > 34;
+      });
+      if (clear) { placed = { x, y, hd: spec.hd }; break; }
+    }
+    if (!placed) return; // all entry tracks busy — generator retries next tick
+    const { x, y, hd } = placed;
+    // opposing traffic on the same corridor line flies at a separated
+    // altitude (as in the original record dumps), never head-on equal
+    let spawnAlt = alt;
+    for (const a of this.aircraft) {
+      const opp = ((Math.round(a.hd) - Math.round(hd)) % 180 + 360) % 180 === 0 &&
+                  Math.abs(((Math.round(a.hd) - Math.round(hd)) % 360 + 360) % 360) === 180;
+      if (!opp) continue;
+      const sameLine = Math.abs(a.x - x) < 8 || Math.abs(a.y - y) < 8;
+      if (sameLine && Math.abs(a.alt - spawnAlt) < 1000) {
+        spawnAlt = spawnAlt >= 7000 ? spawnAlt - 3000 : spawnAlt + 3000;
+      }
+    }
     const cs = AIRLINES[(Math.random() * AIRLINES.length) | 0] + String(100 + ((Math.random() * 900) | 0));
     const destIsAirport = Math.random() < 0.45;
     this.aircraft.push({
       id: this.nextId++, slot, callsign: cs,
       orig: ORIGS[(Math.random() * ORIGS.length) | 0],
       dest: destIsAirport ? this.airport.code : ORIGS[(Math.random() * ORIGS.length) | 0],
-      destIsAirport, x, y, hd: spec.hd,
-      alt: SPAWN_ALT[type] ?? 8000,
+      destIsAirport, x, y, hd,
+      alt: spawnAlt,
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null,
       state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
+      entered: false,
     });
   }
 
@@ -248,12 +309,13 @@ export class KennedyRadar {
     const axis = ap.vertical ? 0 : 90;
 
     for (const a of this.aircraft) {
-      // autopilot (demo)
+      // autopilot (demo) — steer the drawn icon centre onto the airport
+      const cen = iconCenter(a);
       if (this.demo) {
         if (a.destIsAirport) {
-          const want = (Math.atan2(ap.x - a.x, -(ap.y - a.y)) * 180 / Math.PI + 360) % 360;
+          const want = (Math.atan2(ap.x - cen.x, -(ap.y - cen.y)) * 180 / Math.PI + 360) % 360;
           a.cmdHd = want;
-          const d = Math.hypot(ap.x - a.x, ap.y - a.y);
+          const d = Math.hypot(ap.x - cen.x, ap.y - cen.y);
           a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, a.alt);
         } else { a.cmdHd = a.hd; a.cmdAlt = a.alt; }
       }
@@ -270,8 +332,12 @@ export class KennedyRadar {
       const r = a.hd * Math.PI / 180;
       a.x += Math.sin(r) * a.speed * dt;
       a.y -= Math.cos(r) * a.speed * dt;
-      // landing / ground
-      const dAp = Math.hypot(ap.x - a.x, ap.y - a.y);
+      const trimNow = trimOfAlt(a.alt);
+      const topNow = a.y - trimNow - 5;
+      if (!a.entered && a.x + 24 >= 0 && a.x < 320 && topNow < 200 && topNow + 7 >= 0) a.entered = true;
+      // landing / ground (icon centre vs airport point)
+      const cen2 = iconCenter(a);
+      const dAp = Math.hypot(ap.x - cen2.x, ap.y - cen2.y);
       const axisDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180), 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
       if (a.state === 'INBOUND' && dAp < 16 && a.alt <= 1000 && axisDiff < 50) {
         a.state = 'LANDING'; a.cmdAlt = 0;
@@ -284,9 +350,9 @@ export class KennedyRadar {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       }
-      // leaving the sector (fully off-screen only: aircraft cross the
-      // top status rows and exit at the edges — never vanish mid-map)
-      if (a.x < -30 || a.x > 350 || a.y < -14 || a.y > 230) {
+      // leaving the sector: only after the icon has been on screen,
+      // remove it once fully past an edge (never vanish mid-map)
+      if (a.entered && (a.x < -28 || a.x > 348 || topNow > 204 || topNow + 7 < 0)) {
         if (a.state === 'INBOUND') this.stats.delayMin += 2;
         a.state = 'DONE';
       }
@@ -297,7 +363,8 @@ export class KennedyRadar {
       for (let j = i + 1; j < this.aircraft.length; j++) {
         const a = this.aircraft[i], b = this.aircraft[j];
         if (a.state === 'DONE' || b.state === 'DONE') continue;
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const ca = iconCenter(a), cb = iconCenter(b);
+        const d = Math.hypot(ca.x - cb.x, ca.y - cb.y);
         const dAlt = Math.abs(a.alt - b.alt);
         if (d < 13 && dAlt < 1000) { conflict = true; this.stats.conflictMin += dt * CLOCK_RATE / 60; }
         if (d < 4.5 && dAlt < 500) {
@@ -345,8 +412,10 @@ export class KennedyRadar {
         }
       }
       if (yy >= 0 && yy < 200) { // original stamps may cross the bar rows (ATL02 dump evidence)
-        const base = bmp + ((yy >> 3) * 320) + (yy & 7) + Math.floor(zB5 / 8) * 8;
+        const cellCol = Math.floor(zB5 / 8);
+        const base = bmp + ((yy >> 3) * 320) + (yy & 7) + cellCol * 8;
         for (let i = 0; i <= width; i++) {
+          if (cellCol + i < 0 || cellCol + i > 39) continue; // clip at bitmap edges (entry/exit slide-in)
           const o = base + i * 8;
           if (o < bmp || o >= bmp + 0x2000) continue;
           const bg = this.work[o];
@@ -430,25 +499,24 @@ export class KennedyRadar {
       const grp = TYPE_GRP[a.type] ?? 1;
       // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
       const b3 = (((Math.round((270 - a.hd) / 45)) % 8) + 8) % 8;
-      // altitude byte (original byte2, hundreds of ft): trim lifts the icon
-      // and lengths the shadow trail below it ($9108 blit).
-      const b2 = Math.max(0, Math.min(255, Math.round(a.alt / 100)));
-      const trim = (b2 >> 3) + (b2 >> 4);
-      const zB5 = Math.round(a.x / 2) * 2 - 6;
-      const zB7 = Math.round(a.y) - 3 - trim;
-      this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
+      // altitude trim (original $6D=(b2>>3)+(b2>>4), b2=alt/100) and the
+      // $9054 geometry, byte-for-byte: zB5=(b0-6)*2 = icon-left px,
+      // zB7=b1-trim-5.  Main icon 3x7 cells; trail ($9108) at zB5+8 with
+      // origin zB7+7 (the main blit leaves $02B7 incremented), pattern
+      // ptr $902D-2*rows in K.PRG sled bytes; detail ($9145) at
+      // ((b0+2)*2, zB7+8) = (zB5+16, zB7+8), O.PRG pattern $5EFC+10*slot.
+      const trim = trimOfAlt(a.alt);
+      const zB5 = Math.round(a.x / 2) * 2;
+      const zB7 = Math.round(a.y) - trim - 5;
+      // slot 0 is the engine's cursor record: no main icon blit ($90E4)
+      if (a.slot !== 0) this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
       if (trim >= 2) {
         const rows = trim - 1;
-        const pat = new Uint8Array(rows * 2);
-        const phase = (((28 - 2 * rows) % 6) + 6) % 6; // sled ptr $902D-2*rows, $9011 period 6
-        for (let i = 0; i < pat.length; i++) pat[i] = ICON_TRAIL[(phase + i) % 6];
-        this.stampIcon(pat, 0, zB5 + 8, zB7 + 7, rows, 1);
+        const off = (0x902D - 2 * rows) - SLED_BASE;
+        if (off >= 0) this.stampIcon(SLED, off, zB5 + 8, zB7 + 7, rows, 1);
       }
-      // $9145 detail mark: pattern index is slot-1 (slot for selected)
-      const thirdIdx = a.id === this.selectedId ? a.slot : a.slot - 1;
-      const thirdOff = 1120 + thirdIdx * 10; // $5DFC area in ICON_AREA coords
-      if (thirdOff >= 0 && thirdOff + 10 <= ICON_AREA.length) {
-        this.stampIcon(ICON_AREA, thirdOff, zB5 + 4, zB7 + 8, 5, 1);
+      if (a.slot * 10 + 10 <= DETAIL_PATS.length) {
+        this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
       }
     }
   }
@@ -484,10 +552,9 @@ export class KennedyRadar {
     // sits trim pixels above the ground position (altitude byte2).
     let cx = 0, cy = 0, cursorOn = false;
     if (sel) {
-      const b2 = Math.max(0, Math.min(255, Math.round(sel.alt / 100)));
-      const trim = (b2 >> 3) + (b2 >> 4);
-      const centreX = Math.round(sel.x / 2) * 2;       // glyph centre (px)
-      const centreY = Math.round(sel.y) - trim;        // glyph centre (px)
+      const cen = iconCenter(sel); // drawn glyph centre (px)
+      const centreX = cen.x;
+      const centreY = cen.y;
       // never let the cursor fly off the top: while the glyph is still
       // under the status bar (or off-screen) the cursor stays hidden
       cursorOn = centreY >= 34 && centreY <= 199 && centreX >= -6 && centreX <= 326;
@@ -561,7 +628,8 @@ export class KennedyRadar {
   pickNearest(x: number, y: number): Aircraft | null {
     let best: Aircraft | null = null, bd = 14;
     for (const a of this.aircraft) {
-      const d = Math.hypot(a.x - x, a.y - y);
+      const c = iconCenter(a);
+      const d = Math.hypot(c.x - x, c.y - y);
       if (d < bd) { bd = d; best = a; }
     }
     return best;
