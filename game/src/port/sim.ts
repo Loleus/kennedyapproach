@@ -179,14 +179,18 @@ const SPAWN_ALT_FT = 5000; // manual: incoming aircraft always enter at 5000 ft 
 // the strip end, clear of the touchdown zone).
 const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20, NYC: 20 };
 // One-way runway: landings and takeoffs use a single direction
-// per field.  Evidence: demo RAM slot 13 rolls WEST from the
-// ground stack east of centre on the NYC strip (b2 0->2->28,
-// x 160->158->132); ATL ground records stack at centre+12 with
-// the same heading byte.  Horizontal fields roll WEST (hd 270)
-// from the east end inside the strip.  DEN is vertical; by the
-// same +12-along-axis stack convention the stack sits at the
-// south strip end (91+12=103) and the roll is NORTH (hd 0).
-const RWY_HD = (ap: { vertical: boolean }): number => ap.vertical ? 0 : 270;
+// per field, approach from the corridor side:
+//   ATL/FTW/DCA: roll EAST (hd 90), approach from the west — the
+//     printed corridor lane runs north-south west of the strip
+//     and turns onto the strip heading east (ATL approach side
+//     also reported from the original by the user).
+//   NYC: roll WEST (hd 270), approach from the east — demo RAM
+//     slot 13 rolls west from the ground stack east of centre
+//     on the NYC strip (altitude bytes 0->2->28, x 160->158->132).
+//   DEN: roll SOUTH (hd 180), approach from the north corridor
+//     band — by the same corridor-side analogy; no DEN dump
+//     exists, so this one is inferred, not measured.
+const RWY_HD = (code: string): number => code === 'NYC' ? 270 : code === 'DEN' ? 180 : 90;
 // Commanded-arrow pattern rendered WHITE without touching board
 // colors: the dumped arrow data uses solid multicolor pairs 11,
 // which render the CELL color (purple 4 on the map, faithful to
@@ -306,13 +310,16 @@ export class KennedyRadar {
     const concordeP = this.airport.code === 'NYC' ? 0.25 : 0.08;
     const type = roll < 0.15 ? 'LIGHT' : roll < 0.15 + concordeP ? 'CONCORDE' : 'JET';
     const alt = SPAWN_ALT_FT;
-    // Direction is a genuine per-spawn RNG draw, as in the
-    // original generator (no forced first-spawn rule).  0.45 is
-    // the port's inbound share since the record-dump generator
-    // rewrite (2e78e2d); the C64 draw itself lives in the
-    // undecoded W.PRG VM script, so no stronger provenance is
-    // claimed for the value.
-    const destIsAirport = Math.random() < 0.45;
+    // Kind is a genuine per-spawn RNG draw, as in the original
+    // generator (no forced first-spawn rule): land here / depart
+    // from here / transit gate-to-gate overflying the field.
+    // The shares are port tuning — the C64 draw lives in the
+    // undecoded W.PRG VM script, so no provenance is claimed
+    // for the numbers (the pre-transit inbound share was 0.45).
+    const kindDraw = Math.random();
+    const destIsAirport = kindDraw < 0.40;
+    const isTransit = kindDraw >= 0.65;
+    let transitDest = '';
     const gate = board.gates[(Math.random() * board.gates.length) | 0];
     let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return;
@@ -320,14 +327,35 @@ export class KennedyRadar {
       const bd = (p: [number, number]) => Math.min(p[0], 320 - p[0], p[1] - 40, 200 - p[1]);
       if (bd(routeIn[routeIn.length - 1]) < bd(routeIn[0])) routeIn = [...routeIn].reverse();
     }
-    // inbound: gate -> airport along the corridor; outbound: reverse
-    const route: [number, number][] = (destIsAirport ? routeIn : [...routeIn].reverse())
-      .map(p => [p[0], p[1]] as [number, number]);
-    // the corridor's airport end snaps onto the runway strip
-    // centre (stored routes terminate at the label anchor point,
-    // ~17 px off the strip)
-    route[destIsAirport ? route.length - 1 : 0] = [this.airport.airport.x, this.airport.airport.y];
-    if (destIsAirport) {
+    // inbound: gate -> airport along the corridor; outbound: reverse;
+    // transit: gate A -> airport -> gate B, overflying the field
+    // without landing (through traffic on the printed corridors)
+    let route: [number, number][];
+    if (isTransit) {
+      let gateB = board.gates[(Math.random() * board.gates.length) | 0];
+      let guard = 0;
+      while (gateB.label === gate.label && guard++ < 8) gateB = board.gates[(Math.random() * board.gates.length) | 0];
+      if (gateB.label === gate.label) return;
+      let routeInB = board.routes[gateB.label];
+      if (!routeInB || routeInB.length < 2) return;
+      const bd2 = (p: [number, number]) => Math.min(p[0], 320 - p[0], p[1] - 40, 200 - p[1]);
+      if (bd2(routeInB[routeInB.length - 1]) < bd2(routeInB[0])) routeInB = [...routeInB].reverse();
+      transitDest = gateB.label;
+      const apPt: [number, number] = [this.airport.airport.x, this.airport.airport.y];
+      const inA = routeIn.map(p => [p[0], p[1]] as [number, number]);
+      inA[inA.length - 1] = apPt;
+      const outB = [...routeInB].reverse().map(p => [p[0], p[1]] as [number, number]);
+      outB[0] = apPt;
+      route = [...inA, ...outB.slice(1)];
+    } else {
+      route = (destIsAirport ? routeIn : [...routeIn].reverse())
+        .map(p => [p[0], p[1]] as [number, number]);
+      // the corridor's airport end snaps onto the runway strip
+      // centre (stored routes terminate at the label anchor point,
+      // ~17 px off the strip)
+      route[destIsAirport ? route.length - 1 : 0] = [this.airport.airport.x, this.airport.airport.y];
+    }
+    if (destIsAirport || isTransit) {
       // enter ON the corridor: several printed gate labels sit a few
       // cells away from where their corridor line actually starts
       // (e.g. NYC CHI label (12,156) is 40 px from the line mouth at
@@ -396,7 +424,7 @@ export class KennedyRadar {
     const apG = this.airport.airport;
     let startPt: [number, number];
     let rollHd = 0; // departure takeoff heading (along the runway axis)
-    if (destIsAirport) {
+    if (destIsAirport || isTransit) {
       // start beyond the gate, off-screen, so the aircraft flies
       // in from behind the scope edge instead of popping in at
       // the gate point inside the scope
@@ -405,20 +433,20 @@ export class KennedyRadar {
       startPt = [gx - ((nx - gx) / gl) * 26, gy - ((ny - gy) / gl) * 26];
     } else {
       // departures begin the takeoff roll at the runway threshold
-      // and ALWAYS roll in the field's one-way direction (RWY_HD):
-      // horizontal fields roll west from the east end inside the
-      // strip; DEN rolls north from the south end
+      // and ALWAYS roll in the field's one-way direction (RWY_HD),
+      // spawning inside the upwind strip end (opposite the roll)
       const fx = apG.x, fy = apG.y; // field ground point (strip centre)
       const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 2);
-      rollHd = RWY_HD(apG);
-      startPt = apG.vertical ? [fx, fy + off] : [fx + off, fy];
+      rollHd = RWY_HD(this.airport.code);
+      const rrad = rollHd * Math.PI / 180;
+      startPt = [fx - Math.sin(rrad) * off, fy + Math.cos(rrad) * off];
     }
     // spawn gating: arrivals keep their entry gate clear (30 px).
     // A departure starts ON the runway centreline, so the field
     // point must be clear of all traffic (a landing guidance
     // aircraft on short final would otherwise meet the takeoff
     // roll) and the threshold clear of ground operations.
-    const busy = destIsAirport
+    const busy = (destIsAirport || isTransit)
       ? this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30)
       : this.aircraft.some(a => Math.hypot(a.x + 12 - apG.x, a.y - apG.y) <= 48)
         || this.aircraft.some(a =>
@@ -441,7 +469,7 @@ export class KennedyRadar {
       acc += segLen;
     }
     const hd = (Math.atan2(hx - start[0], -(hy - start[1])) * 180 / Math.PI + 360) % 360;
-    const hdInit = destIsAirport ? hd : rollHd;
+    const hdInit = (destIsAirport || isTransit) ? hd : rollHd;
     // Entry altitudes (manual + DM=1 spawn records): arrivals enter
     // at 5000 ft (b2=80) from the gates; departures start at the
     // runway threshold and lift off along the axis (record A:
@@ -452,7 +480,7 @@ export class KennedyRadar {
     // arrival entry lanes by type (separated flows, dump evidence);
     // LIGHT enters at the manual's 5000 ft
     const ENTRY_ALT: Record<string, number> = { LIGHT: alt, JET: 6000, CONCORDE: 7000 };
-    const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 125;
+    const spawnAlt = (destIsAirport || isTransit) ? (ENTRY_ALT[type] ?? alt) : 125;
     const cruiseAlt = CRUISE_ALT[type] ?? CRUISE_ALT.JET;
     const csNum = String(100 + ((Math.random() * 900) | 0));
     const cs = type === 'LIGHT' ? 'N' + csNum
@@ -462,12 +490,12 @@ export class KennedyRadar {
       id: this.nextId++, slot, callsign: cs,
       // ORIG/DEST are the gate label printed on THIS board and this
       // airport — inbound: gate -> airport; outbound: airport -> gate
-      orig: destIsAirport ? gate.label : this.airport.code,
-      dest: destIsAirport ? this.airport.code : gate.label,
+      orig: destIsAirport || isTransit ? gate.label : this.airport.code,
+      dest: destIsAirport ? this.airport.code : isTransit ? transitDest : gate.label,
       destIsAirport, x, y, hd: hdInit,
       alt: spawnAlt,
-      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt, cmdTurnDir: 0,
-      state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
+      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: (destIsAirport || isTransit) ? null : cruiseAlt, cmdTurnDir: 0,
+      state: destIsAirport ? 'INBOUND' : isTransit ? 'OUTBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
     });
@@ -692,7 +720,7 @@ export class KennedyRadar {
         // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y) strip centre
         const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y;
         const d = Math.hypot(agx - gx, agy - gy);
-        const axisDir = RWY_HD(ap); // one-way: always the same final
+        const axisDir = RWY_HD(this.airport.code); // one-way: always the same final
         const r = axisDir * Math.PI / 180;
         const fx = agx - Math.sin(r) * 90, fy = agy + Math.cos(r) * 90; // fix before threshold (long final: homing needs room to converge the lateral offset with 45°-quantized headings)
         // Autoland steering: fly to the fix, then home on a
@@ -808,7 +836,7 @@ export class KennedyRadar {
       // ground-point distance to the airport ground point (the icon
       // centre floats trim px above it — landing geometry uses ground)
       const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y) - a.y);
-      const rwyHd = RWY_HD(ap);
+      const rwyHd = RWY_HD(this.airport.code);
       const dirDiff = Math.abs(((a.hd - rwyHd + 540) % 360) - 180);
       const rr = rwyHd * Math.PI / 180;
       const alongC = ((a.x + 12) - ap.x) * Math.sin(rr) + (a.y - ap.y) * (-Math.cos(rr));
@@ -914,7 +942,7 @@ export class KennedyRadar {
           }
         }
       }
-      if (yy >= 0 && yy < 200) { // original stamps may cross the bar rows (ATL02 dump evidence)
+      if (yy >= 40 && yy < 200) { // rows 0-4 are the status bar: aircraft stamps emerge from behind it (drawing across the purple bar reads as glitch — user report)
         const cellCol = Math.floor(zB5 / 8);
         const base = bmp + ((yy >> 3) * 320) + (yy & 7) + cellCol * 8;
         for (let i = 0; i <= width; i++) {
@@ -1282,7 +1310,7 @@ export class KennedyRadar {
     const ap = this.airport.airport;
     const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y; // ground space
     const d = Math.hypot(agx - gx, agy - gy);
-    const axisDir = RWY_HD(ap); // one-way runway direction
+    const axisDir = RWY_HD(this.airport.code); // one-way runway direction
     const r = axisDir * Math.PI / 180;
     const fx = agx - Math.sin(r) * 90, fy = agy + Math.cos(r) * 90; // fix before threshold (see guidance)
     const dirX = Math.sin(r), dirY = -Math.cos(r);
