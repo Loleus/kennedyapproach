@@ -1,0 +1,299 @@
+// Kennedy Approach — radar simulation core (TypeScript port).
+// Extracted from the original engine behaviour; rendering of the radar
+// bitmap/map comes from byte-exact dumps (assets.ts) via vic.ts.
+// UI (windows/buttons) lives in App.tsx; this module is pure logic +
+// per-frame bitmap preparation (HUD data block drawn into the bitmap).
+
+import { RADARS, OPTIONS, GLYPH, type RadarAirport } from './assets';
+import type { VicRegs, SpriteReg } from './vic';
+
+export { RADARS };
+
+const SPAWN_INTERVAL = [22, 16, 12, 9, 6.5];
+const MAX_AC = [4, 5, 6, 7, 8];
+const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
+const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
+const CLOCK_RATE = 10; // game-seconds per real second
+
+// ---------------- radar ----------------
+export interface Aircraft {
+  id: number; callsign: string; orig: string; destIsAirport: boolean;
+  x: number; y: number; hd: number; alt: number; type: string; speed: number;
+  cmdHd: number | null; cmdAlt: number | null; state: string;
+}
+
+const AC_SPEEDS: Record<string, number> = { LIGHT: 9, PROP: 13, JET: 18, CONCORDE: 24 };
+
+export class KennedyRadar {
+  airport: RadarAirport;
+  clean: Uint8Array;   // pristine 64K
+  work: Uint8Array;    // per-frame working copy
+  colorClean: Uint8Array;
+  color: Uint8Array;
+  regs: VicRegs;
+  bank: number; bmpBase: number; screenBase: number;
+  aircraft: Aircraft[] = [];
+  nextId = 1;
+  clockSec = 0; // game seconds since 01:00:00
+  selectedId: number | null = null;
+  spawnT = 4;
+  skill: number;
+  demo: boolean;
+  paused = false;
+  msg = ''; msgT = 0;
+  stats = { landings: 0, crashes: 0, conflictMin: 0, delayMin: 0 };
+
+  constructor(airport: RadarAirport, skill: number, demo: boolean) {
+    this.airport = airport; this.skill = skill; this.demo = demo;
+    this.bank = airport.bank;
+    this.clean = new Uint8Array(65536);
+    this.clean.set(airport.mem, airport.bank);
+    this.work = new Uint8Array(65536);
+    this.colorClean = airport.color;
+    this.color = new Uint8Array(1024);
+    this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
+    this.bmpBase = airport.bank + airport.charsetRel;
+    this.screenBase = airport.bank + airport.screenRel;
+    for (let i = 0; i < 3; i++) this.spawn();
+  }
+
+  selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
+
+  spawn(): void {
+    if (this.aircraft.length >= MAX_AC[this.skill - 1]) return;
+    const ap = this.airport.airport;
+    const inbound = Math.random() < 0.75;
+    const edge = (Math.random() * 4) | 0;
+    let x = 0, y = 0;
+    if (edge === 0) { x = Math.random() * 320; y = -6; }
+    else if (edge === 1) { x = 326; y = 30 + Math.random() * 170; }
+    else if (edge === 2) { x = Math.random() * 320; y = 206; }
+    else { x = -6; y = 30 + Math.random() * 170; }
+    let hd: number;
+    if (inbound) {
+      const toAp = (Math.atan2(ap.x - x, -(ap.y - y)) * 180 / Math.PI + 360) % 360;
+      hd = (toAp + (Math.random() * 90 - 45) + 360) % 360;
+    } else {
+      hd = (Math.atan2(160 - x, -(100 - y)) * 180 / Math.PI + 360) % 360;
+    }
+    const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
+    const type = types[(Math.random() * types.length) | 0];
+    const cs = AIRLINES[(Math.random() * AIRLINES.length) | 0] + String(100 + ((Math.random() * 900) | 0));
+    this.aircraft.push({
+      id: this.nextId++, callsign: cs,
+      orig: ORIGS[(Math.random() * ORIGS.length) | 0],
+      destIsAirport: inbound, x, y, hd,
+      alt: 3000 + 500 * ((Math.random() * 5) | 0),
+      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null, state: inbound ? 'INBOUND' : 'OUTBOUND',
+    });
+  }
+
+  say(msg: string, dur = 1.8): void { this.msg = msg; this.msgT = dur; }
+
+  update(dt: number): void {
+    if (this.paused) return;
+    this.clockSec += dt * CLOCK_RATE;
+    this.msgT -= dt;
+    this.spawnT -= dt;
+    if (this.spawnT <= 0) { this.spawn(); this.spawnT = SPAWN_INTERVAL[this.skill - 1] * (0.7 + Math.random() * 0.6); }
+    const ap = this.airport.airport;
+    const axis = ap.vertical ? 0 : 90;
+
+    for (const a of this.aircraft) {
+      // autopilot (demo)
+      if (this.demo) {
+        if (a.destIsAirport) {
+          const want = (Math.atan2(ap.x - a.x, -(ap.y - a.y)) * 180 / Math.PI + 360) % 360;
+          a.cmdHd = want;
+          const d = Math.hypot(ap.x - a.x, ap.y - a.y);
+          a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, a.alt);
+        } else { a.cmdHd = a.hd; a.cmdAlt = a.alt; }
+      }
+      // turn toward target heading
+      const tHd = a.cmdHd !== null ? a.cmdHd : a.hd;
+      let diff = ((tHd - a.hd + 540) % 360) - 180;
+      const turn = 55 * dt;
+      a.hd = (a.hd + Math.max(-turn, Math.min(turn, diff)) + 360) % 360;
+      // altitude toward target
+      const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
+      const dAlt = tAlt - a.alt;
+      a.alt += Math.max(-600 * dt, Math.min(600 * dt, dAlt));
+      // move
+      const r = a.hd * Math.PI / 180;
+      a.x += Math.sin(r) * a.speed * dt;
+      a.y -= Math.cos(r) * a.speed * dt;
+      // landing / ground
+      const dAp = Math.hypot(ap.x - a.x, ap.y - a.y);
+      const axisDiff = Math.min(Math.abs(((a.hd - axis) % 180 + 360) % 180), 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
+      if (a.state === 'INBOUND' && dAp < 10 && a.alt <= 1000 && axisDiff < 35) {
+        a.state = 'LANDING'; a.cmdAlt = 0;
+        a.cmdHd = Math.abs(((a.hd - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
+      }
+      if (a.state === 'LANDING' && a.alt <= 0) {
+        if (dAp < 18) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
+        else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
+      } else if (a.alt <= 0 && a.state !== 'LANDING') {
+        // descended into ground away from airport (only if player commanded 0)
+        if (a.cmdAlt === 0) { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
+      }
+      // leaving the sector
+      if (a.x < -10 || a.x > 330 || a.y < 24 || a.y > 210) {
+        if (a.state === 'OUTBOUND' && a.alt >= 2000) { this.stats.landings++; }
+        else if (a.state === 'INBOUND') { this.stats.delayMin += 2; this.say('DELAY'); }
+        a.state = 'DONE';
+      }
+    }
+    // conflicts / collisions
+    let conflict = false;
+    for (let i = 0; i < this.aircraft.length; i++) {
+      for (let j = i + 1; j < this.aircraft.length; j++) {
+        const a = this.aircraft[i], b = this.aircraft[j];
+        if (a.state === 'DONE' || b.state === 'DONE') continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const dAlt = Math.abs(a.alt - b.alt);
+        if (d < 13 && dAlt < 1000) { conflict = true; this.stats.conflictMin += dt * CLOCK_RATE / 60; }
+        if (d < 4.5 && dAlt < 500) {
+          a.state = 'DONE'; b.state = 'DONE';
+          this.stats.crashes += 2; this.say('CRASH');
+        }
+      }
+    }
+    if (conflict && this.msgT <= 0) this.say('CONFLICT', 0.4);
+    this.aircraft = this.aircraft.filter(a => a.state !== 'DONE');
+    if (this.selectedId !== null && !this.aircraft.some(a => a.id === this.selectedId)) this.selectedId = null;
+  }
+
+  // ----- bitmap HUD -----
+  setPair(x: number, y: number, pair: number): void {
+    const cell = ((y >> 3) * 40) + (x >> 3);
+    const idx = this.bmpBase + cell * 8 + (y & 7);
+    const sh = 6 - (x & 6);
+    this.work[idx] = (this.work[idx] & ~(3 << sh)) | (pair << sh);
+  }
+
+  fillCell(cx: number, cy: number, loNibble: number, colorVal: number): void {
+    const cell = cy * 40 + cx;
+    this.work[this.screenBase + cell] = loNibble & 15;
+    this.color[cell] = colorVal;
+    for (let r = 0; r < 8; r++) this.work[this.bmpBase + cell * 8 + r] = 0xAA; // pair 10
+  }
+
+  bmpText(cx: number, cy: number, s: string, fgColor: number): void {
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      const g = (GLYPH[ch] ?? GLYPH[' ']) * 8;
+      const cell = cy * 40 + cx + i;
+      this.work[this.screenBase + cell] = 4; // pair10 = purple status bg
+      this.color[cell] = fgColor;
+      for (let r = 0; r < 8; r++) {
+        const bits = OPTIONS.charset[g + r];
+        let v = 0;
+        for (let p = 0; p < 4; p++) {
+          const bit = (bits >> (7 - p * 2)) & 1;
+          v |= (bit ? 3 : 2) << (6 - p * 2);
+        }
+        this.work[this.bmpBase + cell * 8 + r] = v;
+      }
+    }
+  }
+
+  prepareFrame(): void {
+    this.work.set(this.clean);
+    this.color.set(this.colorClean);
+    // purple status bar rows 0..3
+    for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 40; cx++) this.fillCell(cx, cy, 4, 0);
+    // black separator row 4 top? keep dump row4; clock row0
+    const t = 3600 + Math.floor(this.clockSec);
+    const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
+    const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
+    const ss = String(t % 60).padStart(2, '0');
+    this.bmpText(0, 0, `${hh}:${mm}:${ss}`, 7);
+    // message row1 cols0-8
+    if (this.msgT > 0 && this.msg) this.bmpText(0, 1, this.msg.padEnd(9, ' '), 1);
+    // data block
+    const sel = this.selected();
+    if (sel) {
+      const hdTxt = String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0');
+      const altTxt = String(Math.round(sel.alt / 100) * 100);
+      this.bmpText(10, 0, `ID:   ${sel.callsign}`, 0);
+      this.bmpText(10, 1, `ORIG: ${sel.orig}`, 0);
+      this.bmpText(10, 2, `DEST: ${sel.destIsAirport ? this.airport.code : 'EXIT'} ${hdTxt}`, 0);
+      this.bmpText(10, 3, `ALT:  ${altTxt}${sel.cmdAlt !== null && Math.round(sel.cmdAlt) !== Math.round(sel.alt) ? '>' : ' '}`, 0);
+      // selection box
+      const x0 = Math.round(sel.x) - 8, x1 = x0 + 15, y0 = Math.round(sel.y) - 8, y1 = y0 + 15;
+      for (let x = x0; x <= x1; x++) { this.setPair(x, y0, 3); this.setPair(x, y1, 3); }
+      for (let y = y0; y <= y1; y++) { this.setPair(x0, y, 3); this.setPair(x1, y, 3); }
+      for (let cy = (y0 >> 3); cy <= (y1 >> 3); cy++)
+        for (let cx = (x0 >> 3); cx <= (x1 >> 3); cx++)
+          if (cx >= 0 && cx < 40 && cy >= 4 && cy < 25) this.color[cy * 40 + cx] = 1;
+    }
+    // sprite ptrs: all aircraft use sprite-0 shape (blip)
+    const blipPtr = this.clean[this.screenBase + 0x3F8];
+    for (let i = 0; i < 8; i++) this.work[this.screenBase + 0x3F8 + i] = blipPtr;
+  }
+
+  sprites(): SpriteReg[] {
+    const out: SpriteReg[] = [];
+    for (let i = 0; i < 8; i++) {
+      const a = this.aircraft[i];
+      if (!a) { out.push({ x: 0, y: 0, on: false, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }); continue; }
+      out.push({
+        x: Math.round(a.x) + 24, y: Math.round(a.y) + 51, on: true,
+        mc: false, ex: false, ey: false, prio: false,
+        col: a.id === this.selectedId ? 1 : 3, c1: 11, c2: 12,
+      });
+    }
+    return out;
+  }
+
+  // ----- external commands (used by React windows / canvas clicks) -----
+  select(a: Aircraft | null): void {
+    this.selectedId = a ? a.id : null;
+    if (a) { a.cmdHd = Math.round(a.hd); a.cmdAlt = Math.round(a.alt / 500) * 500; }
+  }
+  selectedOrNull(): Aircraft | null { return this.selected(); }
+  turnSelected(deltaDeg: number): void {
+    const a = this.selected(); if (!a) return;
+    a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
+    this.say('ROGER');
+  }
+  setHeadingSelected(deg: number): void {
+    const a = this.selected(); if (!a) return;
+    a.cmdHd = ((deg % 360) + 360) % 360;
+    this.say('ROGER');
+  }
+  altitudeSelected(deltaFt: number): void {
+    const a = this.selected(); if (!a) return;
+    a.cmdAlt = Math.max(0, Math.min(6000, (a.cmdAlt ?? a.alt) + deltaFt));
+    this.say('ROGER');
+  }
+  setAltitudeSelected(ft: number): void {
+    const a = this.selected(); if (!a) return;
+    a.cmdAlt = Math.max(0, Math.min(6000, ft));
+    this.say('ROGER');
+  }
+  landSelected(): void {
+    // steer onto the airport and fly a stepped approach profile down
+    const a = this.selected(); if (!a || !a.destIsAirport) return;
+    const ap = this.airport.airport;
+    const d = Math.hypot(ap.x - a.x, ap.y - a.y);
+    a.cmdHd = (Math.atan2(ap.x - a.x, -(ap.y - a.y)) * 180 / Math.PI + 360) % 360;
+    a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, Math.round(a.alt / 500) * 500);
+    this.say('CLEARED TO LAND');
+  }
+  exitSelected(): void {
+    const a = this.selected(); if (!a) return;
+    a.cmdHd = (Math.atan2(160 - a.x, -(100 - a.y)) * 180 / Math.PI + 360) % 360;
+    a.cmdAlt = Math.max(a.alt, 3000);
+    a.destIsAirport = false;
+    this.say('ROGER');
+  }
+  pickNearest(x: number, y: number): Aircraft | null {
+    let best: Aircraft | null = null, bd = 14;
+    for (const a of this.aircraft) {
+      const d = Math.hypot(a.x - x, a.y - y);
+      if (d < bd) { bd = d; best = a; }
+    }
+    return best;
+  }
+}

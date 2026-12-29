@@ -1,0 +1,514 @@
+// Kennedy Approach — Locomotion-style shell: ONE screen.
+// The C64 game canvas (title picture with the huge jet / radar) fills the
+// background; everything else lives in draggable React windows on top.
+// Fully mouse-operable: no access codes, no required typing.
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { TITLE_PIC, RADARS } from './port/assets';
+import { KennedyRadar, type Aircraft } from './port/sim';
+import { renderFrame, W, H, type VicRegs } from './port/vic';
+import './App.css';
+
+const GS_BY_SKILL = [7, 8, 9, 10, 11];
+const SALARY_BY_SKILL = [8000, 18000, 22000, 26000, 32000];
+const SKILL_NAMES = ['Novice', 'Trainee Controller', 'Controller', 'Senior Controller', 'Master Controller'];
+const SHIFTS: string[][] = [
+  ['TRAINEE', 'TRAINEE', 'TRAINEE', 'TRAINEE'],
+  ['GRAVEYARD', 'GRAVEYARD', 'TRAINEE', 'TRAINEE'],
+  ['AFTERNOON', 'AFTERNOON', 'AFTERNOON', 'AFTERNOON'],
+  ['MORNING', 'MORNING', 'MORNING', 'MORNING'],
+  ['PRIME TIME', 'PRIME TIME', 'PRIME TIME', 'PRIME TIME'],
+];
+
+type Phase = 'title' | 'options' | 'offers' | 'radar' | 'eval';
+
+interface WinState { x: number; y: number; open: boolean; z: number }
+type WinMap = Record<string, WinState>;
+
+interface HudSnap {
+  aircraft: Aircraft[];
+  selectedId: number | null;
+  clock: string;
+  msg: string;
+  landings: number;
+  crashes: number;
+  conflictMin: number;
+  paused: boolean;
+  demo: boolean;
+}
+
+interface EvalData {
+  landings: number; crashes: number; conflictMin: number; delayMin: number;
+  earned: number; verdict: string; airportName: string; skill: number;
+}
+
+// ---- title picture (huge plane bitmap, byte-exact dump) ----
+function buildTitleFrame(): { mem: Uint8Array; color: Uint8Array; regs: VicRegs } {
+  const mem = new Uint8Array(65536);
+  mem.set(TITLE_PIC.mem, TITLE_PIC.bank);
+  return {
+    mem,
+    color: Uint8Array.from(TITLE_PIC.color),
+    regs: {
+      ctrl1: TITLE_PIC.ctrl1, ctrl2: TITLE_PIC.ctrl2, bg: TITLE_PIC.bg,
+      bankBase: TITLE_PIC.bank, screenRel: TITLE_PIC.screenRel, charsetRel: TITLE_PIC.charsetRel,
+    },
+  };
+}
+
+// ---- draggable window (Locomotion chrome) ----
+function Win(props: {
+  title: string; state: WinState; width?: number;
+  onFocus: () => void; onClose?: () => void; onMove: (x: number, y: number) => void;
+  children: ReactNode;
+}) {
+  const dragRef = useRef<{ dx: number; dy: number } | null>(null);
+  if (!props.state.open) return null;
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    props.onFocus();
+    dragRef.current = { dx: e.clientX - props.state.x, dy: e.clientY - props.state.y };
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    const x = Math.min(Math.max(e.clientX - dragRef.current.dx, -40), window.innerWidth - 80);
+    const y = Math.min(Math.max(e.clientY - dragRef.current.dy, 0), window.innerHeight - 40);
+    props.onMove(x, y);
+  };
+  const endDrag = () => { dragRef.current = null; };
+  return (
+    <div
+      className="win"
+      style={{ left: props.state.x, top: props.state.y, width: props.width ?? 300, zIndex: props.state.z }}
+      onPointerDown={props.onFocus}
+    >
+      <div
+        className="win-head"
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        style={{ touchAction: 'none' }}
+      >
+        <span className="win-title">{props.title}</span>
+        {props.onClose && (
+          <button
+            className="win-close"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={props.onClose}
+            aria-label="close"
+          >
+            ×
+          </button>
+        )}
+      </div>
+      <div className="win-body">{props.children}</div>
+    </div>
+  );
+}
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const offRef = useRef<HTMLCanvasElement | null>(null);
+  const imgRef = useRef<ImageData | null>(null);
+  const radarRef = useRef<KennedyRadar | null>(null);
+  const titleFrameRef = useRef(buildTitleFrame());
+
+  const [phase, setPhase] = useState<Phase>('title');
+  const phaseRef = useRef<Phase>('title');
+  phaseRef.current = phase;
+
+  const [skill, setSkill] = useState(2);
+  const [airportIdx, setAirportIdx] = useState(0);
+  const [hud, setHud] = useState<HudSnap | null>(null);
+  const [evalData, setEvalData] = useState<EvalData | null>(null);
+
+  const zTop = useRef(10);
+  const centerPos = (w: number, hApprox: number) => ({
+    x: Math.max(8, (window.innerWidth - w) / 2),
+    y: Math.max(8, (window.innerHeight - hApprox) / 2),
+  });
+  const [wins, setWins] = useState<WinMap>(() => {
+    const c = centerPos(340, 230);
+    return {
+      welcome: { x: c.x, y: c.y + 120, open: true, z: 11 },
+      options: { x: c.x, y: c.y, open: false, z: 10 },
+      offers: { x: c.x, y: c.y - 40, open: false, z: 10 },
+      aircraft: { x: 14, y: 90, open: false, z: 10 },
+      control: { x: window.innerWidth - 300, y: 90, open: false, z: 10 },
+      status: { x: window.innerWidth - 300, y: window.innerHeight - 230, open: false, z: 10 },
+      eval: { x: c.x, y: c.y, open: false, z: 10 },
+    };
+  });
+
+  const setWin = useCallback((id: string, patch: Partial<WinState>) => {
+    setWins((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  }, []);
+  const focusWin = useCallback((id: string) => {
+    setWins((prev) => ({ ...prev, [id]: { ...prev[id], z: ++zTop.current } }));
+  }, []);
+  const openWin = useCallback((id: string, at?: { x: number; y: number }) => {
+    setWins((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], open: true, z: ++zTop.current, ...(at ?? {}) },
+    }));
+  }, []);
+  const closeWin = useCallback((id: string) => setWin(id, { open: false }), [setWin]);
+
+  // ---- HUD snapshot polling ----
+  const pollHud = useCallback(() => {
+    const r = radarRef.current;
+    if (!r) { setHud(null); return; }
+    const t = 3600 + Math.floor(r.clockSec);
+    const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
+    const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
+    const ss = String(t % 60).padStart(2, '0');
+    setHud({
+      aircraft: [...r.aircraft],
+      selectedId: r.selectedId,
+      clock: `${hh}:${mm}:${ss}`,
+      msg: r.msgT > 0 ? r.msg : '',
+      landings: r.stats.landings,
+      crashes: r.stats.crashes,
+      conflictMin: r.stats.conflictMin,
+      paused: r.paused,
+      demo: r.demo,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'radar') return;
+    pollHud();
+    const iv = setInterval(pollHud, 120);
+    return () => clearInterval(iv);
+  }, [phase, pollHud]);
+
+  // ---- render loop ----
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d')!;
+    if (!offRef.current) {
+      const off = document.createElement('canvas');
+      off.width = W; off.height = H;
+      offRef.current = off;
+      imgRef.current = off.getContext('2d')!.createImageData(W, H);
+    }
+    const offCtx = offRef.current.getContext('2d')!;
+    const img = imgRef.current!;
+    let raf = 0;
+    let last = performance.now();
+    const loop = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      const r = radarRef.current;
+      if (phaseRef.current === 'radar' && r) {
+        if (!r.paused) r.update(dt);
+        r.prepareFrame();
+        renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
+      } else {
+        const tf = titleFrameRef.current;
+        renderFrame(tf.mem, tf.color, tf.regs, [], img.data);
+      }
+      offCtx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // ---- flow ----
+  const goOptions = useCallback(() => {
+    setPhase('options');
+    closeWin('welcome');
+    openWin('options', centerPos(360, 320));
+  }, [closeWin, openWin]);
+
+  const goOffers = useCallback(() => {
+    setPhase('offers');
+    closeWin('options');
+    openWin('offers', centerPos(380, 360));
+  }, [closeWin, openWin]);
+
+  const startRadar = useCallback((idx: number, demo: boolean) => {
+    const sk = demo ? 1 : skill;
+    radarRef.current = new KennedyRadar(RADARS[idx], sk, demo);
+    setAirportIdx(idx);
+    setEvalData(null);
+    setPhase('radar');
+    closeWin('welcome'); closeWin('options'); closeWin('offers'); closeWin('eval');
+    const vw = window.innerWidth, vh = window.innerHeight;
+    openWin('aircraft', { x: 14, y: 80 });
+    openWin('control', { x: Math.max(8, vw - 308), y: 80 });
+    openWin('status', { x: Math.max(8, vw - 308), y: Math.max(90, vh - 250) });
+    requestAnimationFrame(pollHud);
+  }, [skill, closeWin, openWin, pollHud]);
+
+  const endShift = useCallback(() => {
+    const r = radarRef.current;
+    if (!r) return;
+    const earned = Math.max(0, SALARY_BY_SKILL[skill - 1] + r.stats.landings * 250 - r.stats.crashes * 1000);
+    const verdict = r.stats.crashes === 0 && r.stats.landings > 0
+      ? 'EXCELLENT WORK !' : r.stats.crashes <= 1 ? 'GOOD WORK !' : "YOU'VE BEEN FIRED !";
+    setEvalData({
+      landings: r.stats.landings, crashes: r.stats.crashes,
+      conflictMin: r.stats.conflictMin, delayMin: r.stats.delayMin,
+      earned, verdict, airportName: RADARS[airportIdx].name, skill,
+    });
+    radarRef.current = null;
+    setHud(null);
+    setPhase('eval');
+    closeWin('aircraft'); closeWin('control'); closeWin('status');
+    openWin('eval', centerPos(360, 300));
+  }, [skill, airportIdx, closeWin, openWin]);
+
+  const backToTitle = useCallback(() => {
+    radarRef.current = null;
+    setHud(null);
+    setPhase('title');
+    closeWin('options'); closeWin('offers'); closeWin('eval'); closeWin('aircraft');
+    closeWin('control'); closeWin('status');
+    openWin('welcome', centerPos(340, 230));
+  }, [closeWin, openWin]);
+
+  const exitDemo = useCallback(() => {
+    radarRef.current = null;
+    setHud(null);
+    setPhase('options');
+    closeWin('aircraft'); closeWin('control'); closeWin('status');
+    openWin('options', centerPos(360, 320));
+  }, [closeWin, openWin]);
+
+  // canvas click: title → options; radar → select aircraft under cursor
+  const onCanvasPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (phase === 'title') { goOptions(); return; }
+    if (phase !== 'radar') return;
+    const r = radarRef.current;
+    if (!r || r.demo) return;
+    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
+    const x = (e.clientX - rect.left) * W / rect.width;
+    const y = (e.clientY - rect.top) * H / rect.height;
+    const pick = r.pickNearest(x, y);
+    if (pick) { r.select(pick); pollHud(); }
+  };
+
+  const cmd = (fn: (r: KennedyRadar) => void) => () => {
+    const r = radarRef.current;
+    if (!r) return;
+    fn(r);
+    pollHud();
+  };
+
+  const sel = hud?.aircraft.find((a) => a.id === hud.selectedId) ?? null;
+  const radar = radarRef.current;
+
+  return (
+    <div className="app">
+      <canvas
+        ref={canvasRef}
+        className="game-screen"
+        width={960}
+        height={600}
+        onPointerDown={onCanvasPointer}
+      />
+
+      {/* ---------- WELCOME ---------- */}
+      <Win title="KENNEDY APPROACH" state={wins.welcome} width={340}
+        onFocus={() => focusWin('welcome')} onMove={(x, y) => setWin('welcome', { x, y })}>
+        <p className="blurb">
+          You are an air-traffic controller on a busy evening shift.
+          Click an aircraft on the radar (or in the Traffic window), then set its
+          heading and altitude. Guide inbound flights onto the runway and land them!
+        </p>
+        <div className="btn-row">
+          <button className="btn primary big" onClick={goOptions}>▶ START</button>
+          <button className="btn" onClick={() => startRadar(0, true)}>DEMO FLIGHT</button>
+        </div>
+        <p className="hint">Mouse only — no access codes, no typing.</p>
+      </Win>
+
+      {/* ---------- OPTIONS ---------- */}
+      <Win title="OPTIONS — SKILL LEVEL" state={wins.options} width={360}
+        onFocus={() => focusWin('options')} onClose={() => backToTitle()}
+        onMove={(x, y) => setWin('options', { x, y })}>
+        <div className="skill-list">
+          {SKILL_NAMES.map((name, i) => (
+            <button
+              key={i}
+              className={`skill-row ${skill === i + 1 ? 'on' : ''}`}
+              onClick={() => setSkill(i + 1)}
+            >
+              <span className="skill-num">{i + 1}</span>
+              <span className="skill-name">{name}</span>
+              <span className="skill-pay">GS {GS_BY_SKILL[i]} · ${SALARY_BY_SKILL[i].toLocaleString()}</span>
+            </button>
+          ))}
+        </div>
+        <div className="btn-row">
+          <button className="btn primary" onClick={goOffers}>JOB OFFERS →</button>
+          <button className="btn" onClick={() => startRadar(0, true)}>DEMO</button>
+          <button className="btn" onClick={backToTitle}>BACK</button>
+        </div>
+      </Win>
+
+      {/* ---------- JOB OFFERS ---------- */}
+      <Win title="JOB OFFERS" state={wins.offers} width={380}
+        onFocus={() => focusWin('offers')} onClose={() => { closeWin('offers'); setPhase('options'); openWin('options', centerPos(360, 320)); }}
+        onMove={(x, y) => setWin('offers', { x, y })}>
+        <p className="blurb">Pick your airport — click a card to start your shift right away.</p>
+        <div className="offer-list">
+          {RADARS.map((ap, i) => (
+            <button key={ap.code} className="offer-card" onClick={() => startRadar(i, false)}>
+              <span className="offer-code">{ap.code}</span>
+              <span className="offer-main">
+                <span className="offer-name">{ap.name}</span>
+                <span className="offer-sub">
+                  {SHIFTS[skill - 1][i]} shift · GS {GS_BY_SKILL[skill - 1]} · ${SALARY_BY_SKILL[skill - 1].toLocaleString()}
+                </span>
+              </span>
+              <span className="offer-go">FLY →</span>
+            </button>
+          ))}
+        </div>
+        <div className="btn-row">
+          <button className="btn" onClick={() => { closeWin('offers'); setPhase('options'); openWin('options', centerPos(360, 320)); }}>← BACK</button>
+        </div>
+      </Win>
+
+      {/* ---------- RADAR HUD: TRAFFIC ---------- */}
+      <Win title="✈ TRAFFIC" state={wins.aircraft} width={290}
+        onFocus={() => focusWin('aircraft')} onClose={() => closeWin('aircraft')}
+        onMove={(x, y) => setWin('aircraft', { x, y })}>
+        {hud && hud.aircraft.length > 0 ? (
+          <div className="ac-list">
+            {hud.aircraft.map((a) => (
+              <button
+                key={a.id}
+                className={`ac-row ${a.id === hud.selectedId ? 'on' : ''}`}
+                onClick={cmd((r) => r.select(a))}
+              >
+                <span className="ac-cs">{a.callsign}</span>
+                <span className="ac-type">{a.type}</span>
+                <span className="ac-alt">{Math.round(a.alt)}ft</span>
+                <span className="ac-hd">{String(Math.round(a.hd)).padStart(3, '0')}°</span>
+                <span className="ac-dest">{a.destIsAirport ? RADARS[airportIdx].code : 'EXIT'}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="blurb">No traffic on scope… yet.</p>
+        )}
+        <p className="hint">Click a row — or click the plane on the radar.</p>
+      </Win>
+
+      {/* ---------- RADAR HUD: CONTROL ---------- */}
+      <Win title="🧭 CONTROL" state={wins.control} width={294}
+        onFocus={() => focusWin('control')} onClose={() => closeWin('control')}
+        onMove={(x, y) => setWin('control', { x, y })}>
+        {hud?.demo ? (
+          <div>
+            <p className="blurb">Demo flight — the autopilot is flying the scope.</p>
+            <div className="btn-row">
+              <button className="btn primary" onClick={exitDemo}>EXIT DEMO</button>
+              <button className="btn" onClick={() => startRadar(airportIdx, false)}>FLY IT MYSELF</button>
+            </div>
+          </div>
+        ) : sel ? (
+          <div>
+            <div className="ctl-head">
+              <span className="ctl-cs">{sel.callsign}</span>
+              <span className="ctl-sub">
+                HDG {String(Math.round(sel.hd)).padStart(3, '0')}° → {String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0')}°
+                · ALT {Math.round(sel.alt)}ft → {Math.round(sel.cmdAlt ?? sel.alt)}ft
+              </span>
+            </div>
+            <div className="ctl-label">HEADING</div>
+            <div className="btn-row tight">
+              <button className="btn" onClick={cmd((r) => r.turnSelected(-15))}>◀ 15°</button>
+              {[0, 45, 90, 135, 180, 225, 270, 315].map((d) => (
+                <button key={d} className="btn small" onClick={cmd((r) => r.setHeadingSelected(d))}>{d}°</button>
+              ))}
+              <button className="btn" onClick={cmd((r) => r.turnSelected(15))}>15° ▶</button>
+            </div>
+            <div className="ctl-label">ALTITUDE</div>
+            <div className="btn-row tight">
+              <button className="btn" onClick={cmd((r) => r.altitudeSelected(-500))}>▼ 500</button>
+              {[1000, 2000, 3000, 4000].map((ft) => (
+                <button key={ft} className="btn small" onClick={cmd((r) => r.setAltitudeSelected(ft))}>{ft / 1000}k</button>
+              ))}
+              <button className="btn" onClick={cmd((r) => r.altitudeSelected(500))}>▲ 500</button>
+            </div>
+            <div className="btn-row">
+              <button className="btn primary" disabled={!sel.destIsAirport} onClick={cmd((r) => r.landSelected())}>🛬 LAND</button>
+              <button className="btn" onClick={cmd((r) => r.exitSelected())}>EXIT SECTOR →</button>
+            </div>
+          </div>
+        ) : (
+          <p className="blurb">No aircraft selected. Click a plane on the radar or pick one from the Traffic window.</p>
+        )}
+      </Win>
+
+      {/* ---------- RADAR HUD: STATUS ---------- */}
+      <Win title="📊 STATUS" state={wins.status} width={294}
+        onFocus={() => focusWin('status')} onClose={() => closeWin('status')}
+        onMove={(x, y) => setWin('status', { x, y })}>
+        <div className="status-grid">
+          <div><span className="k">AIRPORT</span><span className="v">{RADARS[airportIdx].name} ({RADARS[airportIdx].code})</span></div>
+          <div><span className="k">SKILL</span><span className="v">{skill} — {SKILL_NAMES[skill - 1]}</span></div>
+          <div><span className="k">CLOCK</span><span className="v mono big">{hud?.clock ?? '--:--:--'}</span></div>
+          <div><span className="k">LANDED</span><span className="v good">{hud?.landings ?? 0}</span></div>
+          <div><span className="k">CRASHES</span><span className="v bad">{hud?.crashes ?? 0}</span></div>
+          <div><span className="k">CONFLICTS</span><span className="v">{(hud?.conflictMin ?? 0).toFixed(1)} min</span></div>
+        </div>
+        {hud?.msg && <div className="status-msg">📻 {hud.msg}</div>}
+      </Win>
+
+      {/* ---------- EVALUATION ---------- */}
+      <Win title="EVALUATION" state={wins.eval} width={360}
+        onFocus={() => focusWin('eval')} onMove={(x, y) => setWin('eval', { x, y })}>
+        {evalData && (
+          <div>
+            <div className="eval-verdict">{evalData.verdict}</div>
+            <div className="status-grid">
+              <div><span className="k">AIRPORT</span><span className="v">{evalData.airportName}</span></div>
+              <div><span className="k">LANDED</span><span className="v good">{evalData.landings}</span></div>
+              <div><span className="k">CRASHES</span><span className="v bad">{evalData.crashes}</span></div>
+              <div><span className="k">CONFLICTS</span><span className="v">{evalData.conflictMin.toFixed(1)} min</span></div>
+              <div><span className="k">DELAYS</span><span className="v">{Math.floor(evalData.delayMin)} min</span></div>
+              <div><span className="k">SALARY</span><span className="v mono big">${evalData.earned.toLocaleString()}</span></div>
+            </div>
+            <div className="btn-row">
+              <button className="btn primary" onClick={() => startRadar(airportIdx, false)}>NEXT SHIFT</button>
+              <button className="btn" onClick={() => { closeWin('eval'); goOffers(); }}>JOB OFFERS</button>
+              <button className="btn" onClick={backToTitle}>TITLE</button>
+            </div>
+          </div>
+        )}
+      </Win>
+
+      {/* ---------- TOOLBAR (radar phase) ---------- */}
+      {phase === 'radar' && (
+        <div className="toolbar">
+          <button className="tool-btn" onClick={() => (wins.aircraft.open ? closeWin('aircraft') : openWin('aircraft'))}>✈ Traffic</button>
+          <button className="tool-btn" onClick={() => (wins.control.open ? closeWin('control') : openWin('control'))}>🧭 Control</button>
+          <button className="tool-btn" onClick={() => (wins.status.open ? closeWin('status') : openWin('status'))}>📊 Status</button>
+          {radar && !radar.demo && (
+            <>
+              <button
+                className="tool-btn"
+                onClick={cmd((r) => { r.paused = !r.paused; })}
+              >
+                {hud?.paused ? '▶ Resume' : '⏸ Pause'}
+              </button>
+              <button className="tool-btn danger" onClick={endShift}>⏏ End Shift</button>
+            </>
+          )}
+          {radar?.demo && (
+            <button className="tool-btn danger" onClick={exitDemo}>⏏ Exit Demo</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

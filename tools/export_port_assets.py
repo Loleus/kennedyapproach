@@ -128,6 +128,15 @@ for name, code, rampath, colorpath, bank in [
                    'screenRel': 3072, 'charsetRel': 8192, 'airport': ap})
 
 # ---------- emit TS ----------
+# --- title bitmap (huge plane): ka_hunt3 dump 99, displayed during G load ---
+_ram99 = rd('analysis/memory/ka_hunt3/ram_99.bin')
+_col99 = rd('analysis/memory/ka_hunt3/color_99.bin')
+_vprg = rd('org_prg/V.PRG')[2:]
+assert _ram99[0x6000:0x8000] == _vprg, 'V.PRG body != ram99 $6000 bitmap'
+TITLE_PIC = {'bank': 0x4000, 'mem': _ram99[0x4000:0x8000], 'color': _col99[:1000],
+             'ctrl1': 59, 'ctrl2': 24, 'bg': [0, 1, 2, 3], 'screenRel': 0x0C00, 'charsetRel': 0x2000}
+print('TITLE_PIC ok: bitmap == V.PRG body')
+
 def ts_screen(ts):
     return ("{screen:b64('%s'),charset:b64('%s'),color:b64('%s'),ctrl1:%d,ctrl2:%d,bg:[%s],bank:%d,screenRel:%d,charsetRel:%d}"
             % (b64(ts['screen']), b64(ts['charset']), b64(ts['color']), ts['ctrl1'], ts['ctrl2'],
@@ -147,6 +156,12 @@ for r in RADARS:
                   ','.join(map(str, r['bg'])), r['screenRel'], r['charsetRel'],
                   r['airport']['x'], r['airport']['y'], 'true' if r['airport']['vertical'] else 'false'))
 out.append("];")
+out.append("export interface BitmapScreen { mem: Uint8Array; color: Uint8Array; ctrl1: number; ctrl2: number; bg: number[]; bank: number; screenRel: number; charsetRel: number; }")
+_tp = TITLE_PIC
+out.append("export const TITLE_PIC: BitmapScreen = "
+           "{mem:b64('%s'),color:b64('%s'),ctrl1:%d,ctrl2:%d,bg:[%s],bank:%d,screenRel:%d,charsetRel:%d};"
+           % (b64(_tp['mem']), b64(_tp['color']), _tp['ctrl1'], _tp['ctrl2'],
+              ','.join(map(str, _tp['bg'])), _tp['bank'], _tp['screenRel'], _tp['charsetRel']))
 out.append(f"export const GLYPH: Record<string, number> = {json.dumps(GLYPH)};")
 out.append(f"export const OPT_DIGIT = [{OPT_DIGIT[0]},{OPT_DIGIT[1]}] as const;")
 out.append(f"export const ACC_NUM = [{ACC_NUM[0]},{ACC_NUM[1]}] as const;")

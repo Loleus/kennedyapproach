@@ -27,6 +27,20 @@ class KACPU(BaseCPU):
         self.screen_writes = []           # (pc, addr, val) screen areas
         self.last_pcs = []
         self.log_ram = False
+        self.cycles = 0
+        self.cia_tb_latch = 0x852A        # Timer A: $852A ≈ 1 frame
+        self.cia_tb_count = 0x852A
+        self.cia_icr = 0
+
+    def rd(self, a):
+        a &= 0xFFFF
+        if a == 0xDC0D:
+            # CIA ICR: Timer A underflow flag, auto-cleared on read
+            v = self.cia_icr
+            self.cia_icr = 0
+            return v
+        return super().rd(a)
+
 
     def wr(self, a, v):
         a &= 0xFFFF
@@ -63,3 +77,12 @@ class KACPU(BaseCPU):
         if op in JAMS:
             return                        # JAM = NOP
         raise Exception(f'unimpl opcode ${op:02X}')
+
+    def step(self):
+        # CIA Timer A countdown (2 cycles per visible step approximation)
+        self.cycles += 2
+        self.cia_tb_count -= 2
+        if self.cia_tb_count <= 0:
+            self.cia_tb_count += self.cia_tb_latch
+            self.cia_icr |= 0x01
+        super().step()

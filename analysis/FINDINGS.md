@@ -221,3 +221,19 @@ Gramatyka strumienia (zweryfikowana bajt-w-bajt na sprzęcie):
   [0:$1780] identyczna, ogon 436/535 B inny (wypełnienie $3A zamiast kodu
   ładowania z dysku). Części taśmowe można wyciąć z `tape_image.bin`
   pod adresami powyżej (np. 6.PRG-taśma ≠ dyskowy od $1F81).
+
+## Ekran tytułowy z samolotem (bitmapa) + shell Locomotion (2026-12-28)
+
+- `org_prg/V.PRG` (8192 B) to **pełnoekranowa bitmapa tytułowa** (duży
+  odrzutowiec + wieża + tekst MICROPROSE PRESENTS / KENNEDY APPROACH /
+  by ANDY HOLLIS © 1985), NIE charset menu. Pokazuje się krótko podczas
+  ładowania pliku G z dysku (między tekstowym tytułowym a OPTIONS).
+- Dokładny RAM ekranu złapany driverem `ka_hunt3` (polling bitu BMM
+  w $D011, dump 99; `analysis/memory/ka_hunt3/`): bank1 ($4000),
+  screen rel $0C00 ($4C00), bitmap rel $2000 ($6000 == ciało V.PRG co do
+  bajta), ctrl1 $3B (BMM+MCM), ctrl2 $18, bg [0,1,2,3]. Render zgodny
+  z klatką VC64 i z TS rendererem (0 różnic pikseli).
+- Port przeglądarkowy przebudowany: **jeden ekran w stylu Locomotion** —
+  canvas C64 w tle (tytuł z samolotem / radar), menu i HUD jako
+  przeciągalne okna React; pełna obsługa myszą, **bez kodów dostępów
+  i bez pisania**. Kody dostępów 1-16 zostają tylko jako fakt historyczny.

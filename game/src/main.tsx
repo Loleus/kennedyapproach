@@ -1,5 +1,6 @@
-import { boot } from './port/game';
+import { createRoot } from 'react-dom/client';
+import App from './App';
 
-const canvas = document.getElementById('screen') as HTMLCanvasElement | null;
-if (!canvas) throw new Error('missing #screen canvas');
-boot(canvas);
+const root = document.getElementById('root');
+if (!root) throw new Error('missing #root');
+createRoot(root).render(<App />);
