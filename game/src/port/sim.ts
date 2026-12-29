@@ -200,6 +200,8 @@ export class KennedyRadar {
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
+  stickDx = 0; stickDy = 0; // live stick deflection (px from the FIRE press point)
+  landLatch = false; // landing guidance already engaged for this FIRE hold
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -465,6 +467,32 @@ export class KennedyRadar {
     if (this.spawnT <= 0) { this.spawn(); this.spawnT = SPAWN_INTERVAL[this.skill - 1] * (0.7 + Math.random() * 0.6); }
     const ap = this.airport.airport;
     const axis = ap.vertical ? 0 : 90;
+    // stick integration (FIRE held): deflection applies LIVE every
+    // tick — horizontal deflection turns continuously (hold it and
+    // the aircraft circles), vertical deflection orders altitude
+    // from the press-point base; full-down to order 0 on an inbound
+    // engages landing guidance once (latched for this hold)
+    if (this.fireBaseHd !== null && this.fireBaseAlt !== null && !this.landLatch) {
+      const sa = this.selected();
+      // ground taxi states after landing are excluded; taxi-out /
+      // takeoff accept the orders (they apply once airborne)
+      if (sa && sa.state !== 'ROLLOUT' && sa.state !== 'TAXI' && sa.state !== 'DONE') {
+        // ±3 steps max: a ±180° target is ambiguous (engine turns
+        // right), which would circle the wrong way on full stick
+        const steps = Math.max(-3, Math.min(3, Math.round(this.stickDx / 24)));
+        if (steps !== 0) {
+          sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
+          sa.cmdHd = (((sa.hd + steps * 45) % 360) + 360) % 360;
+        }
+        const dAltSt = Math.max(-19, Math.min(19, Math.round(-this.stickDy / 8))) * 500;
+        if (dAltSt !== 0) sa.landing = false;
+        sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
+        if (sa.cmdAlt === 0 && sa.destIsAirport) {
+          this.maybeLandAtZero(sa);
+          if (sa.landing) this.landLatch = true;
+        }
+      }
+    }
 
     for (const a of this.aircraft) {
       // corridor flight (default): steer the ground point (x+12, y)
@@ -824,21 +852,24 @@ export class KennedyRadar {
         codes[i] = ch === ':' ? 0x3A : 0x30 + (ch.charCodeAt(0) - 48);
       }
     }
+    const sel = this.selected();
     // left box rows 2-3, cols 0-7 (yellow, color 7):
-    // demo attract: "- DEMO -" / "PRESS F7"; conflict warning: "CONFLICT"
-    if (this.demo) {
+    // conflict warning > circling indicator > demo attract text
+    if (this.conflictNow) {
+      const w = 'CONFLICT';
+      for (let i = 0; i < 8; i++) { codes[80 + i] = barCode(w[i]); this.color[80 + i] = 7; }
+    } else if (sel && sel.holding) {
+      const w = 'HOLDING';
+      for (let i = 0; i < 8; i++) { codes[80 + i] = i < w.length ? barCode(w[i]) : 0xA0; this.color[80 + i] = 7; }
+    } else if (this.demo) {
       const r2 = [0xAD, 0xA0, 0x84, 0x85, 0x8D, 0x8F, 0xA0, 0xAD];
       const r3 = [0x90, 0x92, 0x85, 0x93, 0x93, 0xA0, 0x86, 0xB7];
       for (let i = 0; i < 8; i++) {
         codes[80 + i] = r2[i]; this.color[80 + i] = 7;
         codes[120 + i] = r3[i]; this.color[120 + i] = 7;
       }
-    } else if (this.conflictNow) {
-      const w = 'CONFLICT';
-      for (let i = 0; i < 8; i++) { codes[80 + i] = barCode(w[i]); this.color[80 + i] = 7; }
     }
     // selected aircraft values (black on purple, template color 0)
-    const sel = this.selected();
     if (sel) {
       this.barValue(0, sel.callsign);
       this.barValue(1, sel.orig);
@@ -847,7 +878,8 @@ export class KennedyRadar {
       // commanding (mouse drag / buttons), not only once the
       // aircraft has climbed/descended to it
       const barAlt = this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt;
-      this.barValue(3, String(Math.round(barAlt / 100) * 100));
+      const barHdg = this.fireBaseHd !== null && sel.cmdHd !== null ? sel.cmdHd : sel.hd;
+      this.barValue(3, `${String(Math.round(barAlt / 100) * 100)} ${String(((Math.round(barHdg / 45) * 45) % 360 + 360) % 360).padStart(3, '0')}`);
     } else {
       // nothing selected: the value fields are blank (tape PNG evidence)
       this.barValue(0, ''); this.barValue(1, ''); this.barValue(2, ''); this.barValue(3, '');
@@ -924,10 +956,17 @@ export class KennedyRadar {
       // 125 ft with cruise ordered dangled a 29-row column below
       // its ground point: the "junk" under sprites.)
       const trimTrail = commanding ? trimVis : trim;
-      if (trimTrail >= 2) {
-        const rows = trimTrail - 1;
+      if (trimTrail >= 1) {
+        const rows = Math.max(1, trimTrail - 1);
         const off = (0x902D - 2 * rows) - SLED_BASE;
-        if (off >= 0) this.stampIcon(SLED, off, zB5 + 8, zB7g + 7, rows, 1);
+        if (off >= 0) {
+          // stamped twice 1 px apart: the sled pattern has empty
+          // rows (period ..0,0) making low-altitude columns nearly
+          // invisible; densifying keeps the same extent (glyph to
+          // ground point) readable at every altitude
+          this.stampIcon(SLED, off, zB5 + 8, zB7g + 7, rows, 1);
+          this.stampIcon(SLED, off, zB5 + 8, zB7g + 8, rows, 1);
+        }
       }
       if (a.slot * 10 + 10 <= DETAIL_PATS.length) {
         this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7g + 8, 5, 1);
@@ -1051,15 +1090,26 @@ export class KennedyRadar {
   // 0 away from the field is a ground-impact order, as in the
   // original.  Explicit clearance (LAND button / Enter / demo)
   // still engages approach guidance via landSelected().
+  // altitude order of exactly 0 on an inbound aircraft = land it:
+  // approach guidance engages (explicit sequence end), for stick,
+  // wheel and buttons alike
+  private maybeLandAtZero(a: Aircraft): void {
+    if (a.cmdAlt === 0 && a.destIsAirport && !a.landing &&
+        a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
+      this.landSelected();
+    }
+  }
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
+    this.maybeLandAtZero(a);
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
+    this.maybeLandAtZero(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the
   // selection cursor over an aircraft — T.PRG $83DB; pressing FIRE on
@@ -1084,23 +1134,19 @@ export class KennedyRadar {
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
+    this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
   }
   fireDrag(dxPx: number, dyPx: number): void {
-    const a = this.selected(); if (!a || this.fireBaseHd === null || this.fireBaseAlt === null) return;
-    const d45 = Math.max(-4, Math.min(4, Math.round(dxPx / 24)));
-    if (d45 !== 0) { a.mode = 'MANUAL'; a.landing = false; a.holding = false; }
-    const base45 = (((Math.round(this.fireBaseHd / 45) * 45) % 360) + 360) % 360;
-    a.cmdHd = (((base45 + d45 * 45) % 360) + 360) % 360;
-    const dAlt = Math.max(-19, Math.min(19, Math.round(-dyPx / 8))) * 500;
-    if (dAlt !== 0) a.landing = false;
-    a.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAlt));
-    // full-down deflection => altitude order 0: the aircraft
-    // descends; on final at the field the LANDING state captures
-    // automatically (stepTick) through touchdown/rollout/taxi-off
+    // record the stick deflection; stepTick integrates it live
+    // (continuous turn while held sideways, altitude order from the
+    // press-point base while held up/down)
+    this.stickDx = dxPx;
+    this.stickDy = dyPx;
   }
   endFire(): void {
     const a = this.selected();
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
+    this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
     if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') this.ack(a); // release = pilot readback only
   }
   landSelected(): void {
