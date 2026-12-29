@@ -13,7 +13,7 @@ const SPAWN_INTERVAL = [45, 34, 26, 19, 14];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
-const CLOCK_RATE = 3; // game-seconds per real second
+const CLOCK_RATE = 1; // game clock runs in real time
 
 // ---------------- radar ----------------
 export interface Aircraft {
@@ -26,6 +26,17 @@ const AC_SPEEDS: Record<string, number> = { LIGHT: 2.2, PROP: 3.2, JET: 4.5, CON
 export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 450, CONCORDE: 1200 };
 
 // Aircraft markers: original sprite shapes (bank + ptr*64) by type.
+// Static plane icons baked into the map bitmaps (entry-point decor in the
+// original) — erased at runtime by repainting from a plain donor cell 6 left,
+// so only the moving aircraft glyphs remain on the scope.
+const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
+  // [x0, y0, x1, y1, donorDx]
+  ATL: [[11, 5, 13, 13, 8], [29, 6, 31, 9, -6]],
+  FTW: [[34, 8, 36, 11, -6], [26, 10, 27, 12, -6], [23, 14, 25, 16, -6]],
+  DEN: [[19, 17, 21, 20, -6], [19, 5, 21, 7, -6]],
+  DCA: [[28, 7, 30, 10, -6], [21, 16, 26, 19, -6], [28, 21, 29, 24, -6]],
+};
+
 // every aircraft gets the plane glyph (0x27); color encodes the type
 const TYPE_MARKER: Record<string, { ptr: number; col: number }> = {
   LIGHT: { ptr: 0x27, col: 13 },    // lt green plane
@@ -59,11 +70,23 @@ export class KennedyRadar {
     this.clean = new Uint8Array(65536);
     this.clean.set(airport.mem, airport.bank);
     this.work = new Uint8Array(65536);
-    this.colorClean = airport.color;
+    this.colorClean = Uint8Array.from(airport.color);
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
     this.bmpBase = airport.bank + airport.charsetRel;
     this.screenBase = airport.bank + airport.screenRel;
+    // erase static plane icons from the map bitmap (donor cell 6 to the left)
+    for (const [x0, y0, x1, y1, dx] of ICON_RECTS[airport.code] ?? []) {
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const sx = Math.min(39, Math.max(0, cx + dx));
+          const cell = cy * 40 + cx, scell = cy * 40 + sx;
+          for (let r = 0; r < 8; r++) this.clean[this.bmpBase + cell * 8 + r] = this.clean[this.bmpBase + scell * 8 + r];
+          this.clean[this.screenBase + cell] = this.clean[this.screenBase + scell];
+          this.colorClean[cell] = this.colorClean[scell];
+        }
+      }
+    }
     for (let i = 0; i < 3; i++) this.spawn();
   }
 
@@ -212,46 +235,35 @@ export class KennedyRadar {
     this.color.set(this.colorClean);
     // purple status bar rows 0..3
     for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 40; cx++) this.fillCell(cx, cy, 4, 0);
-    // black separator row 4 top? keep dump row4; clock row0
-    const t = 3600 + Math.floor(this.clockSec);
-    const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
-    const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
-    const ss = String(t % 60).padStart(2, '0');
-    this.bmpText(0, 0, `${hh}:${mm}:${ss}`, 7);
-    // message row1 cols0-8
-    if (this.msgT > 0 && this.msg) this.bmpText(0, 1, this.msg.padEnd(9, ' '), 1);
-    // data block
-    const sel = this.selected();
-    if (sel) {
-      const hdTxt = String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0');
-      const altTxt = String(Math.round(sel.alt / 100) * 100);
-      const trend = sel.cmdAlt === null || Math.round(sel.cmdAlt) === Math.round(sel.alt)
-        ? ' ' : sel.cmdAlt > sel.alt ? '>' : '<';
-      this.bmpText(10, 0, `ID:   ${sel.callsign}`, 0);
-      this.bmpText(10, 1, `ORIG: ${sel.orig} ${sel.type}`, 0);
-      this.bmpText(10, 2, `DEST: ${sel.destIsAirport ? this.airport.code : 'OUT'} HDG ${hdTxt}`, 0);
-      this.bmpText(10, 3, `ALT:  ${altTxt}${trend} SPD ${TYPE_KTS[sel.type] ?? 0}`, 0);
-      // selection cursor is sprite 0 (single rectangle, see sprites())
-    }
-    // heading vectors: short line ahead of each plane, in marker color
-    for (const a of this.aircraft) {
-      const m = TYPE_MARKER[a.type] ?? TYPE_MARKER.JET;
-      const rad = a.hd * Math.PI / 180;
-      for (let t = 8; t <= 18; t += 2) {
-        const px = Math.round(a.x + 6 + Math.sin(rad) * t);
-        const py = Math.round(a.y + 5 - Math.cos(rad) * t);
-        const cx = px >> 3, cy = py >> 3;
-        if (px < 0 || px >= 320 || py < 32 || py >= 200 || cx < 0 || cx >= 40 || cy < 4 || cy >= 25) continue;
-        this.setPair(px, py, 3);
-        this.color[cy * 40 + cx] = m.col;
-      }
-    }
+    // HUD text (clock/message/data block) is drawn by the shell as a canvas
+    // overlay from hudLines() — 1x glyphs cannot be read inside the
+    // multicolor bitmap (2px pairs). The purple bar rows stay as backdrop.
     // sprite ptrs: sprite 0 keeps dump ptr 0xFD (selection rectangle);
     // sprites 1..7 get per-type aircraft markers
     for (let i = 0; i < 7; i++) {
       const a = this.aircraft[i];
       if (a) this.work[this.screenBase + 0x3F8 + 1 + i] = (TYPE_MARKER[a.type] ?? TYPE_MARKER.JET).ptr;
     }
+  }
+
+  hudLines(): { clock: string; msg: string; data: string[] } {
+    const t = 3600 + Math.floor(this.clockSec);
+    const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
+    const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
+    const ss = String(t % 60).padStart(2, '0');
+    const sel = this.selected();
+    let data = ['', '', '', ''];
+    if (sel) {
+      const trend = sel.cmdAlt === null || Math.round(sel.cmdAlt) === Math.round(sel.alt)
+        ? ' ' : sel.cmdAlt > sel.alt ? '>' : '<';
+      data = [
+        `ID:   ${sel.callsign}`,
+        `ORIG: ${sel.orig} ${sel.type}`,
+        `DEST: ${sel.destIsAirport ? this.airport.code : 'EXIT'} HDG ${String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0')}`,
+        `ALT:  ${Math.round(sel.alt / 100) * 100}${trend} SPD ${TYPE_KTS[sel.type] ?? 0}`,
+      ];
+    }
+    return { clock: `${hh}:${mm}:${ss}`, msg: this.msgT > 0 ? this.msg : '', data };
   }
 
   sprites(): SpriteReg[] {
@@ -269,8 +281,8 @@ export class KennedyRadar {
       if (!a) { out.push({ ...off }); continue; }
       const m = TYPE_MARKER[a.type] ?? TYPE_MARKER.JET;
       out.push({
-        x: Math.round(a.x) + 24, y: Math.round(a.y) + 51, on: true,
-        mc: false, ex: false, ey: false, prio: false,
+        x: Math.round(a.x) + 16, y: Math.round(a.y) + 51, on: true,
+        mc: false, ex: true, ey: false, prio: false,
         col: m.col, c1: 11, c2: 12,
       });
     }

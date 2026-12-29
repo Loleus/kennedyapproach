@@ -212,6 +212,27 @@ export default function App() {
       offCtx.putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
+      // HUD text overlay (crisp canvas text over the purple status bar;
+      // the multicolor bitmap cannot render readable 1x glyphs)
+      if (phaseRef.current === 'radar' && r) {
+        const lines = r.hudLines();
+        const cell = canvas.width / 40; // 24px at 960x600
+        const drawCells = (text: string, col0: number, row: number) => {
+          for (let i = 0; i < text.length; i++) {
+            ctx.fillText(text[i], (col0 + i) * cell + 3, row * cell + 3);
+          }
+        };
+        ctx.save();
+        ctx.font = `700 ${Math.round(cell * 0.78)}px "Courier New", ui-monospace, monospace`;
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#ecec70';
+        drawCells(lines.clock, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        drawCells(lines.msg, 0, 1);
+        ctx.fillStyle = '#000000';
+        lines.data.forEach((d, i) => drawCells(d, 10, i));
+        ctx.restore();
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
