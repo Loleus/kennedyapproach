@@ -219,12 +219,15 @@ export class KennedyRadar {
     this.colorClean.set(board.colors);
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
-    // Original init (dumps): the scope opens EMPTY. Aircraft records are
-    // pre-staged inactive at the corridor ends and the generator
-    // activates them one by one at the skill interval — nothing is
-    // enroute at t=0 (ATL/DFW/DEN/WAS first frames show 1-3 aircraft
-    // only after the generator has run; demo attract has 8 after minutes).
-    this.spawnT = SPAWN_INTERVAL[skill - 1];
+    // Original init (dumps): the scope opens EMPTY and the generator
+    // activates aircraft within the first seconds of a shift (dump
+    // traces: stamps within ~2 game-seconds, 1-3 aircraft enroute
+    // almost immediately) — the port pre-runs that generator start:
+    // a few aircraft already enroute from the gates (demo: 6), then
+    // the regular skill-interval cadence (next spawn after 2 ticks).
+    const prefill = demo ? 6 : Math.min(3, MAX_AC[skill - 1]);
+    for (let i = 0; i < 80 && this.aircraft.length < prefill; i++) this.spawn();
+    this.spawnT = 2;
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
