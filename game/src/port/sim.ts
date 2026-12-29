@@ -198,6 +198,7 @@ export class KennedyRadar {
   msg = ''; msgT = 0;
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
+  fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -272,6 +273,67 @@ export class KennedyRadar {
     // inbound: gate -> airport along the corridor; outbound: reverse
     const route: [number, number][] = (destIsAirport ? routeIn : [...routeIn].reverse())
       .map(p => [p[0], p[1]] as [number, number]);
+    if (destIsAirport) {
+      // enter ON the corridor: several printed gate labels sit a few
+      // cells away from where their corridor line actually starts
+      // (e.g. NYC CHI label (12,156) is 40 px from the line mouth at
+      // col 6; DCA BER's route bends away from its line) — appearing
+      // at the label reads as mid-scope and off-corridor.  Snap the
+      // spawn point onto a corridor cell (colorRAM 7), choosing the
+      // candidate nearer a map border between (a) the first corridor
+      // sample densified ALONG the route polyline within 80 px, and
+      // (b) the nearest corridor cell centre within 44 px of the
+      // gate.  Departures keep the full reversed route.
+      const onCorr = (x: number, y: number): boolean => {
+        const col = Math.max(0, Math.min(39, (x / 8) | 0));
+        const row = Math.max(0, Math.min(24, (y / 8) | 0));
+        return row >= 5 && ((this.colorClean[row * 40 + col] & 0x0F) === 7);
+      };
+      const borderDist = (x: number, y: number) => Math.min(x, 320 - x, y - 40, 200 - y);
+      // (a) along-route sample
+      let along: [number, number] | null = null, alongSeg = 0;
+      {
+        let travelled = 0;
+        outer: for (let i = 0; i + 1 < route.length; i++) {
+          const [ax, ay] = route[i], [bx, by] = route[i + 1];
+          const segLen = Math.hypot(bx - ax, by - ay);
+          const steps = Math.max(1, Math.round(segLen / 4));
+          for (let s2 = 0; s2 <= steps; s2++) {
+            if (travelled + (segLen * s2) / steps > 80) break outer;
+            const t = s2 / steps;
+            const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
+            if (onCorr(px, py)) { along = [px, py]; alongSeg = i; break outer; }
+          }
+          travelled += segLen;
+          if (travelled > 80) break;
+        }
+      }
+      // (b) nearest corridor cell centre to the gate point
+      let nearP: [number, number] | null = null;
+      {
+        let best = 44;
+        for (let row = 5; row < 25; row++) for (let col = 0; col < 40; col++) {
+          if ((this.colorClean[row * 40 + col] & 0x0F) !== 7) continue;
+          const cx = col * 8 + 4, cy = row * 8 + 4;
+          const d = Math.hypot(cx - route[0][0], cy - route[0][1]);
+          if (d < best) { best = d; nearP = [cx, cy]; }
+        }
+      }
+      let snapRoute: [number, number][] | null = null;
+      if (along && nearP) {
+        snapRoute = borderDist(nearP[0], nearP[1]) < borderDist(along[0], along[1])
+          ? [nearP, ...route.slice(1)]
+          : [along, ...route.slice(alongSeg + 1)];
+      } else if (along) {
+        snapRoute = [along, ...route.slice(alongSeg + 1)];
+      } else if (nearP) {
+        snapRoute = [nearP, ...route.slice(1)];
+      }
+      if (snapRoute && snapRoute.length >= 2) {
+        route.length = 0;
+        route.push(...snapRoute);
+      }
+    }
     const start = route[0];
     // departures appear at the apron/terminal (not mid-runway) and
     // taxi out to the threshold before the takeoff roll (stepTick
@@ -830,8 +892,16 @@ export class KennedyRadar {
       // visibly descends/ascends with the altitude order, like the
       // original.  On release (transmit) the plane glyph returns.
       const commanding = this.fireBaseHd !== null && a.id === this.selectedId;
-      const trimCmd = a.cmdAlt !== null ? trimOfAlt(a.cmdAlt) : trim;
-      const zB7g = commanding ? Math.round(a.y) - trimCmd - 5 : zB7;
+      // Visual float while commanding starts at the aircraft's
+      // ACTUAL altitude at the moment of the press and then follows
+      // only the user's drag delta — it must NOT jump to a pending
+      // ordered altitude (e.g. cruise preset on a departure at
+      // 125 ft) the instant FIRE is pressed.
+      const visAlt = commanding && this.fireBaseAlt !== null && this.fireVisBaseAlt !== null && a.cmdAlt !== null
+        ? Math.max(0, this.fireVisBaseAlt + (a.cmdAlt - this.fireBaseAlt))
+        : (a.cmdAlt ?? a.alt);
+      const trimVis = trimOfAlt(visAlt);
+      const zB7g = commanding ? Math.round(a.y) - trimVis - 5 : zB7;
       if (a.slot !== 0) {
         if (commanding) {
           const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
@@ -850,14 +920,13 @@ export class KennedyRadar {
         }
       }
       // Trail length follows the SAME altitude as the glyph anchor:
-      // the commanded altitude only while commanding (the arrow
-      // floats at the ordered altitude and its trail reaches the
-      // ground point); in normal flight the actual altitude.  (It
-      // previously used trimCmd unconditionally, so any plane with
-      // a pending order trailed to the ORDERED altitude — e.g. a
-      // departure at 125 ft with cruise ordered dangled a 29-row
-      // column below its ground point: the "junk" under sprites.)
-      const trimTrail = commanding ? trimCmd : trim;
+      // the visual float altitude while commanding; in normal
+      // flight the actual altitude.  (It previously used the ordered
+      // altitude unconditionally, so any plane with a pending order
+      // trailed to the ORDERED altitude — e.g. a departure at
+      // 125 ft with cruise ordered dangled a 29-row column below
+      // its ground point: the "junk" under sprites.)
+      const trimTrail = commanding ? trimVis : trim;
       if (trimTrail >= 2) {
         const rows = trimTrail - 1;
         const off = (0x902D - 2 * rows) - SLED_BASE;
@@ -1007,6 +1076,7 @@ export class KennedyRadar {
     const a = this.selected(); if (!a) return;
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
+    this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
   }
   fireDrag(dxPx: number, dyPx: number): void {
     const a = this.selected(); if (!a || this.fireBaseHd === null || this.fireBaseAlt === null) return;
@@ -1020,7 +1090,7 @@ export class KennedyRadar {
   }
   endFire(): void {
     const a = this.selected();
-    this.fireBaseHd = null; this.fireBaseAlt = null;
+    this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     if (a) this.ack(a);
   }
   landSelected(): void {
