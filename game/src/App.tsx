@@ -112,6 +112,8 @@ export default function App() {
   const offRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<ImageData | null>(null);
   const radarRef = useRef<KennedyRadar | null>(null);
+  const planeDragRef = useRef<{ mode: 'hd' | 'alt'; startY: number; startAlt: number } | null>(null);
+  const wheelThrottleRef = useRef(0);
   const titleFrameRef = useRef(buildTitleFrame());
 
   const [phase, setPhase] = useState<Phase>('title');
@@ -293,10 +295,8 @@ export default function App() {
     setEvalData(null);
     setPhase('radar');
     closeWin('welcome'); closeWin('options'); closeWin('offers'); closeWin('eval');
-    // mouse control must be discoverable: Traffic + Control open by
-    // default (docked left/right, draggable, closable); in demo they
-    // stay closed so the attract scope is clean
-    if (!demo) { openWin('aircraft'); openWin('control'); }
+    // control is ON the aircraft (click/drag = heading arrow, right-drag
+    // / wheel = altitude) — windows stay closed; toolbar can open them
     requestAnimationFrame(pollHud);
   }, [skill, closeWin, openWin, pollHud]);
 
@@ -335,25 +335,58 @@ export default function App() {
     openWin('options', centerPos(360, 320));
   }, [closeWin, openWin]);
 
-  // canvas click: title → options; radar → select aircraft under cursor
-  const onCanvasPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  // direct control ON the aircraft (no windows): pointer down on/near a
+  // plane selects it and starts aiming its heading arrow; dragging
+  // rotates the arrow (heading), releasing transmits (radio ack).
+  // Right-drag changes altitude pixels live; the wheel steps altitude.
+  const canvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
+    return { x: (e.clientX - rect.left) * W / rect.width, y: (e.clientY - rect.top) * H / rect.height };
+  };
+  const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (phase === 'title') { goOptions(); return; }
     if (phase !== 'radar') return;
     const r = radarRef.current;
     if (!r) return;
-    // any click takes control from the attract demo (like pressing
-    // fire on the C64) — mouse input must never feel dead
-    if (r.demo) r.demo = false;
-    const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
-    const x = (e.clientX - rect.left) * W / rect.width;
-    const y = (e.clientY - rect.top) * H / rect.height;
+    if (r.demo) r.demo = false; // any click takes control from the demo
+    const { x, y } = canvasPos(e);
     const pick = r.pickNearest(x, y);
-    if (pick) {
-      r.select(pick);
-      if (!wins.control.open) openWin('control');
-      if (!wins.aircraft.open) openWin('aircraft');
-      pollHud();
+    if (pick) r.select(pick);
+    const sel = r.selected();
+    if (!sel) { pollHud(); return; }
+    (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
+    if (e.button === 2) {
+      planeDragRef.current = { mode: 'alt', startY: y, startAlt: sel.cmdAlt ?? sel.alt };
+    } else {
+      planeDragRef.current = { mode: 'hd', startY: y, startAlt: sel.alt };
+      r.aimSelected(x, y);
     }
+    pollHud();
+  };
+  const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = radarRef.current;
+    const d = planeDragRef.current;
+    if (!r || !d) return;
+    const { x, y } = canvasPos(e);
+    if (d.mode === 'hd') r.aimSelected(x, y);
+    else r.dragAltitudeSelected(d.startAlt + (d.startY - y) * 62.5); // 1 altitude px = 62.5 ft
+  };
+  const onCanvasPointerUp = () => {
+    const r = radarRef.current;
+    const d = planeDragRef.current;
+    planeDragRef.current = null;
+    if (!r || !d) return;
+    r.fireSelected(); // release = transmit: radio ack in the message strip
+    pollHud();
+  };
+  const onCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const r = radarRef.current;
+    if (!r || r.demo || phase !== 'radar' || !r.selected()) return;
+    const now = performance.now();
+    if (now - wheelThrottleRef.current < 130) return;
+    wheelThrottleRef.current = now;
+    r.altitudeSelected(e.deltaY < 0 ? 500 : -500);
+    pollHud();
   };
 
   const cmd = (fn: (r: KennedyRadar) => void) => () => {
@@ -373,7 +406,11 @@ export default function App() {
         className="game-screen"
         width={960}
         height={600}
-        onPointerDown={onCanvasPointer}
+        onPointerDown={onCanvasPointerDown}
+        onPointerMove={onCanvasPointerMove}
+        onPointerUp={onCanvasPointerUp}
+        onWheel={onCanvasWheel}
+        onContextMenu={(e) => e.preventDefault()}
       />
 
       {/* ---------- WELCOME ---------- */}

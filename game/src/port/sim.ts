@@ -26,24 +26,19 @@ const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
 // flight are the entry gate / this airport, never another board's
 // airport.  Planes fly the printed color-7 corridors between them.
-// Engine tick, measured from the original code (W.PRG):
-//  - Game mode: the main loop is gated by the $8121 countdown (loaded
-//    from word32 at $26F1, IRQ-decremented at $837B, tested at $30E3
-//    against 2*word5). With word5 ~ 0 the gate opens after word32
-//    IRQs ~= 2 s real time per engine pass. The port tick is one
-//    engine pass (2 s): the clock advances +1 s per pass (shows every
-//    second; the engine's +2/pass clock only ever shows even seconds
-//    and runs at manual "real-time" only if the pass is exactly 2 s),
-//    and aircraft move at the engine per-pass rates scaled to the
-//    user-verified pace (jet 1.87 dots/min).
-//  - Demo mode and SPACE-turbo both skip the gate ($26F1 is bypassed
-//    when word27 != 0; holding SPACE — scan index 59, $C5==$3B at
-//    $2706 — zeroes $8121): the pass then advances every 5 CIA-A
-//    IRQs (the $4695 waits inside the pass), latch $852A at PAL
-//    985248 Hz (T.PRG $8328) => 5*34090/985248 s ~= 173 ms per tick.
-//    Measured in the demo: clock +2 s and aircraft move every 5 IRQs.
-const TICK_S = 2.0; // game-mode tick: one engine pass (~2 s gate)
-const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo tick ~= 173 ms
+// Engine tick (W.PRG): the main loop is gated by the $8121 countdown
+// (loaded from word32 at $26F1, IRQ-decremented, tested at $30E3);
+// SPACE-turbo/demo skip the gate and tick every 5 CIA-A IRQs
+// (latch $852A = 34090 @ PAL 985248 Hz => ~173 ms/pass).
+// The word32 pass duration itself was never recovered from a writer,
+// so the game-mode pace is calibrated against the original C64 film
+// (VICE 50Hz recording): the user measured the previous 2.0 s/pass
+// build (Node-verified: tick 2.03 s, clock x0.49 real-time, JET
+// ~1.9 dots/min) as ~4x too fast against the film — hence the whole
+// game-mode pace divided by 4 (pass 8.0 s, clock +1 s/pass, aircraft
+// at the same per-pass rates).  Turbo scales with it.
+const TICK_S = 8.0; // game-mode tick: one engine pass, film-calibrated /4
+const TURBO_TICK_S = 4 * 5 * 0x852A / 985248; // SPACE-turbo, same /4 (~692 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
 
@@ -68,12 +63,11 @@ export interface Aircraft {
   landing: boolean;
 }
 
-// Speeds in b-units per engine pass (2 s tick). Engine-measured
-// per-pass rates are LIGHT 0.5 / JET 1.0 / CONCORDE 2.0 (manual:
-// 2/4/8 miles per minute at a 2 s pass); the port runs them at half
-// rate (0.25/0.5/1.0) — the pace players verify against the original
-// (jet 1.87 dots/min, 1 grid dot = 8 b-units). TYPE_KTS stays the
-// manual's 120/240/480 for display.
+// Speeds in b-units per engine pass. Engine-measured per-pass rates
+// are LIGHT 0.5 / JET 1.0 / CONCORDE 2.0; the port runs them at half
+// rate (0.25/0.5/1.0) per pass and the pass itself is film-calibrated
+// to 8 s (see TICK_S), i.e. JET ~0.47 dots/min (1 grid dot = 8
+// b-units). TYPE_KTS stays the manual's 120/240/480 for display.
 const AC_SPEEDS: Record<string, number> = { LIGHT: 0.25, JET: 0.5, CONCORDE: 1.0 };
 // manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
 export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
@@ -188,6 +182,7 @@ export class KennedyRadar {
   demo: boolean;
   paused = false;
   msg = ''; msgT = 0;
+  lastDemoMsg = -999; // clockSec of the last demo radio call (throttle)
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
   stageCodes: Uint8Array;     // per-frame staging codes (bar dynamics)
@@ -311,7 +306,7 @@ export class KennedyRadar {
   ack(a: Aircraft): void {
     const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
     const parts: string[] = [];
-    if (a.mode === 'MANUAL' && a.cmdHd !== null) {
+    if ((a.mode === 'MANUAL' || this.demo) && a.cmdHd !== null) {
       const d = ((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180;
       if (Math.abs(d) >= 1) parts.push(`TURN ${d > 0 ? 'RIGHT' : 'LEFT'}->${((Math.round(a.cmdHd) % 360) + 360) % 360}`);
     }
@@ -434,6 +429,15 @@ export class KennedyRadar {
           const cy = a.route[seg][1] + tt * (a.route[seg + 1][1] - a.route[seg][1]);
           a.cmdHd = (Math.atan2(cx - gx, -(cy - gy)) * 180 / Math.PI + 360) % 360;
         }
+        // demo radio traffic (the film's attract mode is full of it):
+        // acknowledge each >=45° corridor turn, throttled to 20 s
+        if (this.demo && a.mode === 'ROUTE' && a.cmdHd !== null) {
+          const dd = Math.abs(((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180);
+          if (dd >= 45 && this.clockSec - this.lastDemoMsg >= 20) {
+            this.lastDemoMsg = this.clockSec;
+            this.ack(a);
+          }
+        }
         // demo autopilot takes over for the landing near the route end
         // (last waypoints + within 90 px) — it flies the corridor in
         // first, then takes a stable approach down the runway axis
@@ -441,6 +445,8 @@ export class KennedyRadar {
             a.wp >= Math.max(0, last - 2) &&
             Math.hypot(ap.x - gx, ap.y + 17 - gy) < 90) {
           a.mode = 'MANUAL'; a.landing = true;
+          this.say(`${a.callsign} CLEARED TO LAND`.replace(/^([A-Za-z]+)(\d+)/, '$1 $2'), 3);
+          this.lastDemoMsg = this.clockSec;
         }
       }
       // final-approach guidance (LAND button / demo autopilot):
@@ -691,6 +697,26 @@ export class KennedyRadar {
         this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
       }
     }
+    // heading arrow on the selected aircraft (direct mouse control):
+    // a shaft from the icon along the commanded heading with a small
+    // arrow head — it follows the mouse while dragging (aimSelected)
+    const selA = this.selected();
+    if (selA) {
+      const c = iconCenter(selA);
+      const hdR = (selA.cmdHd ?? selA.hd) * Math.PI / 180;
+      const dx = Math.sin(hdR), dy = -Math.cos(hdR);
+      const plot = (x: number, y: number) => {
+        if (x >= 0 && x < 320 && y >= 40 && y < 200) this.setPair(x, y, 1);
+      };
+      for (let t = 15; t <= 38; t++) plot(Math.round(c.x + dx * t), Math.round(c.y + dy * t));
+      const tx = c.x + dx * 40, ty = c.y + dy * 40;
+      const base = Math.atan2(dy, dx);
+      for (const s of [-1, 1]) {
+        const ba = base + s * (Math.PI - 0.61);
+        for (let t = 0; t <= 9; t++)
+          plot(Math.round(tx + Math.cos(ba) * t), Math.round(ty + Math.sin(ba) * t));
+      }
+    }
     // No bar redraw after the stamps: the engine expands the bar and
     // THEN stamps the aircraft (K.PRG $902F order), so an icon entering
     // at a top gate stamps across the bar rows exactly like the
@@ -785,6 +811,21 @@ export class KennedyRadar {
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
     this.ack(a);
+  }
+  // direct mouse control ON the aircraft (no windows): drag aims the
+  // heading arrow at the cursor; right-drag changes altitude pixels.
+  // The radio acknowledgment fires on release (fireSelected), like the
+  // original joystick-then-fire sequence.
+  aimSelected(x: number, y: number): void {
+    const a = this.selected(); if (!a) return;
+    const c = iconCenter(a);
+    a.mode = 'MANUAL'; a.landing = false;
+    a.cmdHd = (Math.atan2(x - c.x, -(y - c.y)) * 180 / Math.PI + 360) % 360;
+  }
+  dragAltitudeSelected(ft: number): void {
+    const a = this.selected(); if (!a) return;
+    a.landing = false;
+    a.cmdAlt = Math.max(0, Math.min(9500, ft));
   }
   landSelected(): void {
     // steer to an approach fix on the runway axis, then along the axis,
