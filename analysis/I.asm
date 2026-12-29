@@ -124,7 +124,6 @@
 80F8: 85 01        STA  $01
 80FA: 58           CLI  
 80FB: 60           RTS  
-80FC: CB           ???  
-80FD: FF           ???  
-80FE: FF           ???  
-80FF: EF           ???  
+80FC: CB FF        SBX  #$FF
+80FE: FF          .BYTE $FF
+80FF: EF          .BYTE $EF

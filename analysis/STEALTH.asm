@@ -1,16 +1,14 @@
 0801: 10 08        BPL  $080B
 0803: D1 07        CMP  ($07),Y
-0805: 9E           ???  
-0806: 32           ???  
-0807: 30 36        BMI  $083F
-0809: 36 20        ROL  $20,X
-080B: 4A           LSR  
-080C: 45 44        EOR  $44
-080E: 49 00        EOR  #$00
+0805: 9E 32 30     SHX  $3032,Y
+0808: 36 36        ROL  $36,X
+080A: 20 4A 45     JSR  $454A
+080D: 44 49        NOP  $49
+080F: 00           BRK  
 0810: 00           BRK  
 0811: 00           BRK  
-0812: 4B           ???  
-0813: A2 BA        LDX  #$BA
+0812: 4B A2        ALR  #$A2
+0814: BA           TSX  
 0815: BD 0D 07     LDA  $070D,X
 0818: 48           PHA  
 0819: A0 8F        LDY  #$8F
@@ -20,13 +18,11 @@
 0822: D0 F7        BNE  $081B
 0824: 49 E3        EOR  #$E3
 0826: E8           INX  
-0827: 97           ???  
-0828: 24 BD        BIT  $BD
-082A: 15 07        ORA  $07,X
-082C: E7           ???  
-082D: 24 4C        BIT  $4C
-082F: 00           BRK  
-0830: 01 A8        ORA  ($A8,X)
+0827: 97 24        SAX  $24,Y
+0829: BD 15 07     LDA  $0715,X
+082C: E7 24        ISB  $24
+082E: 4C 00 01     JMP  $0100
+0831: A8           TAY  
 0832: 78           SEI  
 0833: E6 01        INC  $01
 0835: A2 C5        LDX  #$C5
@@ -105,173 +101,132 @@
 08BA: 6C 02 A0     JMP  ($A002)
 08BD: 4C 00 58     JMP  $5800
 08C0: 3E 14 8A     ROL  $8A14,X
-08C3: 67           ???  
-08C4: 2F           ???  
+08C3: 67 2F        RRA  $2F
 08C5: 91 05        STA  ($05),Y
-08C7: 2B           ???  
-08C8: 7E D5 8C     ROR  $8CD5,X
-08CB: 27           ???  
-08CC: 90 43        BCC  $0911
-08CE: 2A           ROL  
+08C7: 2B 7E        ANC  #$7E
+08C9: D5 8C        CMP  $8C,X
+08CB: 27 90        RLA  $90
+08CD: 43 2A        SRE  ($2A,X)
 08CF: B1 72        LDA  ($72),Y
 08D1: 68           PLA  
-08D2: 9E           ???  
-08D3: F2           ???  
-08D4: A1 B6        LDA  ($B6,X)
-08D6: C4 8A        CPY  $8A
-08D8: 89           ???  
-08D9: 91 73        STA  ($73),Y
-08DB: F5 A6        SBC  $A6,X
-08DD: B3           ???  
-08DE: C7           ???  
-08DF: 8D 91 DD     STA  $DD91
+08D2: 9E F2 A1     SHX  $A1F2,Y
+08D5: B6 C4        LDX  $C4,Y
+08D7: 8A           TXA  
+08D8: 89 91        NOP  #$91
+08DA: 73 F5        RRA  ($F5),Y
+08DC: A6 B3        LDX  $B3
+08DE: C7 8D        DCP  $8D
+08E0: 91 DD        STA  ($DD),Y
 08E2: 2C BA 41     BIT  $41BA
 08E5: 6D 7F E3     ADC  $E37F
-08E8: 72           ???  
+08E8: 72           JAM  
 08E9: 8D 4A 1C     STA  $1C4A
-08EC: 53           ???  
-08ED: 67           ???  
-08EE: DF           ???  
-08EF: E9 38        SBC  #$38
-08F1: D4           ???  
-08F2: B1 7A        LDA  ($7A),Y
-08F4: 62           ???  
+08EC: 53 67        SRE  ($67),Y
+08EE: DF E9 38     DCP  $38E9,X
+08F1: D4 B1        NOP  $B1,X
+08F3: 7A           NOP  
+08F4: 62           JAM  
 08F5: C8           INY  
 08F6: A5 02        LDA  $02
 08F8: 19 D3 B2     ORA  $B2D3,Y
 08FB: A6 AC        LDX  $AC
-08FD: EF           ???  
-08FE: 07           ???  
-08FF: 8A           TXA  
+08FD: EF 07 8A     ISB  $8A07
 0900: 91 8A        STA  ($8A),Y
-0902: B3           ???  
-0903: 69 83        ADC  #$83
-0905: C1 5D        CMP  ($5D,X)
-0907: 70 88        BVS  $0891
+0902: B3 69        LAX  ($69),Y
+0904: 83 C1        SAX  ($C1,X)
+0906: 5D 70 88     EOR  $8870,X
 0909: 50 F7        BVC  $0902
-090B: D2           ???  
+090B: D2           JAM  
 090C: 8C B1 A7     STY  $A7B1
-090F: 42           ???  
-0910: 93           ???  
-0911: 75 8F        ADC  $8F,X
-0913: B3           ???  
-0914: C6 A5        DEC  $A5
-0916: D2           ???  
-0917: E2           ???  
-0918: 29 38        AND  #$38
-091A: 47           ???  
-091B: 56 1B        LSR  $1B,X
-091D: AF           ???  
-091E: CE DA 39     DEC  $39DA
-0921: 21 78        AND  ($78,X)
+090F: 42           JAM  
+0910: 93 75        SHA  ($75),Y
+0912: 8F B3 C6     SAX  $C6B3
+0915: A5 D2        LDA  $D2
+0917: E2 29        NOP  #$29
+0919: 38           SEC  
+091A: 47 56        SRE  $56
+091C: 1B AF CE     SLO  $CEAF,Y
+091F: DA           NOP  
+0920: 39 21 78     AND  $7821,Y
 0923: 45 36        EOR  $36
-0925: 27           ???  
-0926: D5 AC        CMP  $AC,X
-0928: 90 8A        BCC  $08B4
-092A: 5B           ???  
-092B: 1F           ???  
-092C: D4           ???  
+0925: 27 D5        RLA  $D5
+0927: AC 90 8A     LDY  $8A90
+092A: 5B 1F D4     SRE  $D41F,Y
 092D: E5 63        SBC  $63
-092F: 89           ???  
-0930: 33           ???  
+092F: 89 33        NOP  #$33
 0931: 4C 1D 3A     JMP  $3A1D
-0934: 8F           ???  
-0935: 92           ???  
-0936: 7E F5 90     ROR  $90F5,X
+0934: 8F 92 7E     SAX  $7E92
+0937: F5 90        SBC  $90,X
 0939: 16 C4        ASL  $C4,X
 093B: D5 F2        CMP  $F2,X
 093D: 98           TYA  
 093E: D0 E7        BNE  $0927
 0940: 11 9A        ORA  ($9A),Y
-0942: B3           ???  
-0943: D5 F3        CMP  $F3,X
-0945: 8E F6 01     STX  $01F6
+0942: B3 D5        LAX  ($D5),Y
+0944: F3 8E        ISB  ($8E),Y
+0946: F6 01        DEC  $01,X
 0948: 09 28        ORA  #$28
-094A: A3           ???  
-094B: F2           ???  
+094A: A3 F2        LAX  ($F2,X)
 094C: 8A           TXA  
 094D: B4 FC        LDY  $FC,X
 094F: BE 66 45     LDX  $4566,Y
-0952: 3B           ???  
-0953: D7           ???  
-0954: E8           INX  
+0952: 3B D7 E8     RLA  $E8D7,Y
 0955: A6 D5        LDX  $D5
 0957: EC 01 2A     CPX  $2A01
 095A: 3D 6C 7E     AND  $7E6C,X
-095D: 9F           ???  
-095E: 51 40        EOR  ($40),Y
-0960: 92           ???  
+095D: 9F 51 40     SHA  $4051,Y
+0960: 92           JAM  
 0961: 65 FB        ADC  $FB
 0963: A4 8D        LDY  $8D
-0965: C3           ???  
-0966: 61 80        ADC  ($80,X)
-0968: F4           ???  
+0965: C3 61        DCP  ($61,X)
+0967: 80 F4        NOP  #$F4
 0969: E8           INX  
-096A: DC           ???  
-096B: BA           TSX  
-096C: 43           ???  
+096A: DC BA 43     NOP  $43BA,X
 096D: 90 87        BCC  $08F6
 096F: 65 93        ADC  $93
-0971: FB           ???  
-0972: D5 F0        CMP  $F0,X
-0974: 1A           ???  
-0975: 67           ???  
-0976: D3           ???  
-0977: 74           ???  
-0978: 11 73        ORA  ($73),Y
-097A: 4F           ???  
+0971: FB D5 F0     ISB  $F0D5,Y
+0974: 1A           NOP  
+0975: 67 D3        RRA  $D3
+0977: 74 11        NOP  $11,X
+0979: 73 4F        RRA  ($4F),Y
 097B: B4 D1        LDY  $D1,X
 097D: C6 3D        DEC  $3D
-097F: 6A           ROR  
+097F: 6A           ROR  A
 0980: 8C 19 5F     STY  $5F19
-0983: 72           ???  
-0984: B3           ???  
-0985: 21 69        AND  ($69,X)
-0987: 03           ???  
+0983: 72           JAM  
+0984: B3 21        LAX  ($21),Y
+0986: 69 03        ADC  #$03
 0988: 90 28        BCC  $09B2
-098A: 4F           ???  
-098B: 1A           ???  
-098C: 5C           ???  
+098A: 4F 1A 5C     SRE  $5C1A
 098D: 7E 6D 83     ROR  $836D,X
-0990: 77           ???  
-0991: 65 92        ADC  $92
-0993: 8B           ???  
-0994: 36 D7        ROL  $D7,X
-0996: F1 7E        SBC  ($7E),Y
-0998: A7           ???  
-0999: C4 E6        CPY  $E6
-099B: 72           ???  
+0990: 77 65        RRA  $65,X
+0992: 92           JAM  
+0993: 8B 36        ANE  #$36
+0995: D7 F1        DCP  $F1,X
+0997: 7E A7 C4     ROR  $C4A7,X
+099A: E6 72        INC  $72
 099C: 19 8E F5     ORA  $F58E,Y
-099F: 27           ???  
-09A0: E4 AB        CPX  $AB
-09A2: C7           ???  
-09A3: DF           ???  
-09A4: 89           ???  
-09A5: E1 01        SBC  ($01,X)
-09A7: 28           PLP  
-09A8: 3B           ???  
-09A9: 4E 7A 8D     LSR  $8D7A
-09AC: 9E           ???  
-09AD: B4 F8        LDY  $F8,X
+099F: 27 E4        RLA  $E4
+09A1: AB C7        LAX  #$C7
+09A3: DF 89 E1     DCP  $E189,X
+09A6: 01 28        ORA  ($28,X)
+09A8: 3B 4E 7A     RLA  $7A4E,Y
+09AB: 8D 9E B4     STA  $B49E
+09AE: F8           SED  
 09AF: E6 B1        INC  $B1
-09B1: E2           ???  
-09B2: F3           ???  
+09B1: E2 F3        NOP  #$F3
 09B3: E6 73        INC  $73
-09B5: 62           ???  
-09B6: 5A           ???  
-09B7: 89           ???  
-09B8: E7           ???  
-09B9: 1B           ???  
-09BA: 01 80        ORA  ($80,X)
+09B5: 62           JAM  
+09B6: 5A           NOP  
+09B7: 89 E7        NOP  #$E7
+09B9: 1B 01 80     SLO  $8001,Y
 09BC: 28           PLP  
 09BD: D6 70        DEC  $70,X
-09BF: B7           ???  
-09C0: 08           PHP  
+09BF: B7 08        LAX  $08,Y
 09C1: 00           BRK  
 09C2: 40           RTI  
-09C3: 63           ???  
-09C4: 5C           ???  
-09C5: 0A           ASL  
+09C3: 63 5C        RRA  ($5C,X)
+09C5: 0A           ASL  A
 09C6: 00           BRK  
 09C7: 00           BRK  
 09C8: 00           BRK  
@@ -279,96 +234,73 @@
 09CB: 00           BRK  
 09CC: 61 E1        ADC  ($E1,X)
 09CE: 68           PLA  
-09CF: F7           ???  
-09D0: 8F           ???  
+09CF: F7 8F        ISB  $8F,X
 09D1: 30 DA        BMI  $09AD
-09D3: 8F           ???  
-09D4: 4E 18 EF     LSR  $EF18
-09D7: D2           ???  
-09D8: C3           ???  
-09D9: C3           ???  
-09DA: C3           ???  
+09D3: 8F 4E 18     SAX  $184E
+09D6: EF D2 C3     ISB  $C3D2
+09D9: C3 C3        DCP  ($C3,X)
 09DB: D1 EF        CMP  ($EF),Y
-09DD: 1F           ???  
-09DE: 60           RTS  
-09DF: B5 1E        LDA  $1E,X
-09E1: 9C           ???  
-09E2: 31 DF        AND  ($DF),Y
-09E4: A5 87        LDA  $87
-09E6: 87           ???  
-09E7: 86 A2        STX  $A2
-09E9: DF           ???  
+09DD: 1F 60 B5     SLO  $B560,X
+09E0: 1E 9C 31     ASL  $319C,X
+09E3: DF A5 87     DCP  $87A5,X
+09E6: 87 86        SAX  $86
+09E8: A2 DF        LDX  #$DF
 09EA: 3E C1 6B     ROL  $6BC1,X
-09ED: 3C           ???  
-09EE: 39 63 BE     AND  $BE63,Y
-09F1: 4B           ???  
-09F2: 0F           ???  
-09F3: 8F           ???  
-09F4: 0C           ???  
-09F5: 45 BF        EOR  $BF
-09F7: 7D 0C 00     ADC  $000C,X
+09ED: 3C 39 63     NOP  $6339,X
+09F0: BE 4B 0F     LDX  $0F4B,Y
+09F3: 8F 0C 45     SAX  $450C
+09F6: BF 7D 0C     LAX  $0C7D,Y
+09F9: 00           BRK  
 09FA: 08           PHP  
 09FB: 08           PHP  
 09FC: 09 09        ORA  #$09
-09FE: 0A           ASL  
-09FF: 0B           ???  
-0A00: 0B           ???  
-0A01: 0C           ???  
-0A02: 0D 0E 0E     ORA  $0E0E
-0A05: 0F           ???  
-0A06: 10 10        BPL  $0A18
-0A08: 11 12        ORA  ($12),Y
-0A0A: 13           ???  
-0A0B: 15 16        ORA  $16,X
-0A0D: 17           ???  
+09FE: 0A           ASL  A
+09FF: 0B 0B        ANC  #$0B
+0A01: 0C 0D 0E     NOP  $0E0D
+0A04: 0E 0F 10     ASL  $100F
+0A07: 10 11        BPL  $0A1A
+0A09: 12           JAM  
+0A0A: 13 15        SLO  ($15),Y
+0A0C: 16 17        ASL  $17,X
 0A0E: 19 1A 1C     ORA  $1C1A,Y
 0A11: 1D 1F 21     ORA  $211F,X
 0A14: 21 23        AND  ($23,X)
 0A16: 25 27        AND  $27
-0A18: 2A           ROL  
+0A18: 2A           ROL  A
 0A19: 2C 2F 32     BIT  $322F
 0A1C: 35 38        AND  $38,X
-0A1E: 3B           ???  
-0A1F: 3F           ???  
-0A20: 43           ???  
-0A21: 43           ???  
-0A22: 47           ???  
-0A23: 4B           ???  
-0A24: 4F           ???  
-0A25: 54           ???  
-0A26: 07           ???  
-0A27: 72           ???  
+0A1E: 3B 3F 43     RLA  $433F,Y
+0A21: 43 47        SRE  ($47,X)
+0A23: 4B 4F        ALR  #$4F
+0A25: 54 07        NOP  $07,X
+0A27: 72           JAM  
 0A28: 09 78        ORA  #$78
 0A2A: 09 7E        ORA  #$7E
 0A2C: 09 88        ORA  #$88
 0A2E: 09 C7        ORA  #$C7
 0A30: 09 0B        ORA  #$0B
-0A32: 0A           ASL  
+0A32: 0A           ASL  A
 0A33: 39 0A 9B     AND  $9B0A,Y
-0A36: 0A           ASL  
+0A36: 0A           ASL  A
 0A37: E9 0A        SBC  #$0A
-0A39: 13           ???  
-0A3A: 0B           ???  
+0A39: 13 0B        SLO  ($0B),Y
 0A3B: 6E 0B C3     ROR  $C30B
-0A3E: 0B           ???  
-0A3F: 04           ???  
+0A3E: 0B 04        ANC  #$04
 0A40: 08           PHP  
 0A41: 10 20        BPL  $0A63
 0A43: 41 49        EOR  ($49,X)
 0A45: 4E 4A 42     LSR  $424A
 0A48: 5E 77 5E     LSR  $5E77,X
-0A4B: 62           ???  
+0A4B: 62           JAM  
 0A4C: 55 49        EOR  $49,X
 0A4E: 5E 4D 41     LSR  $414D,X
 0A51: 56 49        LSR  $49,X
 0A53: 3D 2A 63     AND  $632A,X
 0A56: 55 49        EOR  $49,X
-0A58: 2A           ROL  
-0A59: 73           ???  
-0A5A: 61 55        ADC  ($55,X)
-0A5C: 2A           ROL  
-0A5D: 7F           ???  
-0A5E: 71 5D        ADC  ($5D),Y
+0A58: 2A           ROL  A
+0A59: 73 61        RRA  ($61),Y
+0A5B: 55 2A        EOR  $2A,X
+0A5D: 7F 71 5D     RRA  $5D71,X
 0A60: 61 55        ADC  ($55,X)
 0A62: 5D 4D 55     EOR  $554D,X
 0A65: 49 4D        EOR  #$4D
@@ -379,18 +311,18 @@
 0A72: 4D 55 5D     EOR  $5D55
 0A75: 61 6E        ADC  ($6E,X)
 0A77: 6D 75 7A     ADC  $7A75
-0A7A: 52           ???  
+0A7A: 52           JAM  
 0A7B: 56 3E        LSR  $3E,X
-0A7D: 42           ???  
+0A7D: 42           JAM  
 0A7E: 26 02        ROL  $02
-0A80: 2A           ROL  
-0A81: 02           ???  
+0A80: 2A           ROL  A
+0A81: 02           JAM  
 0A82: 0E 02 03     ASL  $0302
 0A85: 0D 15 1A     ORA  $1A15
 0A88: 16 0E        ASL  $0E,X
-0A8A: 22           ???  
+0A8A: 22           JAM  
 0A8B: 49 3D        EOR  #$3D
-0A8D: 1A           ???  
+0A8D: 1A           NOP  
 0A8E: 41 2D        EOR  ($2D,X)
 0A90: 15 19        ORA  $19,X
 0A92: 21 15        AND  ($15,X)
@@ -403,48 +335,45 @@
 0AA4: 0D 29 21     ORA  $2129
 0AA7: 19 21 21     ORA  $2121,Y
 0AAA: 21 19        AND  ($19,X)
-0AAC: 22           ???  
-0AAD: 02           ???  
+0AAC: 22           JAM  
+0AAD: 02           JAM  
 0AAE: 01 21        ORA  ($21,X)
 0AB0: 21 19        AND  ($19,X)
-0AB2: 22           ???  
-0AB3: 02           ???  
-0AB4: 22           ???  
-0AB5: 02           ???  
+0AB2: 22           JAM  
+0AB3: 02           JAM  
+0AB4: 22           JAM  
+0AB5: 02           JAM  
 0AB6: B5 09        LDA  $09,X
 0AB8: 0D 15 1D     ORA  $1D15
 0ABB: 21 2A        AND  ($2A,X)
 0ABD: 29 2D        AND  #$2D
-0ABF: 3A           ???  
+0ABF: 3A           NOP  
 0AC0: 1E 22 0A     ASL  $0A22,X
 0AC3: 0E B7 04     ASL  $04B7
-0AC6: 03           ???  
-0AC7: 4D 55 5E     EOR  $5E55
+0AC6: 03 4D        SLO  ($4D,X)
+0AC8: 55 5E        EOR  $5E,X
 0ACA: 56 4E        LSR  $4E,X
 0ACC: 4E 4B 42     LSR  $424B
-0ACF: 42           ???  
+0ACF: 42           JAM  
 0AD0: 56 56        LSR  $56,X
 0AD2: 49 3D        EOR  #$3D
-0AD4: 22           ???  
-0AD5: 62           ???  
-0AD6: 62           ???  
+0AD4: 22           JAM  
+0AD5: 62           JAM  
+0AD6: 62           JAM  
 0AD7: 55 49        EOR  $49,X
-0AD9: 22           ???  
-0ADA: 72           ???  
-0ADB: 72           ???  
+0AD9: 22           JAM  
+0ADA: 72           JAM  
+0ADB: 72           JAM  
 0ADC: 61 55        ADC  ($55,X)
-0ADE: 02           ???  
+0ADE: 02           JAM  
 0ADF: 7E 7E 71     ROR  $717E,X
 0AE2: 5D 61 55     EOR  $5561,X
 0AE5: 5D 4D 55     EOR  $554D,X
 0AE8: 49 4D        EOR  #$4D
 0AEA: 41 B7        EOR  ($B7,X)
-0AEC: 04           ???  
-0AED: 5F           ???  
-0AEE: B7           ???  
-0AEF: 04           ???  
-0AF0: 03           ???  
-0AF1: 40           RTI  
+0AEC: 04 5F        NOP  $5F
+0AEE: B7 04        LAX  $04,Y
+0AF0: 03 40        SLO  ($40,X)
 0AF2: 48           PHA  
 0AF3: 4C 54 5D     JMP  $5D54
 0AF6: 49 4D        EOR  #$4D
@@ -457,31 +386,28 @@
 0B07: 4D 5D 61     EOR  $615D
 0B0A: 55 5C        EOR  $5C,X
 0B0C: 70 74        BVS  $0B82
-0B0E: 7C           ???  
-0B0F: 81 71        STA  ($71,X)
+0B0E: 7C 81 71     NOP  $7181,X
 0B11: 75 5D        ADC  $5D,X
 0B13: 61 55        ADC  ($55,X)
 0B15: 5D 4D 55     EOR  $554D,X
 0B18: 49 4D        EOR  #$4D
 0B1A: 5D 61 55     EOR  $5561,X
 0B1D: 5D 75 81     EOR  $8175,X
-0B20: 89           ???  
-0B21: 75 81        ADC  $81,X
-0B23: 89           ???  
+0B20: 89 75        NOP  #$75
+0B22: 81 89        STA  ($89,X)
 0B24: 7D 80 90     ADC  $9080,X
 0B27: 98           TYA  
 0B28: A4 A9        LDY  $A9
 0B2A: 91 95        STA  ($95),Y
-0B2C: 89           ???  
-0B2D: 91 7D        STA  ($7D),Y
-0B2F: 81 75        STA  ($75,X)
+0B2C: 89 91        NOP  #$91
+0B2E: 7D 81 75     ADC  $7581,X
 0B31: 7D 71 75     ADC  $7571,X
 0B34: 81 89        STA  ($89,X)
 0B36: 7D 81 91     ADC  $9181,X
 0B39: 95 89        STA  $89,X
 0B3B: 91 A9        STA  ($A9),Y
-0B3D: 89           ???  
-0B3E: 7D 81 A9     ADC  $A981,X
+0B3D: 89 7D        NOP  #$7D
+0B3F: 81 A9        STA  ($A9,X)
 0B41: 7D 71 75     ADC  $7571,X
 0B44: A9 91        LDA  #$91
 0B46: 81 75        STA  ($75,X)
@@ -490,14 +416,10 @@
 0B4C: 81 75        STA  ($75,X)
 0B4E: 5D 4D 75     EOR  $754D,X
 0B51: 5D 4D 0F     EOR  $0F4D,X
-0B54: 03           ???  
-0B55: 0F           ???  
-0B56: 03           ???  
-0B57: 0F           ???  
-0B58: 03           ???  
-0B59: 0C           ???  
-0B5A: 14           ???  
-0B5B: 18           CLC  
+0B54: 03 0F        SLO  ($0F,X)
+0B56: 03 0F        SLO  ($0F,X)
+0B58: 03 0C        SLO  ($0C,X)
+0B5A: 14 18        NOP  $18,X
 0B5C: 20 29 15     JSR  $1529
 0B5F: 19 0D 19     ORA  $190D,Y
 0B62: 15 19        ORA  $19,X
@@ -507,10 +429,10 @@
 0B6C: 4D 55 49     EOR  $4955
 0B6F: 4D 5D 61     EOR  $615D
 0B72: 55 5C        EOR  $5C,X
-0B74: 54           ???  
-0B75: 4C 48 4D     JMP  $4D48
-0B78: 41 76        EOR  ($76,X)
-0B7A: 02           ???  
+0B74: 54 4C        NOP  $4C,X
+0B76: 48           PHA  
+0B77: 4D 41 76     EOR  $7641
+0B7A: 02           JAM  
 0B7B: 28           PLP  
 0B7C: 40           RTI  
 0B7D: 48           PHA  
@@ -527,63 +449,56 @@
 0B99: 19 29 0D     ORA  $0D29,Y
 0B9C: 19 29 0D     ORA  $0D29,Y
 0B9F: 19 29 42     ORA  $4229,Y
-0BA2: 42           ???  
+0BA2: 42           JAM  
 0BA3: 5E 56 42     LSR  $4256,X
-0BA6: 42           ???  
+0BA6: 42           JAM  
 0BA7: 76 72        ROR  $72,X
-0BA9: 42           ???  
-0BAA: 42           ???  
+0BA9: 42           JAM  
+0BAA: 42           JAM  
 0BAB: 76 72        ROR  $72,X
-0BAD: 42           ???  
-0BAE: 42           ???  
+0BAD: 42           JAM  
+0BAE: 42           JAM  
 0BAF: 76 72        ROR  $72,X
-0BB1: 42           ???  
-0BB2: 42           ???  
+0BB1: 42           JAM  
+0BB2: 42           JAM  
 0BB3: 5E 56 42     LSR  $4256,X
-0BB6: 42           ???  
+0BB6: 42           JAM  
 0BB7: 4E 4A 42     LSR  $424A
-0BBA: 42           ???  
-0BBB: 42           ???  
+0BBA: 42           JAM  
+0BBB: 42           JAM  
 0BBC: 3E 42 42     ROL  $4242,X
-0BBF: 42           ???  
+0BBF: 42           JAM  
 0BC0: 3E 42 42     ROL  $4242,X
-0BC3: 42           ???  
+0BC3: 42           JAM  
 0BC4: 3E 43 03     ROL  $0343,X
-0BC7: 43           ???  
-0BC8: 03           ???  
-0BC9: 03           ???  
-0BCA: 03           ???  
+0BC7: 43 03        SRE  ($03,X)
+0BC9: 03 03        SLO  ($03,X)
 0BCB: 76 6D        ROR  $6D,X
 0BCD: 61 5E        ADC  ($5E,X)
 0BCF: 56 4E        LSR  $4E,X
-0BD1: 4A           LSR  
+0BD1: 4A           LSR  A
 0BD2: 4E 42 B7     LSR  $B742
-0BD5: 04           ???  
-0BD6: 76 75        ROR  $75,X
-0BD8: 6D 75 7D     ADC  $7D75
-0BDB: B7           ???  
-0BDC: 04           ???  
-0BDD: 82           ???  
-0BDE: 81 7D        STA  ($7D,X)
-0BE0: 81 89        STA  ($89,X)
-0BE2: B7           ???  
-0BE3: 05 92        ORA  $92
-0BE5: 89           ???  
-0BE6: 81 8A        STA  ($8A,X)
+0BD5: 04 76        NOP  $76
+0BD7: 75 6D        ADC  $6D,X
+0BD9: 75 7D        ADC  $7D,X
+0BDB: B7 04        LAX  $04,Y
+0BDD: 82 81        NOP  #$81
+0BDF: 7D 81 89     ADC  $8981,X
+0BE2: B7 05        LAX  $05,Y
+0BE4: 92           JAM  
+0BE5: 89 81        NOP  #$81
+0BE7: 8A           TXA  
 0BE8: 7D 81 8A     ADC  $8A81,X
 0BEB: 8A           TXA  
 0BEC: 8A           TXA  
 0BED: 81 7D        STA  ($7D,X)
-0BEF: 82           ???  
-0BF0: 75 7D        ADC  $7D,X
-0BF2: 82           ???  
-0BF3: 89           ???  
+0BEF: 82 75        NOP  #$75
+0BF1: 7D 82 89     ADC  $8982,X
 0BF4: 91 96        STA  ($96),Y
-0BF6: 89           ???  
-0BF7: 81 7E        STA  ($7E,X)
-0BF9: 6D 75 7E     ADC  $7E75
-0BFC: 81 89        STA  ($89,X)
-0BFE: 92           ???  
+0BF6: 89 81        NOP  #$81
+0BF8: 7E 6D 75     ROR  $756D,X
+0BFB: 7E 81 89     ROR  $8981,X
+0BFE: 92           JAM  
 0BFF: 81 7D        STA  ($7D,X)
 0C01: 76 A9        ROR  $A9,X
 0C03: A5 AA        LDA  $AA
@@ -591,24 +506,23 @@
 0C07: 86 8A        STX  $8A
 0C09: 95 91        STA  $91,X
 0C0B: 96 8A        STX  $8A,Y
-0C0D: 7A           ???  
+0C0D: 7A           NOP  
 0C0E: 76 7A        ROR  $7A,X
-0C10: 89           ???  
-0C11: 81 8A        STA  ($8A,X)
+0C10: 89 81        NOP  #$81
+0C12: 8A           TXA  
 0C13: 7E 72 95     ROR  $9572,X
 0C16: 91 96        STA  ($96),Y
-0C18: 89           ???  
-0C19: 85 8A        STA  $8A
-0C1B: 72           ???  
+0C18: 89 85        NOP  #$85
+0C1A: 8A           TXA  
+0C1B: 72           JAM  
 0C1C: 76 4E        ROR  $4E,X
 0C1E: 56 76        LSR  $76,X
 0C20: 5E 72 03     LSR  $0372,X
-0C23: 03           ???  
-0C24: 03           ???  
-0C25: 02           ???  
+0C23: 03 03        SLO  ($03,X)
+0C25: 02           JAM  
 0C26: 4D 55 5E     EOR  $5E55
 0C29: 55 5D        EOR  $5D,X
-0C2B: 62           ???  
+0C2B: 62           JAM  
 0C2C: 5D 61 4A     EOR  $4A61,X
 0C2F: 5D 61 6E     EOR  $6E61,X
 0C32: 61 6D        ADC  ($6D,X)
@@ -616,41 +530,38 @@
 0C36: 75 56        ADC  $56,X
 0C38: 6D 75 7E     ADC  $7E75
 0C3B: 75 7D        ADC  $7D,X
-0C3D: 82           ???  
-0C3E: 7D 81 67     ADC  $6781,X
+0C3D: 82 7D        NOP  #$7D
+0C3F: 81 67        STA  ($67,X)
 0C41: 01 65        ORA  ($65,X)
 0C43: 71 75        ADC  ($75),Y
 0C45: 7D 75 71     ADC  $7175,X
 0C48: 65 5F        ADC  $5F
-0C4A: 02           ???  
+0C4A: 02           JAM  
 0C4B: 4D 55 5E     EOR  $5E55
-0C4E: 42           ???  
+0C4E: 42           JAM  
 0C4F: 76 61        ROR  $61,X
 0C51: 5D 56 49     EOR  $4956,X
 0C54: 4D 56 3A     EOR  $3A56
 0C57: 6E 5D 55     ROR  $555D
 0C5A: 4E 76 76     LSR  $7676
 0C5D: 76 63        ROR  $63,X
-0C5F: 02           ???  
-0C60: 89           ???  
-0C61: 81 8A        STA  ($8A,X)
+0C5F: 02           JAM  
+0C60: 89 81        NOP  #$81
+0C62: 8A           TXA  
 0C63: 61 5D        ADC  ($5D,X)
-0C65: 62           ???  
+0C65: 62           JAM  
 0C66: 5E 62 6E     LSR  $6E62,X
 0C69: 76 62        ROR  $62,X
 0C6B: 56 B7        LSR  $B7,X
-0C6D: 04           ???  
-0C6E: 72           ???  
-0C6F: 4A           LSR  
+0C6D: 04 72        NOP  $72
+0C6F: 4A           LSR  A
 0C70: 5E 5E 42     LSR  $425E,X
 0C73: 5E 4A 5E     LSR  $5E4A,X
-0C76: 03           ???  
-0C77: 03           ???  
-0C78: 03           ???  
-0C79: 02           ???  
+0C76: 03 03        SLO  ($03,X)
+0C78: 03 02        SLO  ($02,X)
 0C7A: 0D 15 1A     ORA  $1A15
 0C7D: 15 19        ORA  $19,X
-0C7F: 22           ???  
+0C7F: 22           JAM  
 0C80: 19 21 2A     ORA  $2A21,Y
 0C83: 19 21 2A     ORA  $2A21,Y
 0C86: 21 29        AND  ($29,X)
@@ -661,150 +572,121 @@
 0C91: 0E 05 0D     ASL  $0D05
 0C94: 16 16        ASL  $16,X
 0C96: 16 0E        ASL  $0E,X
-0C98: 0A           ASL  
+0C98: 0A           ASL  A
 0C99: B6 0E        LDX  $0E,Y
 0C9B: 0E 0E 36     ASL  $360E
 0C9E: 2E 2A 22     ROL  $222A
 0CA1: 29 2D        AND  #$2D
 0CA3: 36 2E        ROL  $2E,X
-0CA5: 2A           ROL  
-0CA6: 22           ???  
-0CA7: 1A           ???  
+0CA5: 2A           ROL  A
+0CA6: 22           JAM  
+0CA7: 1A           NOP  
 0CA8: 21 29        AND  ($29,X)
 0CAA: 2E 2A 2E     ROL  $2E2A
-0CAD: 1A           ???  
+0CAD: 1A           NOP  
 0CAE: 16 0E        ASL  $0E,X
-0CB0: 0A           ASL  
+0CB0: 0A           ASL  A
 0CB1: 0E 16 1A     ASL  $1A16
-0CB4: 22           ???  
-0CB5: 1A           ???  
-0CB6: 22           ???  
-0CB7: 2A           ROL  
+0CB4: 22           JAM  
+0CB5: 1A           NOP  
+0CB6: 22           JAM  
+0CB7: 2A           ROL  A
 0CB8: 2E 22 4A     ROL  $4A22
 0CBB: 56 56        LSR  $56,X
-0CBD: 4A           LSR  
-0CBE: 4A           LSR  
-0CBF: 22           ???  
-0CC0: 1A           ???  
+0CBD: 4A           LSR  A
+0CBE: 4A           LSR  A
+0CBF: 22           JAM  
+0CC0: 1A           NOP  
 0CC1: 15 0D        ORA  $0D,X
 0CC3: 2E 29 21     ROL  $2129
-0CC6: 2A           ROL  
+0CC6: 2A           ROL  A
 0CC7: B6 1B        LDX  $1B,Y
-0CC9: 0C           ???  
-0CCA: 6B           ???  
-0CCB: 0C           ???  
-0CCC: BB           ???  
-0CCD: 0C           ???  
-0CCE: 00           BRK  
+0CC9: 0C 6B 0C     NOP  $0C6B
+0CCC: BB 0C 00     LAS  $000C,Y
 0CCF: A8           TAY  
 0CD0: A9 AA        LDA  #$AA
-0CD2: AB           ???  
-0CD3: AC AD AE     LDY  $AEAD
-0CD6: AF           ???  
+0CD2: AB AC        LAX  #$AC
+0CD4: AD AE AF     LDA  $AFAE
 0CD7: D0 D1        BNE  $0CAA
-0CD9: D2           ???  
+0CD9: D2           JAM  
 0CDA: D0 D1        BNE  $0CAD
-0CDC: D2           ???  
+0CDC: D2           JAM  
 0CDD: D0 D1        BNE  $0CB0
-0CDF: B3           ???  
-0CE0: B4 B5        LDY  $B5,X
-0CE2: B6 B7        LDX  $B7,Y
-0CE4: 01 B7        ORA  ($B7,X)
-0CE6: B8           CLV  
+0CDF: B3 B4        LAX  ($B4),Y
+0CE1: B5 B6        LDA  $B6,X
+0CE3: B7 01        LAX  $01,Y
+0CE5: B7 B8        LAX  $B8,Y
 0CE7: B9 BA BB     LDA  $BBBA,Y
 0CEA: BC BD BE     LDY  $BEBD,X
-0CED: BF           ???  
-0CEE: C0 C1        CPY  #$C1
-0CF0: C2           ???  
-0CF1: C3           ???  
+0CED: BF C0 C1     LAX  $C1C0,Y
+0CF0: C2 C3        NOP  #$C3
 0CF2: C4 C5        CPY  $C5
 0CF4: C6 C7        DEC  $C7
 0CF6: C8           INY  
 0CF7: 00           BRK  
 0CF8: 00           BRK  
 0CF9: B0 B1        BCS  $0CAC
-0CFB: B2           ???  
+0CFB: B2           JAM  
 0CFC: FE B7 19     INC  $19B7,X
 0CFF: 00           BRK  
-0D00: FF           ???  
-0D01: 1E C9 CA     ASL  $CAC9,X
-0D04: CB           ???  
-0D05: CC CD CE     CPY  $CECD
-0D08: CF           ???  
+0D00: FF 1E C9     ISB  $C91E,X
+0D03: CA           DEX  
+0D04: CB CC        SBX  #$CC
+0D06: CD CE CF     CMP  $CFCE
 0D09: 00           BRK  
 0D0A: 00           BRK  
-0D0B: 80           ???  
-0D0C: 81 82        STA  ($82,X)
-0D0E: 83           ???  
+0D0B: 80 81        NOP  #$81
+0D0D: 82 83        NOP  #$83
 0D0F: 84 85        STY  $85
 0D11: 86 87        STX  $87
 0D13: 88           DEY  
-0D14: 89           ???  
-0D15: 8A           TXA  
-0D16: 8B           ???  
-0D17: 8C 8D 8E     STY  $8E8D
-0D1A: B7           ???  
+0D14: 89 8A        NOP  #$8A
+0D16: 8B 8C        ANE  #$8C
+0D18: 8D 8E B7     STA  $B78E
 0D1B: 08           PHP  
 0D1C: 00           BRK  
 0D1D: 94 95        STY  $95,X
 0D1F: 96 97        STX  $97,Y
 0D21: 98           TYA  
 0D22: 99 9A 9B     STA  $9B9A,Y
-0D25: 9C           ???  
-0D26: 9D 9E 9F     STA  $9F9E,X
-0D29: A0 A1        LDY  #$A1
+0D25: 9C 9D 9E     SHY  $9E9D,X
+0D28: 9F A0 A1     SHA  $A1A0,Y
 0D2B: A2 00        LDX  #$00
 0D2D: 00           BRK  
-0D2E: 8F           ???  
-0D2F: 90 91        BCC  $0CC2
-0D31: 92           ???  
-0D32: 93           ???  
-0D33: FC           ???  
-0D34: B7           ???  
-0D35: 1A           ???  
+0D2E: 8F 90 91     SAX  $9190
+0D31: 92           JAM  
+0D32: 93 FC        SHA  ($FC),Y
+0D34: B7 1A        LAX  $1A,Y
 0D36: 00           BRK  
 0D37: FD A3 A4     SBC  $A4A3,X
 0D3A: A5 A6        LDA  $A6
-0D3C: A7           ???  
-0D3D: 00           BRK  
+0D3C: A7 00        LAX  $00
 0D3E: 00           BRK  
-0D3F: D3           ???  
-0D40: D4           ???  
+0D3F: D3 D4        DCP  ($D4),Y
 0D41: D5 D6        CMP  $D6,X
-0D43: D7           ???  
-0D44: D8           CLD  
+0D43: D7 D8        DCP  $D8,X
 0D45: D9 DA DB     CMP  $DBDA,Y
-0D48: DC           ???  
-0D49: DD DE DF     CMP  $DFDE,X
-0D4C: E0 E1        CPX  #$E1
-0D4E: E2           ???  
-0D4F: E3           ???  
+0D48: DC DD DE     NOP  $DEDD,X
+0D4B: DF E0 E1     DCP  $E1E0,X
+0D4E: E2 E3        NOP  #$E3
 0D50: E4 E5        CPX  $E5
 0D52: E6 E7        INC  $E7
 0D54: E8           INX  
 0D55: F0 F1        BEQ  $0D48
-0D57: EF           ???  
-0D58: F0 F1        BEQ  $0D4B
-0D5A: EF           ???  
-0D5B: F0 F1        BEQ  $0D4E
-0D5D: F2           ???  
-0D5E: F3           ???  
-0D5F: F4           ???  
+0D57: EF F0 F1     ISB  $F1F0
+0D5A: EF F0 F1     ISB  $F1F0
+0D5D: F2           JAM  
+0D5E: F3 F4        ISB  ($F4),Y
 0D60: F5 F6        SBC  $F6,X
-0D62: F7           ???  
-0D63: F8           SED  
+0D62: F7 F8        ISB  $F8,X
 0D64: F9 00 00     SBC  $0000,Y
 0D67: E9 EA        SBC  #$EA
-0D69: EB           ???  
-0D6A: EC ED EE     CPX  $EEED
-0D6D: 23           ???  
-0D6E: 1F           ???  
-0D6F: 1E B7 19     ASL  $19B7,X
-0D72: 00           BRK  
-0D73: 1D C9 FA     ORA  $FAC9,X
-0D76: FB           ???  
-0D77: 00           BRK  
-0D78: 89           ???  
+0D69: EB EC        SBC  #$EC
+0D6B: ED EE 23     SBC  $23EE
+0D6E: 1F 1E B7     SLO  $B71E,X
+0D71: 19 00 1D     ORA  $1D00,Y
+0D74: C9 FA        CMP  #$FA
+0D76: FB 00 89     ISB  $8900,Y
 0D79: 0D A1 0D     ORA  $0DA1
 0D7C: AC 0D BD     LDY  $BD0D
 0D7F: 0D CE 0D     ORA  $0DCE
@@ -815,29 +697,23 @@
 0D8C: 35 0E        AND  $0E,X
 0D8E: 3D 0E 48     AND  $480E,X
 0D91: 0E 53 0E     ASL  $0E53
-0D94: 64           ???  
-0D95: 0E 82 0E     ASL  $0E82
-0D98: 8F           ???  
-0D99: 0E AA 0E     ASL  $0EAA
-0D9C: CA           DEX  
-0D9D: 0E E7 0E     ASL  $0EE7
-0DA0: FB           ???  
-0DA1: 0E 0F 0F     ASL  $0F0F
-0DA4: 23           ???  
-0DA5: 0F           ???  
-0DA6: 32           ???  
-0DA7: 0F           ???  
-0DA8: 4E 0F 5B     LSR  $5B0F
-0DAB: 0F           ???  
-0DAC: 66 0F        ROR  $0F
-0DAE: 84 0F        STY  $0F
-0DB0: D2           ???  
-0DB1: 0F           ???  
-0DB2: 1E 10 30     ASL  $3010,X
-0DB5: 10 45        BPL  $0DFC
-0DB7: 10 57        BPL  $0E10
-0DB9: 10 6D        BPL  $0E28
-0DBB: 10 7A        BPL  $0E37
+0D94: 64 0E        NOP  $0E
+0D96: 82 0E        NOP  #$0E
+0D98: 8F 0E AA     SAX  $AA0E
+0D9B: 0E CA 0E     ASL  $0ECA
+0D9E: E7 0E        ISB  $0E
+0DA0: FB 0E 0F     ISB  $0F0E,Y
+0DA3: 0F 23 0F     SLO  $0F23
+0DA6: 32           JAM  
+0DA7: 0F 4E 0F     SLO  $0F4E
+0DAA: 5B 0F 66     SRE  $660F,Y
+0DAD: 0F 84 0F     SLO  $0F84
+0DB0: D2           JAM  
+0DB1: 0F 1E 10     SLO  $101E
+0DB4: 30 10        BMI  $0DC6
+0DB6: 45 10        EOR  $10
+0DB8: 57 10        SRE  $10,X
+0DBA: 6D 10 7A     ADC  $7A10
 0DBD: 10 8F        BPL  $0D4E
 0DBF: 10 A7        BPL  $0D68
 0DC1: 10 BE        BPL  $0D81
@@ -852,521 +728,399 @@
 0DD0: 90 B8        BCC  $0D8A
 0DD2: E0 08        CPX  #$08
 0DD4: 30 58        BMI  $0E2E
-0DD6: 80           ???  
-0DD7: A8           TAY  
+0DD6: 80 A8        NOP  #$A8
 0DD8: D0 F8        BNE  $0DD2
 0DDA: 20 48 70     JSR  $7048
 0DDD: 98           TYA  
-0DDE: B7           ???  
-0DDF: 07           ???  
+0DDE: B7 07        LAX  $07,Y
 0DE0: 00           BRK  
-0DE1: B7           ???  
-0DE2: 06 01        ASL  $01
-0DE4: B7           ???  
-0DE5: 07           ???  
-0DE6: 02           ???  
-0DE7: B7           ???  
-0DE8: 04           ???  
-0DE9: 03           ???  
-0DEA: 07           ???  
+0DE1: B7 06        LAX  $06,Y
+0DE3: 01 B7        ORA  ($B7,X)
+0DE5: 07 02        SLO  $02
+0DE7: B7 04        LAX  $04,Y
+0DE9: 03 07        SLO  ($07,X)
 0DEB: 09 07        ORA  #$07
 0DED: 40           RTI  
 0DEE: 41 42        EOR  ($42,X)
-0DF0: 43           ???  
-0DF1: 44           ???  
+0DF0: 43 44        SRE  ($44,X)
 0DF2: 45 46        EOR  $46
-0DF4: 47           ???  
-0DF5: 48           PHA  
+0DF4: 47 48        SRE  $48
 0DF6: 49 4A        EOR  #$4A
-0DF8: 4B           ???  
-0DF9: 4C 4D 4E     JMP  $4E4D
-0DFC: 4F           ???  
+0DF8: 4B 4C        ALR  #$4C
+0DFA: 4D 4E 4F     EOR  $4F4E
 0DFD: 50 51        BVC  $0E50
-0DFF: 52           ???  
-0E00: 53           ???  
-0E01: FF           ???  
-0E02: 07           ???  
-0E03: 0C           ???  
+0DFF: 52           JAM  
+0E00: 53 FF        SRE  ($FF),Y
+0E02: 07 0C        SLO  $0C
 0E04: 0D 54 55     ORA  $5554
 0E07: 56 57        LSR  $57,X
 0E09: 58           CLI  
 0E0A: 59 5A FF     EOR  $FF5A,Y
 0E0D: 01 02        ORA  ($02,X)
-0E0F: 0A           ASL  
-0E10: 5B           ???  
-0E11: 5C           ???  
-0E12: 5D 5E 5F     EOR  $5F5E,X
-0E15: 60           RTS  
+0E0F: 0A           ASL  A
+0E10: 5B 5C 5D     SRE  $5D5C,Y
+0E13: 5E 5F 60     LSR  $605F,X
 0E16: 61 62        ADC  ($62,X)
-0E18: 63           ???  
-0E19: 64           ???  
+0E18: 63 64        RRA  ($64,X)
 0E1A: 65 66        ADC  $66
-0E1C: 67           ???  
-0E1D: FF           ???  
+0E1C: 67 FF        RRA  $FF
 0E1E: 01 03        ORA  ($03,X)
-0E20: 0A           ASL  
+0E20: 0A           ASL  A
 0E21: 68           PLA  
 0E22: 69 6A        ADC  #$6A
-0E24: 6B           ???  
-0E25: 6C 6D 6E     JMP  ($6E6D)
-0E28: 6F           ???  
+0E24: 6B 6C        ARR  #$6C
+0E26: 6D 6E 6F     ADC  $6F6E
 0E29: 70 71        BVS  $0E9C
-0E2B: 72           ???  
-0E2C: 73           ???  
-0E2D: 74           ???  
-0E2E: FF           ???  
-0E2F: 01 15        ORA  ($15,X)
-0E31: 02           ???  
-0E32: 3C           ???  
-0E33: 3D 20 0A     AND  $0A20,X
+0E2B: 72           JAM  
+0E2C: 73 74        RRA  ($74),Y
+0E2E: FF 01 15     ISB  $1501,X
+0E31: 02           JAM  
+0E32: 3C 3D 20     NOP  $203D,X
+0E35: 0A           ASL  A
 0E36: 05 04        ORA  $04
 0E38: 09 20        ORA  #$20
-0E3A: 32           ???  
+0E3A: 32           JAM  
 0E3B: 30 30        BMI  $0E6D
 0E3D: 31 B7        AND  ($B7),Y
 0E3F: 05 20        ORA  $20
-0E41: 14           ???  
-0E42: 12           ???  
+0E41: 14 12        NOP  $12,X
 0E43: 01 03        ORA  ($03,X)
 0E45: 19 20 0C     ORA  $0C20,Y
 0E48: 01 07        ORA  ($07,X)
-0E4A: 12           ???  
-0E4B: 0F           ???  
-0E4C: 0E 05 FF     ASL  $FF05
-0E4F: 01 16        ORA  ($16,X)
+0E4A: 12           JAM  
+0E4B: 0F 0E 05     SLO  $050E
+0E4E: FF 01 16     ISB  $1601,X
 0E51: 0E 26 20     ASL  $2026
-0E54: 12           ???  
+0E54: 12           JAM  
 0E55: 09 03        ORA  #$03
 0E57: 08           PHP  
 0E58: 01 12        ORA  ($12,X)
-0E5A: 04           ???  
-0E5B: 20 05 20     JSR  $2005
-0E5E: 13           ???  
-0E5F: 01 0E        ORA  ($0E,X)
-0E61: 13           ???  
-0E62: 0F           ???  
+0E5A: 04 20        NOP  $20
+0E5C: 05 20        ORA  $20
+0E5E: 13 01        SLO  ($01),Y
+0E60: 0E 13 0F     ASL  $0F13
 0E63: 0D FF 00     ORA  $00FF
 0E66: 05 09        ORA  $09
 0E68: 05 0E        ORA  $0E
 0E6A: 05 0D        ORA  $0D
 0E6C: 19 20 0F     ORA  $0F20,Y
-0E6F: 02           ???  
-0E70: 13           ???  
-0E71: 14           ???  
+0E6F: 02           JAM  
+0E70: 13 14        SLO  ($14),Y
 0E72: 01 03        ORA  ($03,X)
-0E74: 0C           ???  
-0E75: 05 13        ORA  $13
-0E77: FF           ???  
-0E78: 01 07        ORA  ($07,X)
-0E7A: 03           ???  
-0E7B: 12           ???  
+0E74: 0C 05 13     NOP  $1305
+0E77: FF 01 07     ISB  $0701,X
+0E7A: 03 12        SLO  ($12,X)
 0E7C: 01 04        ORA  ($04,X)
 0E7E: 01 12        ORA  ($12,X)
-0E80: FF           ???  
-0E81: 01 07        ORA  ($07,X)
-0E83: 1A           ???  
-0E84: 02           ???  
+0E80: FF 01 07     ISB  $0701,X
+0E83: 1A           NOP  
+0E84: 02           JAM  
 0E85: 15 0E        ORA  $0E,X
-0E87: 0B           ???  
-0E88: 05 12        ORA  $12
-0E8A: FF           ???  
-0E8B: 01 09        ORA  ($09,X)
-0E8D: 03           ???  
-0E8E: 13           ???  
-0E8F: 03           ???  
-0E90: 0F           ???  
+0E87: 0B 05        ANC  #$05
+0E89: 12           JAM  
+0E8A: FF 01 09     ISB  $0901,X
+0E8D: 03 13        SLO  ($13,X)
+0E8F: 03 0F        SLO  ($0F,X)
 0E91: 15 14        ORA  $14,X
-0E93: FF           ???  
-0E94: 01 09        ORA  ($09,X)
-0E96: 1A           ???  
-0E97: 14           ???  
-0E98: 01 0E        ORA  ($0E,X)
-0E9A: 0B           ???  
-0E9B: FF           ???  
+0E93: FF 01 09     ISB  $0901,X
+0E96: 1A           NOP  
+0E97: 14 01        NOP  $01,X
+0E99: 0E 0B FF     ASL  $FF0B
 0E9C: 01 0B        ORA  ($0B,X)
 0E9E: 01 0D        ORA  ($0D,X)
 0EA0: 09 13        ORA  #$13
-0EA2: 13           ???  
-0EA3: 09 0C        ORA  #$0C
-0EA5: 05 FF        ORA  $FF
+0EA2: 13 09        SLO  ($09),Y
+0EA4: 0C 05 FF     NOP  $FF05
 0EA7: 01 0B        ORA  ($0B,X)
-0EA9: 1A           ???  
+0EA9: 1A           NOP  
 0EAA: 06 09        ASL  $09
-0EAC: 07           ???  
-0EAD: 08           PHP  
-0EAE: 14           ???  
-0EAF: 05 12        ORA  $12
-0EB1: FF           ???  
-0EB2: 00           BRK  
-0EB3: 0D 0A 05     ORA  $050A
-0EB6: 0E 05 12     ASL  $1205
-0EB9: 07           ???  
-0EBA: 19 20 06     ORA  $0620,Y
-0EBD: 09 05        ORA  #$05
-0EBF: 0C           ???  
-0EC0: 04           ???  
-0EC1: 13           ???  
-0EC2: FF           ???  
-0EC3: 01 0F        ORA  ($0F,X)
-0EC5: 04           ???  
-0EC6: 10 0F        BPL  $0ED7
-0EC8: 13           ???  
-0EC9: 09 14        ORA  #$14
-0ECB: 09 16        ORA  #$16
-0ECD: 05 B7        ORA  $B7
-0ECF: 0A           ASL  
+0EAC: 07 08        SLO  $08
+0EAE: 14 05        NOP  $05,X
+0EB0: 12           JAM  
+0EB1: FF 00 0D     ISB  $0D00,X
+0EB4: 0A           ASL  A
+0EB5: 05 0E        ORA  $0E
+0EB7: 05 12        ORA  $12
+0EB9: 07 19        SLO  $19
+0EBB: 20 06 09     JSR  $0906
+0EBE: 05 0C        ORA  $0C
+0EC0: 04 13        NOP  $13
+0EC2: FF 01 0F     ISB  $0F01,X
+0EC5: 04 10        NOP  $10
+0EC7: 0F 13 09     SLO  $0913
+0ECA: 14 09        NOP  $09,X
+0ECC: 16 05        ASL  $05,X
+0ECE: B7 0A        LAX  $0A,Y
 0ED0: 20 0E 05     JSR  $050E
-0ED3: 07           ???  
-0ED4: 01 14        ORA  ($14,X)
-0ED6: 09 16        ORA  #$16
-0ED8: 05 FF        ORA  $FF
-0EDA: 00           BRK  
-0EDB: 11 0C        ORA  ($0C),Y
-0EDD: 16 0F        ASL  $0F,X
-0EDF: 0C           ???  
-0EE0: 03           ???  
-0EE1: 01 0E        ORA  ($0E,X)
-0EE3: 0F           ???  
-0EE4: 05 13        ORA  $13
-0EE6: FF           ???  
+0ED3: 07 01        SLO  $01
+0ED5: 14 09        NOP  $09,X
+0ED7: 16 05        ASL  $05,X
+0ED9: FF 00 11     ISB  $1100,X
+0EDC: 0C 16 0F     NOP  $0F16
+0EDF: 0C 03 01     NOP  $0103
+0EE2: 0E 0F 05     ASL  $050F
+0EE5: 13 FF        SLO  ($FF),Y
 0EE7: 01 13        ORA  ($13,X)
 0EE9: 05 04        ORA  $04
-0EEB: 0F           ???  
-0EEC: 12           ???  
-0EED: 0D 01 0E     ORA  $0E01
-0EF0: 14           ???  
-0EF1: B7           ???  
-0EF2: 0A           ASL  
+0EEB: 0F 12 0D     SLO  $0D12
+0EEE: 01 0E        ORA  ($0E,X)
+0EF0: 14 B7        NOP  $B7,X
+0EF2: 0A           ASL  A
 0EF3: 20 01 03     JSR  $0301
-0EF6: 14           ???  
-0EF7: 09 16        ORA  #$16
-0EF9: 05 FF        ORA  $FF
-0EFB: 06 15        ASL  $15
-0EFD: 03           ???  
-0EFE: 10 12        BPL  $0F12
+0EF6: 14 09        NOP  $09,X
+0EF8: 16 05        ASL  $05,X
+0EFA: FF 06 15     ISB  $1506,X
+0EFD: 03 10        SLO  ($10,X)
+0EFF: 12           JAM  
 0F00: 05 13        ORA  $13
-0F02: 13           ???  
-0F03: 20 14 08     JSR  $0814
+0F02: 13 20        SLO  ($20),Y
+0F04: 14 08        NOP  $08,X
 0F06: 05 20        ORA  $20
 0F08: 06 35        ASL  $35
 0F0A: 20 0B 05     JSR  $050B
 0F0D: 19 20 06     ORA  $0620,Y
-0F10: 0F           ???  
-0F11: 12           ???  
-0F12: 20 0C 05     JSR  $050C
-0F15: 16 05        ASL  $05,X
-0F17: 0C           ???  
-0F18: 3A           ???  
+0F10: 0F 12 20     SLO  $2012
+0F13: 0C 05 16     NOP  $1605
+0F16: 05 0C        ORA  $0C
+0F18: 3A           NOP  
 0F19: 31 FF        AND  ($FF),Y
 0F1B: 06 17        ASL  $17
 0F1D: 05 10        ORA  $10
-0F1F: 12           ???  
+0F1F: 12           JAM  
 0F20: 05 13        ORA  $13
-0F22: 13           ???  
-0F23: 20 14 08     JSR  $0814
+0F22: 13 20        SLO  ($20),Y
+0F24: 14 08        NOP  $08,X
 0F26: 05 20        ORA  $20
 0F28: 06 31        ASL  $31
 0F2A: 20 0B 05     JSR  $050B
 0F2D: 19 20 14     ORA  $1420,Y
-0F30: 0F           ???  
-0F31: 20 02 05     JSR  $0502
-0F34: 07           ???  
+0F30: 0F 20 02     SLO  $0220
+0F33: 05 07        ORA  $07
 0F35: 09 0E        ORA  #$0E
-0F37: FF           ???  
-0F38: 00           BRK  
-0F39: 07           ???  
+0F37: FF 00 07     ISB  $0700,X
 0F3A: 09 31        ORA  #$31
 0F3C: 30 30        BMI  $0F6E
-0F3E: B7           ???  
-0F3F: 0A           ASL  
+0F3E: B7 0A        LAX  $0A,Y
 0F40: 20 32 30     JSR  $3032
 0F43: 30 FF        BMI  $0F44
 0F45: 00           BRK  
 0F46: 09 09        ORA  #$09
-0F48: 33           ???  
-0F49: 30 30        BMI  $0F7B
-0F4B: B7           ???  
-0F4C: 0A           ASL  
+0F48: 33 30        RLA  ($30),Y
+0F4A: 30 B7        BMI  $0F03
+0F4C: 0A           ASL  A
 0F4D: 20 34 30     JSR  $3034
 0F50: 30 FF        BMI  $0F51
 0F52: 00           BRK  
-0F53: 0B           ???  
-0F54: 09 35        ORA  #$35
-0F56: 30 30        BMI  $0F88
-0F58: B7           ???  
-0F59: 0A           ASL  
+0F53: 0B 09        ANC  #$09
+0F55: 35 30        AND  $30,X
+0F57: 30 B7        BMI  $0F10
+0F59: 0A           ASL  A
 0F5A: 20 35 30     JSR  $3035
 0F5D: 30 FF        BMI  $0F5E
-0F5F: 07           ???  
-0F60: 05 0B        ORA  $0B
-0F62: 08           PHP  
+0F5F: 07 05        SLO  $05
+0F61: 0B 08        ANC  #$08
 0F63: 09 07        ORA  #$07
 0F65: 08           PHP  
 0F66: 20 13 03     JSR  $0313
-0F69: 0F           ???  
-0F6A: 12           ???  
-0F6B: 05 13        ORA  $13
-0F6D: FF           ???  
+0F69: 0F 12 05     SLO  $0512
+0F6C: 13 FF        SLO  ($FF),Y
 0F6E: 0E 07 05     ASL  $0507
-0F71: 12           ???  
+0F71: 12           JAM  
 0F72: 01 0E        ORA  ($0E,X)
-0F74: 0B           ???  
-0F75: 20 20 09     JSR  $0920
-0F78: 0E 09 14     ASL  $1409
-0F7B: 13           ???  
-0F7C: 20 20 0C     JSR  $0C20
-0F7F: 16 0C        ASL  $0C,X
-0F81: 20 20 12     JSR  $1220
+0F74: 0B 20        ANC  #$20
+0F76: 20 09 0E     JSR  $0E09
+0F79: 09 14        ORA  #$14
+0F7B: 13 20        SLO  ($20),Y
+0F7D: 20 0C 16     JSR  $160C
+0F80: 0C 20 20     NOP  $2020
+0F83: 12           JAM  
 0F84: 01 14        ORA  ($14,X)
 0F86: 09 0E        ORA  #$0E
-0F88: 07           ???  
-0F89: FF           ???  
-0F8A: 07           ???  
-0F8B: 13           ???  
-0F8C: 0C           ???  
-0F8D: 0C           ???  
-0F8E: 01 13        ORA  ($13,X)
-0F90: 14           ???  
+0F88: 07 FF        SLO  $FF
+0F8A: 07 13        SLO  $13
+0F8C: 0C 0C 01     NOP  $010C
+0F8F: 13 14        SLO  ($14),Y
 0F91: 20 07 01     JSR  $0107
 0F94: 0D 05 FF     ORA  $FF05
 0F97: 0E 15 0B     ASL  $0B15
-0F9A: 12           ???  
+0F9A: 12           JAM  
 0F9B: 01 14        ORA  ($14,X)
 0F9D: 09 0E        ORA  #$0E
-0F9F: 07           ???  
-0FA0: 3A           ???  
-0FA1: FF           ???  
-0FA2: 01 15        ORA  ($15,X)
-0FA4: 04           ???  
-0FA5: 06 0C        ASL  $0C
-0FA7: 19 20 19     ORA  $1920,Y
-0FAA: 0F           ???  
-0FAB: 15 12        ORA  $12,X
+0F9F: 07 3A        SLO  $3A
+0FA1: FF 01 15     ISB  $1501,X
+0FA4: 04 06        NOP  $06
+0FA6: 0C 19 20     NOP  $2019
+0FA9: 19 0F 15     ORA  $150F,Y
+0FAC: 12           JAM  
 0FAD: 20 17 01     JSR  $0117
 0FB0: 19 20 14     ORA  $1420,Y
 0FB3: 08           PHP  
-0FB4: 12           ???  
-0FB5: 0F           ???  
-0FB6: 15 07        ORA  $07,X
+0FB4: 12           JAM  
+0FB5: 0F 15 07     SLO  $0715
 0FB8: 08           PHP  
 0FB9: 20 05 0E     JSR  $0E05
 0FBC: 05 0D        ORA  $0D
 0FBE: 19 FF 01     ORA  $01FF,Y
 0FC1: 16 01        ASL  $01,X
-0FC3: 0C           ???  
-0FC4: 09 0E        ORA  #$0E
+0FC3: 0C 09 0E     NOP  $0E09
 0FC6: 05 13        ORA  $13
 0FC8: 20 01 0E     JSR  $0E01
-0FCB: 04           ???  
-0FCC: 20 04 05     JSR  $0504
-0FCF: 13           ???  
-0FD0: 14           ???  
-0FD1: 12           ???  
-0FD2: 0F           ???  
-0FD3: 19 20 14     ORA  $1420,Y
-0FD6: 08           PHP  
+0FCB: 04 20        NOP  $20
+0FCD: 04 05        NOP  $05
+0FCF: 13 14        SLO  ($14),Y
+0FD1: 12           JAM  
+0FD2: 0F 19 20     SLO  $2019
+0FD5: 14 08        NOP  $08,X
 0FD7: 05 20        ORA  $20
-0FD9: 04           ???  
-0FDA: 01 12        ORA  ($12,X)
-0FDC: 0B           ???  
-0FDD: 20 14 0F     JSR  $0F14
-0FE0: 17           ???  
-0FE1: 05 12        ORA  $12
-0FE3: B7           ???  
-0FE4: 06 20        ASL  $20
-0FE6: 15 13        ORA  $13,X
+0FD9: 04 01        NOP  $01
+0FDB: 12           JAM  
+0FDC: 0B 20        ANC  #$20
+0FDE: 14 0F        NOP  $0F,X
+0FE0: 17 05        SLO  $05,X
+0FE2: 12           JAM  
+0FE3: B7 06        LAX  $06,Y
+0FE5: 20 15 13     JSR  $1315
 0FE8: 05 20        ORA  $20
-0FEA: 14           ???  
-0FEB: 08           PHP  
+0FEA: 14 08        NOP  $08,X
 0FEC: 05 20        ORA  $20
 0FEE: 19 05 0C     ORA  $0C05,Y
-0FF1: 0C           ???  
-0FF2: 0F           ???  
-0FF3: 17           ???  
+0FF1: 0C 0F 17     NOP  $170F
 0FF4: 20 05 0E     JSR  $0E05
 0FF7: 05 12        ORA  $12
-0FF9: 07           ???  
-0FFA: 19 20 06     ORA  $0620,Y
-0FFD: 09 05        ORA  #$05
-0FFF: 0C           ???  
-1000: 04           ???  
-1001: 13           ???  
+0FF9: 07 19        SLO  $19
+0FFB: 20 06 09     JSR  $0906
+0FFE: 05 0C        ORA  $0C
+1000: 04 13        NOP  $13
 1002: 20 01 13     JSR  $1301
 1005: 20 06 15     JSR  $1506
 1008: 05 0C        ORA  $0C
-100A: FF           ???  
-100B: 00           BRK  
-100C: 14           ???  
-100D: 27           ???  
-100E: 05 0E        ORA  $0E
-1010: 05 12        ORA  $12
-1012: 07           ???  
-1013: 19 3A B7     ORA  $B73A,Y
-1016: 06 20        ASL  $20
-1018: 13           ???  
-1019: 03           ???  
-101A: 0F           ???  
-101B: 12           ???  
-101C: 05 3A        ORA  $3A
-101E: B7           ???  
-101F: 07           ???  
+100A: FF 00 14     ISB  $1400,X
+100D: 27 05        RLA  $05
+100F: 0E 05 12     ASL  $1205
+1012: 07 19        SLO  $19
+1014: 3A           NOP  
+1015: B7 06        LAX  $06,Y
+1017: 20 13 03     JSR  $0313
+101A: 0F 12 05     SLO  $0512
+101D: 3A           NOP  
+101E: B7 07        LAX  $07,Y
 1020: 20 04 09     JSR  $0904
-1023: 13           ???  
-1024: 14           ???  
-1025: 3A           ???  
-1026: B7           ???  
-1027: 0D 20 0C     ORA  $0C20
-102A: 05 16        ORA  $16
-102C: 05 0C        ORA  $0C
-102E: 3A           ???  
-102F: 20 20 20     JSR  $2020
-1032: 03           ???  
-1033: 0C           ???  
-1034: 0F           ???  
-1035: 03           ???  
-1036: 0B           ???  
-1037: 3A           ???  
+1023: 13 14        SLO  ($14),Y
+1025: 3A           NOP  
+1026: B7 0D        LAX  $0D,Y
+1028: 20 0C 05     JSR  $050C
+102B: 16 05        ASL  $05,X
+102D: 0C 3A 20     NOP  $203A
+1030: 20 20 03     JSR  $0320
+1033: 0C 0F 03     NOP  $030F
+1036: 0B 3A        ANC  #$3A
 1038: 20 20 3A     JSR  $3A20
-103B: B7           ???  
-103C: 04           ???  
+103B: B7 04        LAX  $04,Y
 103D: 20 0C 09     JSR  $090C
 1040: 16 05        ASL  $05,X
-1042: 13           ???  
-1043: 3A           ???  
-1044: FF           ???  
-1045: 0E 08 07     ASL  $0708
-1048: 04           ???  
+1042: 13 3A        SLO  ($3A),Y
+1044: FF 0E 08     ISB  $080E,X
+1047: 07 04        SLO  $04
 1049: 09 13        ORA  #$13
-104B: 14           ???  
-104C: 01 0E        ORA  ($0E,X)
-104E: 03           ???  
-104F: 05 B7        ORA  $B7
-1051: 06 2E        ASL  $2E
-1053: FF           ???  
-1054: 0E 0A 07     ASL  $070A
-1057: 03           ???  
-1058: 0C           ???  
-1059: 0F           ???  
-105A: 03           ???  
-105B: 0B           ???  
-105C: B7           ???  
+104B: 14 01        NOP  $01,X
+104D: 0E 03 05     ASL  $0503
+1050: B7 06        LAX  $06,Y
+1052: 2E FF 0E     ROL  $0EFF
+1055: 0A           ASL  A
+1056: 07 03        SLO  $03
+1058: 0C 0F 03     NOP  $030F
+105B: 0B B7        ANC  #$B7
 105D: 09 2E        ORA  #$2E
 105F: 20 20 3A     JSR  $3A20
-1062: FF           ???  
-1063: 0E 0C 07     ASL  $070C
-1066: 13           ???  
-1067: 03           ???  
-1068: 0F           ???  
-1069: 12           ???  
+1062: FF 0E 0C     ISB  $0C0E,X
+1065: 07 13        SLO  $13
+1067: 03 0F        SLO  ($0F,X)
+1069: 12           JAM  
 106A: 05 B7        ORA  $B7
 106C: 09 2E        ORA  #$2E
-106E: FF           ???  
-106F: 0E 0E 07     ASL  $070E
-1072: 0C           ???  
+106E: FF 0E 0E     ISB  $0E0E,X
+1071: 07 0C        SLO  $0C
 1073: 09 16        ORA  #$16
 1075: 05 13        ORA  $13
-1077: B7           ???  
-1078: 0D 2E FF     ORA  $FF2E
-107B: 07           ???  
-107C: 13           ???  
-107D: 0C           ???  
-107E: 07           ???  
-107F: 01 0D        ORA  ($0D,X)
-1081: 05 20        ORA  $20
-1083: 0F           ???  
-1084: 16 05        ASL  $05,X
-1086: 12           ???  
-1087: FF           ???  
-1088: 0E 09 06     ASL  $0609
-108B: 13           ???  
-108C: 03           ???  
-108D: 0F           ???  
-108E: 12           ???  
+1077: B7 0D        LAX  $0D,Y
+1079: 2E FF 07     ROL  $07FF
+107C: 13 0C        SLO  ($0C),Y
+107E: 07 01        SLO  $01
+1080: 0D 05 20     ORA  $2005
+1083: 0F 16 05     SLO  $0516
+1086: 12           JAM  
+1087: FF 0E 09     ISB  $090E,X
+108A: 06 13        ASL  $13
+108C: 03 0F        SLO  ($0F,X)
+108E: 12           JAM  
 108F: 05 B7        ORA  $B7
-1091: 0C           ???  
-1092: 2E FF 0E     ROL  $0EFF
-1095: 0B           ???  
-1096: 06 03        ASL  $03
-1098: 0C           ???  
-1099: 0F           ???  
-109A: 03           ???  
-109B: 0B           ???  
-109C: B7           ???  
-109D: 0C           ???  
+1091: 0C 2E FF     NOP  $FF2E
+1094: 0E 0B 06     ASL  $060B
+1097: 03 0C        SLO  ($0C,X)
+1099: 0F 03 0B     SLO  $0B03
+109C: B7 0C        LAX  $0C,Y
 109E: 2E 20 20     ROL  $2020
-10A1: 3A           ???  
-10A2: FF           ???  
-10A3: 0E 0D 06     ASL  $060D
-10A6: 03           ???  
+10A1: 3A           NOP  
+10A2: FF 0E 0D     ISB  $0D0E,X
+10A5: 06 03        ASL  $03
 10A7: 15 0D        ORA  $0D,X
 10A9: 15 0C        ORA  $0C,X
 10AB: 01 14        ORA  ($14,X)
 10AD: 09 16        ORA  #$16
 10AF: 05 20        ORA  $20
-10B1: 12           ???  
+10B1: 12           JAM  
 10B2: 01 14        ORA  ($14,X)
 10B4: 09 0E        ORA  #$0E
-10B6: 07           ???  
-10B7: 2E 2E FF     ROL  $FF2E
-10BA: 07           ???  
-10BB: 12           ???  
+10B6: 07 2E        SLO  $2E
+10B8: 2E FF 07     ROL  $07FF
+10BB: 12           JAM  
 10BC: 05 0E        ORA  $0E
-10BE: 0F           ???  
-10BF: 17           ???  
-10C0: 20 01 04     JSR  $0401
+10BE: 0F 17 20     SLO  $2017
+10C1: 01 04        ORA  ($04,X)
 10C3: 16 01        ASL  $01,X
 10C5: 0E 03 09     ASL  $0903
 10C8: 0E 07 20     ASL  $2007
-10CB: 14           ???  
-10CC: 0F           ???  
+10CB: 14 0F        NOP  $0F,X
 10CD: 20 0C 05     JSR  $050C
 10D0: 16 05        ASL  $05,X
-10D2: 0C           ???  
-10D3: 3A           ???  
-10D4: FF           ???  
-10D5: 07           ???  
-10D6: 05 02        ORA  $02
+10D2: 0C 3A FF     NOP  $FF3A
+10D5: 07 05        SLO  $05
+10D7: 02           JAM  
 10D8: 05 0E        ORA  $0E
-10DA: 14           ???  
-10DB: 05 12        ORA  $12
+10DA: 14 05        NOP  $05,X
+10DC: 12           JAM  
 10DD: 20 09 0E     JSR  $0E09
 10E0: 09 14        ORA  #$14
 10E2: 09 01        ORA  #$01
-10E4: 0C           ???  
-10E5: 13           ???  
-10E6: 20 15 13     JSR  $1315
+10E4: 0C 13 20     NOP  $2013
+10E7: 15 13        ORA  $13,X
 10E9: 09 0E        ORA  #$0E
-10EB: 07           ???  
-10EC: 20 0A 0F     JSR  $0F0A
-10EF: 19 13 14     ORA  $1413,Y
-10F2: 09 03        ORA  #$03
-10F4: 0B           ???  
-10F5: FF           ???  
-10F6: B7           ???  
-10F7: 06 00        ASL  $00
+10EB: 07 20        SLO  $20
+10ED: 0A           ASL  A
+10EE: 0F 19 13     SLO  $1319
+10F1: 14 09        NOP  $09,X
+10F3: 03 0B        SLO  ($0B,X)
+10F5: FF B7 06     ISB  $06B7,X
+10F8: 00           BRK  
 10F9: 05 05        ORA  $05
 10FB: 06 11        ASL  $11
-10FD: 0A           ASL  
+10FD: 0A           ASL  A
 10FE: 11 00        ORA  ($00),Y
 1100: 06 00        ASL  $00
 1102: 05 00        ORA  $00
-1104: 0C           ???  
-1105: 00           BRK  
-1106: 01 02        ORA  ($02,X)
-1108: 07           ???  
-1109: 0E 0C 01     ASL  $010C
-110C: 0D 02 08     ORA  $0802
-110F: 04           ???  
-1110: 0C           ???  
-1111: 02           ???  
-1112: B7           ???  
-1113: 04           ???  
+1104: 0C 00 01     NOP  $0100
+1107: 02           JAM  
+1108: 07 0E        SLO  $0E
+110A: 0C 01 0D     NOP  $0D01
+110D: 02           JAM  
+110E: 08           PHP  
+110F: 04 0C        NOP  $0C
+1111: 02           JAM  
+1112: B7 04        LAX  $04,Y
 1114: 01 B7        ORA  ($B7,X)
-1116: 04           ???  
-1117: 00           BRK  
-1118: B7           ???  
-1119: 04           ???  
-111A: 02           ???  
+1116: 04 00        NOP  $00
+1118: B7 04        LAX  $04,Y
+111A: 02           JAM  
 111B: 00           BRK  
 111C: 01 FF        ORA  ($FF,X)
 111E: 00           BRK  
@@ -1378,265 +1132,215 @@
 1126: 00           BRK  
 1127: 01 01        ORA  ($01,X)
 1129: 01 B7        ORA  ($B7,X)
-112B: 07           ???  
-112C: 00           BRK  
-112D: 07           ???  
-112E: 02           ???  
+112B: 07 00        SLO  $00
+112D: 07 02        SLO  $02
 112F: 01 00        ORA  ($00,X)
-1131: FF           ???  
-1132: 00           BRK  
-1133: 10 00        BPL  $1135
+1131: FF 00 10     ISB  $1000,X
+1134: 00           BRK  
 1135: 00           BRK  
 1136: 00           BRK  
 1137: 10 10        BPL  $1149
 1139: 00           BRK  
-113A: B7           ???  
-113B: 07           ???  
+113A: B7 07        LAX  $07,Y
 113C: 60           RTS  
-113D: 5C           ???  
-113E: C0 F6        CPY  #$F6
-1140: F6 5C        INC  $5C,X
-1142: 5C           ???  
-1143: F6 03        INC  $03,X
+113D: 5C C0 F6     NOP  $F6C0,X
+1140: F6 5C        DEC  $5C,X
+1142: 5C F6 03     NOP  $03F6,X
 1145: 90 8F        BCC  $10D6
 1147: 91 59        STA  ($59),Y
 1149: 8E 59 8E     STX  $8E59
-114C: 03           ???  
-114D: 90 03        BCC  $1152
-114F: 90 59        BCC  $11AA
-1151: 8E 57 8F     STX  $8F57
-1154: 74           ???  
-1155: 8F           ???  
+114C: 03 90        SLO  ($90,X)
+114E: 03 90        SLO  ($90,X)
+1150: 59 8E 57     EOR  $578E,Y
+1153: 8F 74 8F     SAX  $8F74
 1156: 6E 8F 6E     ROR  $6E8F
-1159: 8F           ???  
-115A: B7           ???  
-115B: 01 B7        ORA  ($B7,X)
-115D: 8F           ???  
+1159: 8F B7 01     SAX  $01B7
+115C: B7 8F        LAX  $8F,Y
 115E: CC 8F 6E     CPY  $6E8F
-1161: 8F           ???  
-1162: B7           ???  
-1163: 08           PHP  
+1161: 8F B7 08     SAX  $08B7
 1164: 00           BRK  
 1165: 05 B7        ORA  $B7
 1167: 1E 00 FF     ASL  $FF00,X
 116A: FE FD B7     INC  $B7FD,X
-116D: 0C           ???  
-116E: 00           BRK  
-116F: C8           INY  
+116D: 0C 00 C8     NOP  $C800
 1170: 11 CE        ORA  ($CE),Y
 1172: 11 D4        ORA  ($D4),Y
 1174: 11 8E        ORA  ($8E),Y
-1176: 12           ???  
-1177: DA           ???  
+1176: 12           JAM  
+1177: DA           NOP  
 1178: 11 EE        ORA  ($EE),Y
 117A: 11 02        ORA  ($02),Y
-117C: 12           ???  
+117C: 12           JAM  
 117D: 16 12        ASL  $12,X
 117F: 66 5A        ROR  $5A
 1181: 8E 5A B6     STX  $B65A
-1184: 5A           ???  
+1184: 5A           NOP  
 1185: DE 5A 66     DEC  $665A,X
-1188: DA           ???  
+1188: DA           NOP  
 1189: 8E DA B6     STX  $B6DA
-118C: DA           ???  
+118C: DA           NOP  
 118D: DE DA 34     DEC  $34DA,X
-1190: 12           ???  
-1191: 52           ???  
-1192: 12           ???  
+1190: 12           JAM  
+1191: 52           JAM  
+1192: 12           JAM  
 1193: 70 12        BVS  $11A7
 1195: 3E 12 5C     ROL  $5C12,X
-1198: 12           ???  
-1199: 7A           ???  
-119A: 12           ???  
+1198: 12           JAM  
+1199: 7A           NOP  
+119A: 12           JAM  
 119B: 48           PHA  
-119C: 12           ???  
+119C: 12           JAM  
 119D: 66 12        ROR  $12
 119F: 84 12        STY  $12
-11A1: 2A           ROL  
-11A2: 12           ???  
-11A3: 2A           ROL  
-11A4: 12           ???  
+11A1: 2A           ROL  A
+11A2: 12           JAM  
+11A3: 2A           ROL  A
+11A4: 12           JAM  
 11A5: 84 13        STY  $13
 11A7: 66 13        ROR  $13
 11A9: 48           PHA  
-11AA: 13           ???  
-11AB: 2A           ROL  
-11AC: 13           ???  
-11AD: 0C           ???  
-11AE: 13           ???  
-11AF: EE 12 D0     INC  $D012
-11B2: 12           ???  
-11B3: B2           ???  
-11B4: 12           ???  
-11B5: 2A           ROL  
-11B6: 12           ???  
+11AA: 13 2A        SLO  ($2A),Y
+11AC: 13 0C        SLO  ($0C),Y
+11AE: 13 EE        SLO  ($EE),Y
+11B0: 12           JAM  
+11B1: D0 12        BNE  $11C5
+11B3: B2           JAM  
+11B4: 12           JAM  
+11B5: 2A           ROL  A
+11B6: 12           JAM  
 11B7: 98           TYA  
-11B8: 13           ???  
-11B9: 8E 13 70     STX  $7013
-11BC: 13           ???  
-11BD: 52           ???  
-11BE: 13           ???  
-11BF: 34           ???  
-11C0: 13           ???  
-11C1: 16 13        ASL  $13,X
-11C3: F8           SED  
-11C4: 12           ???  
-11C5: DA           ???  
-11C6: 12           ???  
+11B8: 13 8E        SLO  ($8E),Y
+11BA: 13 70        SLO  ($70),Y
+11BC: 13 52        SLO  ($52),Y
+11BE: 13 34        SLO  ($34),Y
+11C0: 13 16        SLO  ($16),Y
+11C2: 13 F8        SLO  ($F8),Y
+11C4: 12           JAM  
+11C5: DA           NOP  
+11C6: 12           JAM  
 11C7: BC 12 2A     LDY  $2A12,X
-11CA: 12           ???  
-11CB: 2A           ROL  
-11CC: 12           ???  
+11CA: 12           JAM  
+11CB: 2A           ROL  A
+11CC: 12           JAM  
 11CD: 98           TYA  
-11CE: 13           ???  
-11CF: 7A           ???  
-11D0: 13           ???  
-11D1: 5C           ???  
-11D2: 13           ???  
-11D3: 3E 13 20     ROL  $2013,X
-11D6: 13           ???  
-11D7: 02           ???  
-11D8: 13           ???  
-11D9: E4 12        CPX  $12
+11CE: 13 7A        SLO  ($7A),Y
+11D0: 13 5C        SLO  ($5C),Y
+11D2: 13 3E        SLO  ($3E),Y
+11D4: 13 20        SLO  ($20),Y
+11D6: 13 02        SLO  ($02),Y
+11D8: 13 E4        SLO  ($E4),Y
+11DA: 12           JAM  
 11DB: C6 12        DEC  $12
-11DD: 2A           ROL  
-11DE: 12           ???  
+11DD: 2A           ROL  A
+11DE: 12           JAM  
 11DF: C0 13        CPY  #$13
 11E1: B6 13        LDX  $13,Y
 11E3: AC 13 A2     LDY  $A213
-11E6: 13           ???  
-11E7: B6 13        LDX  $13,Y
-11E9: AC 13 A2     LDY  $A213
-11EC: 13           ???  
-11ED: AC 13 A2     LDY  $A213
-11F0: 13           ???  
-11F1: B7           ???  
-11F2: 0A           ASL  
+11E6: 13 B6        SLO  ($B6),Y
+11E8: 13 AC        SLO  ($AC),Y
+11EA: 13 A2        SLO  ($A2),Y
+11EC: 13 AC        SLO  ($AC),Y
+11EE: 13 A2        SLO  ($A2),Y
+11F0: 13 B7        SLO  ($B7),Y
+11F2: 0A           ASL  A
 11F3: 00           BRK  
 11F4: 40           RTI  
 11F5: 41 42        EOR  ($42,X)
-11F7: 43           ???  
-11F8: 44           ???  
+11F7: 43 44        SRE  ($44,X)
 11F9: 45 46        EOR  $46
-11FB: 47           ???  
-11FC: 48           PHA  
+11FB: 47 48        SRE  $48
 11FD: 49 4A        EOR  #$4A
-11FF: 4B           ???  
-1200: 4C 4D 4E     JMP  $4E4D
-1203: 4F           ???  
+11FF: 4B 4C        ALR  #$4C
+1201: 4D 4E 4F     EOR  $4F4E
 1204: 50 51        BVC  $1257
-1206: 52           ???  
-1207: 53           ???  
-1208: 54           ???  
+1206: 52           JAM  
+1207: 53 54        SRE  ($54),Y
 1209: 55 56        EOR  $56,X
-120B: 57           ???  
-120C: 58           CLI  
+120B: 57 58        SRE  $58,X
 120D: 59 5A 5B     EOR  $5B5A,Y
-1210: 5C           ???  
-1211: 5D 20 21     EOR  $2120,X
-1214: 22           ???  
-1215: 23           ???  
-1216: 24 25        BIT  $25
-1218: 26 27        ROL  $27
-121A: 28           PLP  
+1210: 5C 5D 20     NOP  $205D,X
+1213: 21 22        AND  ($22,X)
+1215: 23 24        RLA  ($24,X)
+1217: 25 26        AND  $26
+1219: 27 28        RLA  $28
 121B: 29 2A        AND  #$2A
-121D: 2B           ???  
-121E: 2C 2D 2E     BIT  $2E2D
-1221: 2F           ???  
+121D: 2B 2C        ANC  #$2C
+121F: 2D 2E 2F     AND  $2F2E
 1222: 30 31        BMI  $1255
-1224: 32           ???  
-1225: 33           ???  
-1226: 34           ???  
+1224: 32           JAM  
+1225: 33 34        RLA  ($34),Y
 1227: 35 36        AND  $36,X
-1229: 37           ???  
-122A: 38           SEC  
+1229: 37 38        RLA  $38,X
 122B: 39 3A 3B     AND  $3B3A,Y
-122E: 3C           ???  
-122F: 3D 60 61     AND  $6160,X
-1232: 62           ???  
-1233: 63           ???  
-1234: 64           ???  
+122E: 3C 3D 60     NOP  $603D,X
+1231: 61 62        ADC  ($62,X)
+1233: 63 64        RRA  ($64,X)
 1235: 65 66        ADC  $66
-1237: 67           ???  
-1238: 68           PLA  
+1237: 67 68        RRA  $68
 1239: 69 6A        ADC  #$6A
-123B: 6B           ???  
-123C: 6C 6D 6E     JMP  ($6E6D)
-123F: 6F           ???  
+123B: 6B 6C        ARR  #$6C
+123D: 6D 6E 6F     ADC  $6F6E
 1240: 70 71        BVS  $12B3
-1242: 72           ???  
-1243: 73           ???  
-1244: 74           ???  
+1242: 72           JAM  
+1243: 73 74        RRA  ($74),Y
 1245: 75 76        ADC  $76,X
-1247: 77           ???  
-1248: 78           SEI  
+1247: 77 78        RRA  $78,X
 1249: 79 7A 7B     ADC  $7B7A,Y
-124C: 7C           ???  
-124D: 7D 94 12     ADC  $1294,X
-1250: 9E           ???  
-1251: 12           ???  
-1252: A8           TAY  
-1253: 12           ???  
-1254: 0B           ???  
-1255: 0C           ???  
+124C: 7C 7D 94     NOP  $947D,X
+124F: 12           JAM  
+1250: 9E 12 A8     SHX  $A812,Y
+1253: 12           JAM  
+1254: 0B 0C        ANC  #$0C
 1256: 0D 0E 0F     ORA  $0F0E
 1259: 10 11        BPL  $126C
-125B: 12           ???  
-125C: 13           ???  
-125D: 14           ???  
+125B: 12           JAM  
+125C: 13 14        SLO  ($14),Y
 125E: 01 02        ORA  ($02,X)
-1260: 03           ???  
-1261: 04           ???  
+1260: 03 04        SLO  ($04,X)
 1262: 05 06        ORA  $06
-1264: 07           ???  
-1265: 08           PHP  
+1264: 07 08        SLO  $08
 1266: 09 0A        ORA  #$0A
 1268: 15 16        ORA  $16,X
-126A: 17           ???  
-126B: 18           CLC  
+126A: 17 18        SLO  $18,X
 126C: 19 1A 1B     ORA  $1B1A,Y
-126F: 1C           ???  
-1270: 1D 1E 00     ORA  $001E,X
+126F: 1C 1D 1E     NOP  $1E1D,X
+1272: 00           BRK  
 1273: 00           BRK  
 1274: 00           BRK  
 1275: 81 82        STA  ($82,X)
-1277: 83           ???  
-1278: 84 00        STY  $00
+1277: 83 84        SAX  ($84,X)
+1279: 00           BRK  
 127A: 00           BRK  
 127B: 00           BRK  
 127C: 85 86        STA  $86
-127E: 87           ???  
-127F: 88           DEY  
-1280: 89           ???  
-1281: 8A           TXA  
-1282: 8B           ???  
-1283: 8C 8D 8E     STY  $8E8D
-1286: 00           BRK  
+127E: 87 88        SAX  $88
+1280: 89 8A        NOP  #$8A
+1282: 8B 8C        ANE  #$8C
+1284: 8D 8E 00     STA  $008E
 1287: 00           BRK  
-1288: 8F           ???  
-1289: 90 91        BCC  $121C
-128B: 92           ???  
-128C: 93           ???  
-128D: 94 B7        STY  $B7,X
-128F: 05 00        ORA  $00
+1288: 8F 90 91     SAX  $9190
+128B: 92           JAM  
+128C: 93 94        SHA  ($94),Y
+128E: B7 05        LAX  $05,Y
+1290: 00           BRK  
 1291: A1 A2        LDA  ($A2,X)
-1293: A3           ???  
-1294: A4 00        LDY  $00
+1293: A3 A4        LAX  ($A4,X)
+1295: 00           BRK  
 1296: 00           BRK  
 1297: 00           BRK  
 1298: 85 86        STA  $86
-129A: E2           ???  
-129B: 99 9A 9B     STA  $9B9A,Y
-129E: 9C           ???  
-129F: E6 8D        INC  $8D
-12A1: 8E 00 00     STX  $0000
+129A: E2 99        NOP  #$99
+129C: 9A           TXS  
+129D: 9B 9C E6     SHS  $E69C,Y
+12A0: 8D 8E 00     STA  $008E
+12A3: 00           BRK  
 12A4: 00           BRK  
 12A5: 9D 9E 9F     STA  $9F9E,X
 12A8: A0 B7        LDY  #$B7
 12AA: 06 00        ASL  $00
 12AC: A1 A2        LDA  ($A2,X)
-12AE: A3           ???  
-12AF: A4 00        LDY  $00
+12AE: A3 A4        LAX  ($A4,X)
+12B0: 00           BRK  
 12B1: 00           BRK  
 12B2: 00           BRK  
 12B3: 85 E5        STA  $E5
@@ -1647,170 +1351,140 @@
 12BC: 8E 00 00     STX  $0000
 12BF: E0 A9        CPX  #$A9
 12C1: AA           TAX  
-12C2: AB           ???  
-12C3: AC E5 B7     LDY  $B7E5
-12C6: 04           ???  
-12C7: 00           BRK  
+12C2: AB AC        LAX  #$AC
+12C4: E5 B7        SBC  $B7
+12C6: 04 00        NOP  $00
 12C8: E0 AD        CPX  #$AD
 12CA: AE AF B0     LDX  $B0AF
 12CD: E8           INX  
 12CE: 00           BRK  
 12CF: 00           BRK  
 12D0: E9 EB        SBC  #$EB
-12D2: E3           ???  
-12D3: B1 B2        LDA  ($B2),Y
-12D5: B3           ???  
-12D6: B4 E9        LDY  $E9,X
-12D8: E0 EF        CPX  #$EF
-12DA: 00           BRK  
-12DB: 00           BRK  
-12DC: E2           ???  
-12DD: B5 B6        LDA  $B6,X
-12DF: B7           ???  
+12D2: E3 B1        ISB  ($B1,X)
+12D4: B2           JAM  
+12D5: B3 B4        LAX  ($B4),Y
+12D7: E9 E0        SBC  #$E0
+12D9: EF 00 00     ISB  $0000
+12DC: E2 B5        NOP  #$B5
+12DE: B6 B7        LDX  $B7,Y
 12E0: 01 B7        ORA  ($B7,X)
 12E2: B8           CLV  
-12E3: EB           ???  
-12E4: B7           ???  
-12E5: 04           ???  
-12E6: 00           BRK  
+12E3: EB B7        SBC  #$B7
+12E5: 04 00        NOP  $00
 12E7: B9 BA BB     LDA  $BBBA,Y
 12EA: BC BD BE     LDY  $BEBD,X
 12ED: 00           BRK  
 12EE: 00           BRK  
 12EF: E5 E1        SBC  $E1
 12F1: C0 C1        CPY  #$C1
-12F3: C2           ???  
-12F4: C3           ???  
+12F3: C2 C3        NOP  #$C3
 12F5: C4 EC        CPY  $EC
 12F7: E4 E8        CPX  $E8
 12F9: 00           BRK  
 12FA: 00           BRK  
 12FB: C5 C6        CMP  $C6
-12FD: C7           ???  
-12FE: C8           INY  
+12FD: C7 C8        DCP  $C8
 12FF: C9 CA        CMP  #$CA
-1301: B7           ???  
-1302: 04           ???  
+1301: B7 04        LAX  $04,Y
 1303: 00           BRK  
-1304: E2           ???  
-1305: CB           ???  
+1304: E2 CB        NOP  #$CB
 1306: CC CD CE     CPY  $CECD
 1309: E6 00        INC  $00
 130B: 00           BRK  
 130C: 00           BRK  
 130D: E9 E4        SBC  #$E4
-130F: CF           ???  
-1310: D0 D1        BNE  $12E3
-1312: D2           ???  
-1313: EB           ???  
-1314: ED 00 00     SBC  $0000
+130F: CF D0 D1     DCP  $D1D0
+1312: D2           JAM  
+1313: EB ED        SBC  #$ED
+1315: 00           BRK  
+1316: 00           BRK  
 1317: 00           BRK  
 1318: E6 D3        INC  $D3
-131A: D4           ???  
-131B: D5 D6        CMP  $D6,X
-131D: EE B7 05     INC  $05B7
+131A: D4 D5        NOP  $D5,X
+131C: D6 EE        DEC  $EE,X
+131E: B7 05        LAX  $05,Y
 1320: 00           BRK  
-1321: E2           ???  
-1322: D7           ???  
+1321: E2 D7        NOP  #$D7
 1323: D8           CLD  
 1324: E0 B7        CPX  #$B7
 1326: 05 00        ORA  $00
-1328: EF           ???  
-1329: D9 DA DB     CMP  $DBDA,Y
-132C: DC           ???  
-132D: EE B7 05     INC  $05B7
+1328: EF D9 DA     ISB  $DAD9
+132B: DB DC EE     DCP  $EEDC,Y
+132E: B7 05        LAX  $05,Y
 1330: 00           BRK  
 1331: E9 DD        SBC  #$DD
 1333: DE E6 B7     DEC  $B7E6,X
-1336: 07           ???  
-1337: 00           BRK  
+1336: 07 00        SLO  $00
 1338: E9 E0        SBC  #$E0
-133A: B7           ???  
-133B: 07           ???  
+133A: B7 07        LAX  $07,Y
 133C: 00           BRK  
-133D: EB           ???  
-133E: E2           ???  
+133D: EB E2        SBC  #$E2
 133F: E6 E4        INC  $E4
-1341: B7           ???  
-1342: 07           ???  
+1341: B7 07        LAX  $07,Y
 1343: 00           BRK  
-1344: E7           ???  
-1345: E5 B7        SBC  $B7
-1347: 07           ???  
+1344: E7 E5        ISB  $E5
+1346: B7 07        LAX  $07,Y
 1348: 00           BRK  
 1349: F0 F1        BEQ  $133C
-134B: F2           ???  
-134C: F3           ???  
-134D: B7           ???  
+134B: F2           JAM  
+134C: F3 B7        ISB  ($B7),Y
 134E: 06 00        ASL  $00
-1350: F4           ???  
-1351: F5 F6        SBC  $F6,X
-1353: F7           ???  
-1354: B7           ???  
-1355: 06 00        ASL  $00
+1350: F4 F5        NOP  $F5,X
+1352: F6 F7        DEC  $F7,X
+1354: B7 06        LAX  $06,Y
+1356: 00           BRK  
 1357: F8           SED  
 1358: F9 FA FB     SBC  $FBFA,Y
-135B: B7           ???  
-135C: 06 00        ASL  $00
-135E: FC           ???  
-135F: FD FE FF     SBC  $FFFE,X
-1362: 00           BRK  
-1363: 00           BRK  
+135B: B7 06        LAX  $06,Y
+135D: 00           BRK  
+135E: FC FD FE     NOP  $FEFD,X
+1361: FF 00 00     ISB  $0000,X
 1364: 00           BRK  
 1365: 2C 2F ED     BIT  $ED2F
 1368: 2E AE 2E     ROL  $2EAE
-136B: 6F           ???  
-136C: 2E 30 2E     ROL  $2E30
-136F: F1 2D        SBC  ($2D),Y
-1371: B2           ???  
+136B: 6F 2E 30     RRA  $302E
+136E: 2E F1 2D     ROL  $2DF1
+1371: B2           JAM  
 1372: 2D 73 2D     AND  $2D73
-1375: 34           ???  
-1376: 2D F5 2C     AND  $2CF5
+1375: 34 2D        NOP  $2D,X
+1377: F5 2C        SBC  $2C,X
 1379: B6 2C        LDX  $2C,Y
-137B: 77           ???  
-137C: 2C 38 2C     BIT  $2C38
-137F: F9 2B BA     SBC  $BA2B,Y
-1382: 2B           ???  
-1383: 7B           ???  
-1384: 2B           ???  
-1385: 3C           ???  
-1386: 2B           ???  
-1387: FD 2A BE     SBC  $BE2A,X
-138A: 2A           ROL  
-138B: 7F           ???  
-138C: 2A           ROL  
+137B: 77 2C        RRA  $2C,X
+137D: 38           SEC  
+137E: 2C F9 2B     BIT  $2BF9
+1381: BA           TSX  
+1382: 2B 7B        ANC  #$7B
+1384: 2B 3C        ANC  #$3C
+1386: 2B FD        ANC  #$FD
+1388: 2A           ROL  A
+1389: BE 2A 7F     LDX  $7F2A,Y
+138C: 2A           ROL  A
 138D: 40           RTI  
-138E: 2A           ROL  
+138E: 2A           ROL  A
 138F: 01 2A        ORA  ($2A,X)
-1391: C2           ???  
-1392: 29 83        AND  #$83
-1394: 29 44        AND  #$44
-1396: 29 33        AND  #$33
-1398: 28           PLP  
-1399: 33           ???  
-139A: 28           PLP  
-139B: 5A           ???  
+1391: C2 29        NOP  #$29
+1393: 83 29        SAX  ($29,X)
+1395: 44 29        NOP  $29
+1397: 33 28        RLA  ($28),Y
+1399: 33 28        RLA  ($28),Y
+139B: 5A           NOP  
 139C: 28           PLP  
-139D: 5A           ???  
+139D: 5A           NOP  
 139E: 28           PLP  
 139F: 81 28        STA  ($28,X)
 13A1: A8           TAY  
 13A2: 28           PLP  
-13A3: CF           ???  
-13A4: 28           PLP  
-13A5: F6 28        INC  $28,X
+13A3: CF 28 F6     DCP  $F628
+13A6: 28           PLP  
 13A7: 1D 29 1D     ORA  $1D29,X
 13AA: 29 6E        AND  #$6E
-13AC: 14           ???  
-13AD: 6E 14 82     ROR  $8214
-13B0: 14           ???  
-13B1: D2           ???  
-13B2: 14           ???  
-13B3: E6 14        INC  $14
-13B5: FA           ???  
-13B6: 14           ???  
-13B7: 36 15        ROL  $15,X
-13B9: 4A           LSR  
+13AC: 14 6E        NOP  $6E,X
+13AE: 14 82        NOP  $82,X
+13B0: 14 D2        NOP  $D2,X
+13B2: 14 E6        NOP  $E6,X
+13B4: 14 FA        NOP  $FA,X
+13B6: 14 36        NOP  $36,X
+13B8: 15 4A        ORA  $4A,X
 13BA: 15 5E        ORA  $5E,X
 13BC: 15 72        ORA  $72,X
 13BE: 15 86        ORA  $86,X
@@ -1826,39 +1500,31 @@
 13D2: 15 D6        ORA  $D6,X
 13D4: 15 D6        ORA  $D6,X
 13D6: 15 82        ORA  $82,X
-13D8: 14           ???  
-13D9: 96 14        STX  $14,Y
-13DB: AA           TAX  
-13DC: 14           ???  
-13DD: BE 14 96     LDX  $9614,Y
-13E0: 14           ???  
-13E1: FA           ???  
-13E2: 14           ???  
-13E3: 0E 15 22     ASL  $2215
+13D8: 14 96        NOP  $96,X
+13DA: 14 AA        NOP  $AA,X
+13DC: 14 BE        NOP  $BE,X
+13DE: 14 96        NOP  $96,X
+13E0: 14 FA        NOP  $FA,X
+13E2: 14 0E        NOP  $0E,X
+13E4: 15 22        ORA  $22,X
 13E6: 15 10        ORA  $10,X
-13E8: 14           ???  
-13E9: 26 14        ROL  $14
-13EB: FD 21 0C     SBC  $0C21,X
-13EE: 22           ???  
-13EF: 1B           ???  
-13F0: 22           ???  
-13F1: 2A           ROL  
-13F2: 22           ???  
+13E8: 14 26        NOP  $26,X
+13EA: 14 FD        NOP  $FD,X
+13EC: 21 0C        AND  ($0C,X)
+13EE: 22           JAM  
+13EF: 1B 22 2A     SLO  $2A22,Y
+13F2: 22           JAM  
 13F3: 39 22 48     AND  $4822,Y
-13F6: 22           ???  
-13F7: 57           ???  
-13F8: 22           ???  
+13F6: 22           JAM  
+13F7: 57 22        SRE  $22,X
 13F9: 66 22        ROR  $22
 13FB: 75 22        ADC  $22,X
 13FD: 84 22        STY  $22
-13FF: 93           ???  
-1400: 22           ???  
+13FF: 93 22        SHA  ($22),Y
 1401: A2 22        LDX  #$22
 1403: B1 22        LDA  ($22),Y
 1405: C0 22        CPY  #$22
-1407: CF           ???  
-1408: 22           ???  
-1409: F4           ???  
+1407: CF 22 F4     DCP  $F422
 140A: 15 F4        ORA  $F4,X
 140C: 15 F4        ORA  $F4,X
 140E: 15 1B        ORA  $1B,X
@@ -1870,199 +1536,173 @@
 141A: 16 DE        ASL  $DE,X
 141C: 16 DE        ASL  $DE,X
 141E: 16 11        ASL  $11,X
-1420: 1A           ???  
+1420: 1A           NOP  
 1421: 11 1A        ORA  ($1A),Y
 1423: 11 1A        ORA  ($1A),Y
 1425: 38           SEC  
-1426: 1A           ???  
+1426: 1A           NOP  
 1427: 05 17        ORA  $17
 1429: 2C 17 53     BIT  $5317
-142C: 17           ???  
-142D: 7A           ???  
-142E: 17           ???  
-142F: A1 17        LDA  ($17,X)
-1431: A1 17        LDA  ($17,X)
-1433: 11 1A        ORA  ($1A),Y
+142C: 17 7A        SLO  $7A,X
+142E: 17 A1        SLO  $A1,X
+1430: 17 A1        SLO  $A1,X
+1432: 17 11        SLO  $11,X
+1434: 1A           NOP  
 1435: 11 1A        ORA  ($1A),Y
 1437: 11 1A        ORA  ($1A),Y
 1439: 38           SEC  
-143A: 1A           ???  
+143A: 1A           NOP  
 143B: C8           INY  
-143C: 17           ???  
-143D: EF           ???  
-143E: 17           ???  
-143F: 16 18        ASL  $18,X
+143C: 17 EF        SLO  $EF,X
+143E: 17 16        SLO  $16,X
+1440: 18           CLC  
 1441: 3D 18 64     AND  $6418,X
 1444: 18           CLC  
-1445: 64           ???  
-1446: 18           CLC  
+1445: 64 18        NOP  $18
 1447: 11 1A        ORA  ($1A),Y
 1449: 11 1A        ORA  ($1A),Y
 144B: 11 1A        ORA  ($1A),Y
 144D: 38           SEC  
-144E: 1A           ???  
-144F: 8B           ???  
-1450: 18           CLC  
-1451: B2           ???  
+144E: 1A           NOP  
+144F: 8B 18        ANE  #$18
+1451: B2           JAM  
 1452: 18           CLC  
 1453: D9 18 00     CMP  $0018,Y
 1456: 19 27 19     ORA  $1927,Y
-1459: 27           ???  
-145A: 19 11 1A     ORA  $1A11,Y
+1459: 27 19        RLA  $19
+145B: 11 1A        ORA  ($1A),Y
 145D: 11 1A        ORA  ($1A),Y
 145F: 11 1A        ORA  ($1A),Y
 1461: 38           SEC  
-1462: 1A           ???  
+1462: 1A           NOP  
 1463: 4E 19 75     LSR  $7519
 1466: 19 9C 19     ORA  $199C,Y
-1469: C3           ???  
-146A: 19 EA 19     ORA  $19EA,Y
-146D: EA           NOP  
-146E: 19 11 1A     ORA  $1A11,Y
+1469: C3 19        DCP  ($19,X)
+146B: EA           NOP  
+146C: 19 EA 19     ORA  $19EA,Y
+146F: 11 1A        ORA  ($1A),Y
 1471: 11 1A        ORA  ($1A),Y
 1473: 38           SEC  
-1474: 1A           ???  
+1474: 1A           NOP  
 1475: 38           SEC  
-1476: 1A           ???  
-1477: 5F           ???  
-1478: 1A           ???  
-1479: 86 1A        STX  $1A
+1476: 1A           NOP  
+1477: 5F 1A 86     SRE  $861A,X
+147A: 1A           NOP  
 147B: AD 1A D4     LDA  $D41A
-147E: 1A           ???  
-147F: FB           ???  
-1480: 1A           ???  
-1481: FB           ???  
-1482: 1A           ???  
+147E: 1A           NOP  
+147F: FB 1A FB     ISB  $FB1A,Y
+1482: 1A           NOP  
 1483: 11 1A        ORA  ($1A),Y
 1485: 11 1A        ORA  ($1A),Y
 1487: 38           SEC  
-1488: 1A           ???  
+1488: 1A           NOP  
 1489: 38           SEC  
-148A: 1A           ???  
-148B: 22           ???  
-148C: 1B           ???  
-148D: 49 1B        EOR  #$1B
+148A: 1A           NOP  
+148B: 22           JAM  
+148C: 1B 49 1B     SLO  $1B49,Y
 148F: 70 1B        BVS  $14AC
-1491: 97           ???  
-1492: 1B           ???  
+1491: 97 1B        SAX  $1B,Y
 1493: BE 1B BE     LDX  $BE1B,Y
-1496: 1B           ???  
-1497: 11 1A        ORA  ($1A),Y
+1496: 1B 11 1A     SLO  $1A11,Y
 1499: 11 1A        ORA  ($1A),Y
 149B: 38           SEC  
-149C: 1A           ???  
+149C: 1A           NOP  
 149D: 38           SEC  
-149E: 1A           ???  
+149E: 1A           NOP  
 149F: E5 1B        SBC  $1B
-14A1: 0C           ???  
-14A2: 1C           ???  
-14A3: 33           ???  
-14A4: 1C           ???  
-14A5: 5A           ???  
-14A6: 1C           ???  
+14A1: 0C 1C 33     NOP  $331C
+14A4: 1C 5A 1C     NOP  $1C5A,X
 14A7: 81 1C        STA  ($1C,X)
 14A9: 81 1C        STA  ($1C,X)
 14AB: 11 1A        ORA  ($1A),Y
 14AD: 11 1A        ORA  ($1A),Y
 14AF: 38           SEC  
-14B0: 1A           ???  
+14B0: 1A           NOP  
 14B1: 38           SEC  
-14B2: 1A           ???  
+14B2: 1A           NOP  
 14B3: A8           TAY  
-14B4: 1C           ???  
-14B5: CF           ???  
-14B6: 1C           ???  
-14B7: F6 1C        INC  $1C,X
+14B4: 1C CF 1C     NOP  $1CCF,X
+14B7: F6 1C        DEC  $1C,X
 14B9: 1D 1D 44     ORA  $441D,X
 14BC: 1D 44 1D     ORA  $1D44,X
 14BF: 11 1A        ORA  ($1A),Y
 14C1: 11 1A        ORA  ($1A),Y
 14C3: 38           SEC  
-14C4: 1A           ???  
+14C4: 1A           NOP  
 14C5: 38           SEC  
-14C6: 1A           ???  
-14C7: 6B           ???  
-14C8: 1D 92 1D     ORA  $1D92,X
-14CB: B9 1D E0     LDA  $E01D,Y
-14CE: 1D 07 1E     ORA  $1E07,X
-14D1: 07           ???  
-14D2: 1E 11 1A     ASL  $1A11,X
+14C6: 1A           NOP  
+14C7: 6B 1D        ARR  #$1D
+14C9: 92           JAM  
+14CA: 1D B9 1D     ORA  $1DB9,X
+14CD: E0 1D        CPX  #$1D
+14CF: 07 1E        SLO  $1E
+14D1: 07 1E        SLO  $1E
+14D3: 11 1A        ORA  ($1A),Y
 14D5: 11 1A        ORA  ($1A),Y
 14D7: 38           SEC  
-14D8: 1A           ???  
+14D8: 1A           NOP  
 14D9: 38           SEC  
-14DA: 1A           ???  
+14DA: 1A           NOP  
 14DB: 2E 1E 55     ROL  $551E
 14DE: 1E 7C 1E     ASL  $1E7C,X
-14E1: A3           ???  
-14E2: 1E CA 1E     ASL  $1ECA,X
-14E5: CA           DEX  
-14E6: 1E 11 1A     ASL  $1A11,X
+14E1: A3 1E        LAX  ($1E,X)
+14E3: CA           DEX  
+14E4: 1E CA 1E     ASL  $1ECA,X
+14E7: 11 1A        ORA  ($1A),Y
 14E9: 11 1A        ORA  ($1A),Y
 14EB: 11 1A        ORA  ($1A),Y
 14ED: 38           SEC  
-14EE: 1A           ???  
+14EE: 1A           NOP  
 14EF: F1 1E        SBC  ($1E),Y
 14F1: 18           CLC  
-14F2: 1F           ???  
-14F3: 3F           ???  
-14F4: 1F           ???  
+14F2: 1F 3F 1F     SLO  $1F3F,X
 14F5: 66 1F        ROR  $1F
 14F7: 8D 1F 8D     STA  $8D1F
-14FA: 1F           ???  
-14FB: 11 1A        ORA  ($1A),Y
+14FA: 1F 11 1A     SLO  $1A11,X
 14FD: 11 1A        ORA  ($1A),Y
 14FF: 38           SEC  
-1500: 1A           ???  
+1500: 1A           NOP  
 1501: 38           SEC  
-1502: 1A           ???  
+1502: 1A           NOP  
 1503: B4 1F        LDY  $1F,X
-1505: DB           ???  
-1506: 1F           ???  
-1507: 02           ???  
+1505: DB 1F 02     DCP  $021F,Y
 1508: 20 29 20     JSR  $2029
 150B: 50 20        BVC  $152D
 150D: 50 20        BVC  $152F
 150F: 11 1A        ORA  ($1A),Y
 1511: 11 1A        ORA  ($1A),Y
 1513: 38           SEC  
-1514: 1A           ???  
+1514: 1A           NOP  
 1515: 38           SEC  
-1516: 1A           ???  
-1517: 77           ???  
-1518: 20 9E 20     JSR  $209E
-151B: C5 20        CMP  $20
-151D: EC 20 13     CPX  $1320
-1520: 21 13        AND  ($13,X)
-1522: 21 11        AND  ($11,X)
-1524: 1A           ???  
+1516: 1A           NOP  
+1517: 77 20        RRA  $20,X
+1519: 9E 20 C5     SHX  $C520,Y
+151C: 20 EC 20     JSR  $20EC
+151F: 13 21        SLO  ($21),Y
+1521: 13 21        SLO  ($21),Y
+1523: 11 1A        ORA  ($1A),Y
 1525: 11 1A        ORA  ($1A),Y
 1527: 38           SEC  
-1528: 1A           ???  
+1528: 1A           NOP  
 1529: 38           SEC  
-152A: 1A           ???  
-152B: 3A           ???  
+152A: 1A           NOP  
+152B: 3A           NOP  
 152C: 21 61        AND  ($61,X)
 152E: 21 88        AND  ($88,X)
 1530: 21 AF        AND  ($AF,X)
 1532: 21 D6        AND  ($D6,X)
 1534: 21 D6        AND  ($D6,X)
 1536: 21 22        AND  ($22,X)
-1538: 27           ???  
-1539: 22           ???  
-153A: 27           ???  
-153B: 49 27        EOR  #$27
-153D: 49 27        EOR  #$27
-153F: 70 27        BVS  $1568
-1541: 97           ???  
-1542: 27           ???  
-1543: BE 27 E5     LDX  $E527,Y
-1546: 27           ???  
-1547: 0C           ???  
+1538: 27 22        RLA  $22
+153A: 27 49        RLA  $49
+153C: 27 49        RLA  $49
+153E: 27 70        RLA  $70
+1540: 27 97        RLA  $97
+1542: 27 BE        RLA  $BE
+1544: 27 E5        RLA  $E5
+1546: 27 0C        RLA  $0C
 1548: 28           PLP  
-1549: 0C           ???  
-154A: 28           PLP  
-154B: EA           NOP  
+1549: 0C 28 EA     NOP  $EA28
 154C: 25 11        AND  $11
 154E: 26 38        ROL  $38
 1550: 26 5F        ROL  $5F
@@ -2090,26 +1730,23 @@
 157C: 24 3D        BIT  $3D
 157E: 24 16        BIT  $16
 1580: 24 EF        BIT  $EF
-1582: 23           ???  
-1583: C8           INY  
-1584: 23           ???  
-1585: A1 23        LDA  ($23,X)
-1587: 7A           ???  
-1588: 23           ???  
-1589: 53           ???  
-158A: 23           ???  
-158B: 2C 23 05     BIT  $0523
-158E: 23           ???  
-158F: DE 22 B7     DEC  $B722,X
-1592: 10 00        BPL  $1594
+1582: 23 C8        RLA  ($C8,X)
+1584: 23 A1        RLA  ($A1,X)
+1586: 23 7A        RLA  ($7A,X)
+1588: 23 53        RLA  ($53,X)
+158A: 23 2C        RLA  ($2C,X)
+158C: 23 05        RLA  ($05,X)
+158E: 23 DE        RLA  ($DE,X)
+1590: 22           JAM  
+1591: B7 10        LAX  $10,Y
+1593: 00           BRK  
 1594: 28           PLP  
 1595: 00           BRK  
 1596: 00           BRK  
 1597: 28           PLP  
 1598: 00           BRK  
 1599: 00           BRK  
-159A: 14           ???  
-159B: B7           ???  
+159A: 14 B7        NOP  $B7,X
 159C: 1D 00 28     ORA  $2800,X
 159F: 00           BRK  
 15A0: 00           BRK  
@@ -2121,27 +1758,24 @@
 15A6: 00           BRK  
 15A7: 55 00        EOR  $00,X
 15A9: 00           BRK  
-15AA: 14           ???  
-15AB: B7           ???  
-15AC: 1A           ???  
+15AA: 14 B7        NOP  $B7,X
+15AC: 1A           NOP  
 15AD: 00           BRK  
 15AE: AA           TAX  
 15AF: 00           BRK  
-15B0: 02           ???  
+15B0: 02           JAM  
 15B1: AA           TAX  
-15B2: 80           ???  
-15B3: 00           BRK  
+15B2: 80 00        NOP  #$00
 15B4: AA           TAX  
 15B5: 00           BRK  
 15B6: 01 55        ORA  ($55,X)
 15B8: 40           RTI  
 15B9: 00           BRK  
 15BA: 55 B7        EOR  $B7,X
-15BC: 17           ???  
-15BD: 00           BRK  
+15BC: 17 00        SLO  $00,X
 15BE: AA           TAX  
 15BF: 00           BRK  
-15C0: 0A           ASL  
+15C0: 0A           ASL  A
 15C1: AA           TAX  
 15C2: A0 0A        LDY  #$0A
 15C4: AA           TAX  
@@ -2156,12 +1790,12 @@
 15D2: 11 00        ORA  ($00),Y
 15D4: AA           TAX  
 15D5: 00           BRK  
-15D6: 0A           ASL  
+15D6: 0A           ASL  A
 15D7: AA           TAX  
 15D8: A0 2A        LDY  #$2A
 15DA: AA           TAX  
 15DB: A8           TAY  
-15DC: 0A           ASL  
+15DC: 0A           ASL  A
 15DD: AA           TAX  
 15DE: A0 00        LDY  #$00
 15E0: AA           TAX  
@@ -2172,64 +1806,57 @@
 15E8: 05 55        ORA  $55
 15EA: 50 00        BVC  $15EC
 15EC: 55 B7        EOR  $B7,X
-15EE: 0B           ???  
-15EF: 00           BRK  
+15EE: 0B 00        ANC  #$00
 15F0: AA           TAX  
 15F1: 00           BRK  
-15F2: 2A           ROL  
+15F2: 2A           ROL  A
 15F3: AA           TAX  
 15F4: A8           TAY  
-15F5: B7           ???  
-15F6: 06 AA        ASL  $AA
-15F8: 2A           ROL  
+15F5: B7 06        LAX  $06,Y
+15F7: AA           TAX  
+15F8: 2A           ROL  A
 15F9: AA           TAX  
 15FA: A8           TAY  
-15FB: 02           ???  
+15FB: 02           JAM  
 15FC: AA           TAX  
-15FD: 80           ???  
-15FE: 15 55        ORA  $55,X
-1600: 54           ???  
-1601: B7           ???  
-1602: 06 55        ASL  $55
-1604: 15 55        ORA  $55,X
-1606: 54           ???  
+15FD: 80 15        NOP  #$15
+15FF: 55 54        EOR  $54,X
+1601: B7 06        LAX  $06,Y
+1603: 55 15        EOR  $15,X
+1605: 55 54        EOR  $54,X
 1607: 01 55        ORA  ($55,X)
 1609: 40           RTI  
 160A: 00           BRK  
 160B: 00           BRK  
 160C: 00           BRK  
-160D: 02           ???  
+160D: 02           JAM  
 160E: AA           TAX  
-160F: 80           ???  
-1610: 2A           ROL  
+160F: 80 2A        NOP  #$2A
 1611: AA           TAX  
 1612: A8           TAY  
-1613: B7           ???  
-1614: 09 AA        ORA  #$AA
-1616: 2A           ROL  
+1613: B7 09        LAX  $09,Y
+1615: AA           TAX  
+1616: 2A           ROL  A
 1617: AA           TAX  
 1618: A8           TAY  
-1619: 02           ???  
+1619: 02           JAM  
 161A: AA           TAX  
-161B: 80           ???  
-161C: 15 55        ORA  $55,X
-161E: 54           ???  
-161F: B7           ???  
-1620: 09 55        ORA  #$55
-1622: 15 55        ORA  $55,X
-1624: 54           ???  
+161B: 80 15        NOP  #$15
+161D: 55 54        EOR  $54,X
+161F: B7 09        LAX  $09,Y
+1621: 55 15        EOR  $15,X
+1623: 55 54        EOR  $54,X
 1625: 01 55        ORA  ($55,X)
 1627: 40           RTI  
-1628: B7           ???  
-1629: 0D 00 55     ORA  $5500
-162C: 00           BRK  
+1628: B7 0D        LAX  $0D,Y
+162A: 00           BRK  
+162B: 55 00        EOR  $00,X
 162D: 00           BRK  
 162E: 69 00        ADC  #$00
 1630: 00           BRK  
 1631: 69 00        ADC  #$00
 1633: 00           BRK  
-1634: 14           ???  
-1635: 00           BRK  
+1634: 14 00        NOP  $00,X
 1636: 00           BRK  
 1637: 55 B7        EOR  $B7,X
 1639: 16 00        ASL  $00,X
@@ -2244,12 +1871,10 @@
 1647: 00           BRK  
 1648: 55 00        EOR  $00,X
 164A: 00           BRK  
-164B: 14           ???  
-164C: 00           BRK  
+164B: 14 00        NOP  $00,X
 164D: 01 55        ORA  ($55,X)
 164F: 40           RTI  
-1650: B7           ???  
-1651: 0F           ???  
+1650: B7 0F        LAX  $0F,Y
 1652: 00           BRK  
 1653: 05 41        ORA  $41
 1655: 50 06        BVC  $165D
@@ -2261,40 +1886,34 @@
 1661: 50 00        BVC  $1663
 1663: 55 00        EOR  $00,X
 1665: 00           BRK  
-1666: 14           ???  
-1667: 00           BRK  
+1666: 14 00        NOP  $00,X
 1668: 05 69        ORA  $69
 166A: 50 05        BVC  $1671
 166C: 55 50        EOR  $50,X
-166E: B7           ???  
-166F: 09 00        ORA  #$00
+166E: B7 09        LAX  $09,Y
+1670: 00           BRK  
 1671: 15 00        ORA  $00,X
-1673: 54           ???  
-1674: 1A           ???  
+1673: 54 1A        NOP  $1A,X
 1675: 41 A4        EOR  ($A4,X)
 1677: 15 96        ORA  $96,X
-1679: 54           ???  
-167A: 1A           ???  
+1679: 54 1A        NOP  $1A,X
 167B: 69 A4        ADC  #$A4
 167D: 15 AA        ORA  $AA,X
-167F: 54           ???  
-1680: 16 69        ASL  $69,X
-1682: 94 01        STY  $01,X
-1684: 55 40        EOR  $40,X
+167F: 54 16        NOP  $16,X
+1681: 69 94        ADC  #$94
+1683: 01 55        ORA  ($55,X)
+1685: 40           RTI  
 1686: 00           BRK  
-1687: 14           ???  
-1688: 00           BRK  
+1687: 14 00        NOP  $00,X
 1689: 01 55        ORA  ($55,X)
 168B: 40           RTI  
 168C: 15 69        ORA  $69,X
-168E: 54           ???  
-168F: 15 55        ORA  $55,X
-1691: 54           ???  
+168E: 54 15        NOP  $15,X
+1690: 55 54        EOR  $54,X
 1692: 00           BRK  
 1693: 00           BRK  
 1694: 00           BRK  
-1695: 54           ???  
-1696: 00           BRK  
+1695: 54 00        NOP  $00,X
 1697: 15 69        ORA  $69,X
 1699: 41 69        EOR  ($69,X)
 169B: 56 96        LSR  $96,X
@@ -2307,16 +1926,13 @@
 16A9: 95 01        STA  $01,X
 16AB: 69 40        ADC  #$40
 16AD: 00           BRK  
-16AE: 14           ???  
-16AF: 00           BRK  
+16AE: 14 00        NOP  $00,X
 16B0: 00           BRK  
-16B1: 14           ???  
-16B2: 00           BRK  
+16B1: 14 00        NOP  $00,X
 16B3: 05 69        ORA  $69
 16B5: 50 55        BVC  $170C
 16B7: AA           TAX  
-16B8: B7           ???  
-16B9: 04           ???  
+16B8: B7 04        LAX  $04,Y
 16BA: 55 B7        EOR  $B7,X
 16BC: 0D 00 55     ORA  $5500
 16BF: 00           BRK  
@@ -2325,12 +1941,10 @@
 16C3: 00           BRK  
 16C4: 69 00        ADC  #$00
 16C6: 00           BRK  
-16C7: 14           ???  
-16C8: 00           BRK  
+16C7: 14 00        NOP  $00,X
 16C9: 00           BRK  
 16CA: 55 B7        EOR  $B7,X
-16CC: 17           ???  
-16CD: 00           BRK  
+16CC: 17 00        SLO  $00,X
 16CE: 41 00        EOR  ($00,X)
 16D0: 00           BRK  
 16D1: 55 00        EOR  $00,X
@@ -2341,8 +1955,7 @@
 16D9: 00           BRK  
 16DA: 55 00        EOR  $00,X
 16DC: 00           BRK  
-16DD: 14           ???  
-16DE: 00           BRK  
+16DD: 14 00        NOP  $00,X
 16DF: 00           BRK  
 16E0: 55 B7        EOR  $B7,X
 16E2: 10 00        BPL  $16E4
@@ -2359,14 +1972,13 @@
 16F3: 00           BRK  
 16F4: 55 00        EOR  $00,X
 16F6: 00           BRK  
-16F7: 14           ???  
-16F8: 00           BRK  
+16F7: 14 00        NOP  $00,X
 16F9: 01 69        ORA  ($69,X)
 16FB: 40           RTI  
 16FC: 01 55        ORA  ($55,X)
 16FE: 40           RTI  
-16FF: B7           ???  
-1700: 09 00        ORA  #$00
+16FF: B7 09        LAX  $09,Y
+1701: 00           BRK  
 1702: 05 41        ORA  $41
 1704: 50 06        BVC  $170C
 1706: 55 90        EOR  $90,X
@@ -2379,8 +1991,7 @@
 1714: 01 69        ORA  ($69,X)
 1716: 40           RTI  
 1717: 00           BRK  
-1718: 14           ???  
-1719: 00           BRK  
+1718: 14 00        NOP  $00,X
 171A: 00           BRK  
 171B: 55 00        EOR  $00,X
 171D: 05 69        ORA  $69
@@ -2402,35 +2013,30 @@
 173A: 50 01        BVC  $173D
 173C: 69 40        ADC  #$40
 173E: 00           BRK  
-173F: 14           ???  
-1740: 00           BRK  
+173F: 14 00        NOP  $00,X
 1741: 00           BRK  
-1742: 14           ???  
-1743: 00           BRK  
+1742: 14 00        NOP  $00,X
 1744: 01 69        ORA  ($69,X)
 1746: 40           RTI  
 1747: 05 AA        ORA  $AA
 1749: 50 05        BVC  $1750
 174B: 55 50        EOR  $50,X
-174D: B7           ???  
-174E: 0D 00 05     ORA  $0500
-1751: 00           BRK  
+174D: B7 0D        LAX  $0D,Y
+174F: 00           BRK  
+1750: 05 00        ORA  $00
 1752: 00           BRK  
 1753: 19 00 00     ORA  $0000,Y
 1756: 19 00 00     ORA  $0000,Y
-1759: 14           ???  
-175A: 00           BRK  
+1759: 14 00        NOP  $00,X
 175B: 00           BRK  
 175C: 15 B7        ORA  $B7,X
-175E: 17           ???  
-175F: 00           BRK  
+175E: 17 00        SLO  $00,X
 1760: 05 00        ORA  $00
 1762: 00           BRK  
 1763: 19 00 00     ORA  $0000,Y
 1766: 19 00 00     ORA  $0000,Y
 1769: 19 00 00     ORA  $0000,Y
-176C: 14           ???  
-176D: 00           BRK  
+176C: 14 00        NOP  $00,X
 176E: 00           BRK  
 176F: 15 00        ORA  $00,X
 1771: 00           BRK  
@@ -2443,119 +2049,98 @@
 177F: 19 00 00     ORA  $0000,Y
 1782: 19 00 00     ORA  $0000,Y
 1785: 19 00 00     ORA  $0000,Y
-1788: 14           ???  
-1789: 00           BRK  
+1788: 14 00        NOP  $00,X
 178A: 00           BRK  
 178B: 69 00        ADC  #$00
 178D: 00           BRK  
 178E: 15 B7        ORA  $B7,X
-1790: 0B           ???  
-1791: 00           BRK  
+1790: 0B 00        ANC  #$00
 1792: 01 40        ORA  ($40,X)
 1794: 00           BRK  
 1795: 06 40        ASL  $40
 1797: 00           BRK  
 1798: 19 40 00     ORA  $0040,Y
-179B: 1A           ???  
+179B: 1A           NOP  
 179C: 40           RTI  
 179D: 00           BRK  
 179E: 19 40 00     ORA  $0040,Y
-17A1: 1A           ???  
+17A1: 1A           NOP  
 17A2: 40           RTI  
 17A3: 00           BRK  
 17A4: 19 00 00     ORA  $0000,Y
-17A7: 14           ???  
-17A8: 00           BRK  
+17A7: 14 00        NOP  $00,X
 17A9: 00           BRK  
 17AA: 15 40        ORA  $40,X
 17AC: 00           BRK  
 17AD: 69 40        ADC  #$40
 17AF: 00           BRK  
 17B0: 15 40        ORA  $40,X
-17B2: B7           ???  
-17B3: 05 00        ORA  $00
+17B2: B7 05        LAX  $05,Y
+17B4: 00           BRK  
 17B5: 50 00        BVC  $17B7
 17B7: 01 90        ORA  ($90,X)
 17B9: 00           BRK  
 17BA: 16 50        ASL  $50,X
 17BC: 00           BRK  
 17BD: 19 90 00     ORA  $0090,Y
-17C0: 1A           ???  
+17C0: 1A           NOP  
 17C1: 50 00        BVC  $17C3
 17C3: 19 90 00     ORA  $0090,Y
-17C6: 1A           ???  
+17C6: 1A           NOP  
 17C7: 50 00        BVC  $17C9
 17C9: 19 90 00     ORA  $0090,Y
 17CC: 15 40        ORA  $40,X
 17CE: 00           BRK  
-17CF: 14           ???  
-17D0: 00           BRK  
+17CF: 14 00        NOP  $00,X
 17D1: 00           BRK  
 17D2: 69 50        ADC  #$50
 17D4: 01 AA        ORA  ($AA,X)
 17D6: 50 00        BVC  $17D8
 17D8: 55 50        EOR  $50,X
-17DA: B7           ???  
-17DB: 0D 00 50     ORA  $5000
-17DE: 00           BRK  
+17DA: B7 0D        LAX  $0D,Y
+17DC: 00           BRK  
+17DD: 50 00        BVC  $17DF
 17DF: 00           BRK  
-17E0: 64           ???  
-17E1: 00           BRK  
+17E0: 64 00        NOP  $00
 17E2: 00           BRK  
-17E3: 64           ???  
-17E4: 00           BRK  
+17E3: 64 00        NOP  $00
 17E5: 00           BRK  
-17E6: 14           ???  
-17E7: 00           BRK  
+17E6: 14 00        NOP  $00,X
 17E8: 00           BRK  
-17E9: 54           ???  
-17EA: B7           ???  
-17EB: 17           ???  
-17EC: 00           BRK  
+17E9: 54 B7        NOP  $B7,X
+17EB: 17 00        SLO  $00,X
 17ED: 50 00        BVC  $17EF
 17EF: 00           BRK  
-17F0: 64           ???  
-17F1: 00           BRK  
+17F0: 64 00        NOP  $00
 17F2: 00           BRK  
-17F3: 64           ???  
-17F4: 00           BRK  
+17F3: 64 00        NOP  $00
 17F5: 00           BRK  
-17F6: 64           ???  
-17F7: 00           BRK  
+17F6: 64 00        NOP  $00
 17F8: 00           BRK  
-17F9: 14           ???  
-17FA: 00           BRK  
+17F9: 14 00        NOP  $00,X
 17FB: 00           BRK  
-17FC: 54           ???  
-17FD: 00           BRK  
+17FC: 54 00        NOP  $00,X
 17FE: 00           BRK  
 17FF: 55 B7        EOR  $B7,X
 1801: 11 00        ORA  ($00),Y
 1803: 50 00        BVC  $1805
 1805: 00           BRK  
-1806: 64           ???  
-1807: 00           BRK  
+1806: 64 00        NOP  $00
 1808: 00           BRK  
-1809: 64           ???  
-180A: 00           BRK  
+1809: 64 00        NOP  $00
 180B: 00           BRK  
-180C: 64           ???  
-180D: 00           BRK  
+180C: 64 00        NOP  $00
 180E: 00           BRK  
-180F: 64           ???  
-1810: 00           BRK  
+180F: 64 00        NOP  $00
 1811: 00           BRK  
-1812: 64           ???  
-1813: 00           BRK  
+1812: 64 00        NOP  $00
 1814: 00           BRK  
-1815: 14           ???  
-1816: 00           BRK  
+1815: 14 00        NOP  $00,X
 1817: 00           BRK  
 1818: 69 00        ADC  #$00
 181A: 00           BRK  
-181B: 54           ???  
-181C: B7           ???  
-181D: 0A           ASL  
+181B: 54 B7        NOP  $B7,X
+181D: 0A           ASL  A
 181E: 00           BRK  
 181F: 01 40        ORA  ($40,X)
 1821: 00           BRK  
@@ -2570,18 +2155,15 @@
 182E: 01 A4        ORA  ($A4,X)
 1830: 00           BRK  
 1831: 00           BRK  
-1832: 64           ???  
-1833: 00           BRK  
+1832: 64 00        NOP  $00
 1834: 00           BRK  
-1835: 14           ???  
-1836: 00           BRK  
+1835: 14 00        NOP  $00,X
 1837: 01 54        ORA  ($54,X)
 1839: 00           BRK  
 183A: 01 69        ORA  ($69,X)
 183C: 00           BRK  
 183D: 01 54        ORA  ($54,X)
-183F: B7           ???  
-1840: 04           ???  
+183F: B7 04        LAX  $04,Y
 1841: 00           BRK  
 1842: 05 00        ORA  $00
 1844: 00           BRK  
@@ -2602,27 +2184,21 @@
 185A: 01 54        ORA  ($54,X)
 185C: 00           BRK  
 185D: 00           BRK  
-185E: 14           ???  
-185F: 00           BRK  
+185E: 14 00        NOP  $00,X
 1860: 05 69        ORA  $69
 1862: 00           BRK  
 1863: 05 AA        ORA  $AA
 1865: 40           RTI  
 1866: 05 55        ORA  $55
-1868: B7           ???  
-1869: 14           ???  
+1868: B7 14        LAX  $14,Y
 186A: 00           BRK  
-186B: 14           ???  
-186C: B7           ???  
-186D: 23           ???  
-186E: 00           BRK  
-186F: 14           ???  
-1870: 00           BRK  
+186B: 14 B7        NOP  $B7,X
+186D: 23 00        RLA  ($00,X)
+186F: 14 00        NOP  $00,X
 1871: 00           BRK  
 1872: 69 00        ADC  #$00
 1874: 00           BRK  
-1875: 14           ???  
-1876: B7           ???  
+1875: 14 B7        NOP  $B7,X
 1877: 1D 00 14     ORA  $1400,X
 187A: 00           BRK  
 187B: 00           BRK  
@@ -2633,10 +2209,8 @@
 1883: 40           RTI  
 1884: 00           BRK  
 1885: 55 B7        EOR  $B7,X
-1887: 17           ???  
-1888: 00           BRK  
-1889: 14           ???  
-188A: 00           BRK  
+1887: 17 00        SLO  $00,X
+1889: 14 00        NOP  $00,X
 188B: 00           BRK  
 188C: 69 00        ADC  #$00
 188E: 01 96        ORA  ($96,X)
@@ -2658,14 +2232,13 @@
 18A9: 90 1A        BCC  $18C5
 18AB: AA           TAX  
 18AC: A4 1A        LDY  $1A
-18AE: EB           ???  
-18AF: A4 1A        LDY  $1A
+18AE: EB A4        SBC  #$A4
+18B0: 1A           NOP  
 18B1: BE A4 05     LDX  $05A4,Y
 18B4: AA           TAX  
 18B5: 50 00        BVC  $18B7
 18B7: 55 B7        EOR  $B7,X
-18B9: 0B           ???  
-18BA: 00           BRK  
+18B9: 0B 00        ANC  #$00
 18BB: 55 00        EOR  $00,X
 18BD: 01 AA        ORA  ($AA,X)
 18BF: 40           RTI  
@@ -2700,7 +2273,7 @@
 18F3: 69 6A        ADC  #$6A
 18F5: 7D A9 6A     ADC  $6AA9,X
 18F8: 96 A9        STX  $A9,Y
-18FA: 1A           ???  
+18FA: 1A           NOP  
 18FB: AA           TAX  
 18FC: A4 05        LDY  $05
 18FE: AA           TAX  
@@ -2709,85 +2282,69 @@
 1903: 0E 00 14     ASL  $1400
 1906: 00           BRK  
 1907: 00           BRK  
-1908: 14           ???  
-1909: 00           BRK  
+1908: 14 00        NOP  $00,X
 190A: 00           BRK  
 190B: 69 00        ADC  #$00
 190D: 01 14        ORA  ($14,X)
 190F: 40           RTI  
 1910: 01 00        ORA  ($00,X)
 1912: 40           RTI  
-1913: B7           ???  
-1914: 16 00        ASL  $00,X
-1916: 14           ???  
-1917: 00           BRK  
+1913: B7 16        LAX  $16,Y
+1915: 00           BRK  
+1916: 14 00        NOP  $00,X
 1918: 00           BRK  
-1919: 14           ???  
-191A: 00           BRK  
+1919: 14 00        NOP  $00,X
 191B: 00           BRK  
 191C: 7D 00 01     ADC  $0100,X
-191F: D7           ???  
-1920: 40           RTI  
+191F: D7 40        DCP  $40,X
 1921: 05 69        ORA  $69
 1923: 50 04        BVC  $1929
-1925: 14           ???  
-1926: 10 04        BPL  $192C
-1928: 00           BRK  
+1925: 14 10        NOP  $10,X
+1927: 04 00        NOP  $00
 1929: 10 B7        BPL  $18E2
 192B: 10 00        BPL  $192D
-192D: 14           ???  
-192E: 00           BRK  
+192D: 14 00        NOP  $00,X
 192F: 00           BRK  
 1930: 7D 00 00     ADC  $0000,X
 1933: 7D 00 01     ADC  $0100,X
 1936: 7D 40 07     ADC  $0740,X
-1939: D7           ???  
-193A: D0 1F        BNE  $195B
-193C: 69 F4        ADC  #$F4
+1939: D7 D0        DCP  $D0,X
+193B: 1F 69 F4     SLO  $F469,X
 193E: 1D 14 74     ORA  $7414,X
 1941: 1D 00 74     ORA  $7400,X
-1944: 04           ???  
-1945: 00           BRK  
+1944: 04 00        NOP  $00
 1946: 10 B7        BPL  $18FF
-1948: 0A           ASL  
+1948: 0A           ASL  A
 1949: 00           BRK  
-194A: 14           ???  
-194B: 00           BRK  
+194A: 14 00        NOP  $00,X
 194C: 00           BRK  
 194D: 7D 00 00     ADC  $0000,X
 1950: 7D 00 00     ADC  $0000,X
 1953: 7D 00 01     ADC  $0100,X
 1956: 7D 40 07     ADC  $0740,X
-1959: D7           ???  
-195A: D0 1F        BNE  $197B
-195C: 69 F4        ADC  #$F4
+1959: D7 D0        DCP  $D0,X
+195B: 1F 69 F4     SLO  $F469,X
 195E: 1D 7D 74     ORA  $747D,X
 1961: 1D 14 74     ORA  $7414,X
 1964: 1D 00 74     ORA  $7400,X
-1967: 04           ???  
-1968: 00           BRK  
+1967: 04 00        NOP  $00
 1969: 10 B7        BPL  $1922
-196B: 04           ???  
-196C: 00           BRK  
-196D: 14           ???  
-196E: 00           BRK  
+196B: 04 00        NOP  $00
+196D: 14 00        NOP  $00,X
 196F: 00           BRK  
 1970: 7D 00 00     ADC  $0000,X
 1973: 7D 00 00     ADC  $0000,X
 1976: 7D 00 00     ADC  $0000,X
 1979: 7D 00 01     ADC  $0100,X
 197C: 7D 40 07     ADC  $0740,X
-197F: D7           ???  
-1980: D0 1F        BNE  $19A1
-1982: 69 F4        ADC  #$F4
+197F: D7 D0        DCP  $D0,X
+1981: 1F 69 F4     SLO  $F469,X
 1984: 7D D7 7D     ADC  $7DD7,X
-1987: 74           ???  
-1988: 7D 1D 74     ADC  $741D,X
-198B: 14           ???  
+1987: 74 7D        NOP  $7D,X
+1989: 1D 74 14     ORA  $1474,X
 198C: 1D 74 00     ORA  $0074,X
 198F: 1D 10 00     ORA  $0010,X
-1992: 04           ???  
-1993: B7           ???  
+1992: 04 B7        NOP  $B7
 1994: 0D 00 14     ORA  $1400
 1997: 00           BRK  
 1998: 00           BRK  
@@ -2798,8 +2355,7 @@
 19A0: 40           RTI  
 19A1: 00           BRK  
 19A2: 41 B7        EOR  ($B7,X)
-19A4: 17           ???  
-19A5: 00           BRK  
+19A4: 17 00        SLO  $00,X
 19A6: 55 00        EOR  $00,X
 19A8: 01 AA        ORA  ($AA,X)
 19AA: 40           RTI  
@@ -2811,8 +2367,8 @@
 19B4: 06 96        ASL  $96
 19B6: 90 01        BCC  $19B9
 19B8: 41 40        EOR  ($40,X)
-19BA: B7           ???  
-19BB: 10 00        BPL  $19BD
+19BA: B7 10        LAX  $10,Y
+19BC: 00           BRK  
 19BD: 55 00        EOR  $00,X
 19BF: 01 AA        ORA  ($AA,X)
 19C1: 40           RTI  
@@ -2823,8 +2379,7 @@
 19C9: 7D 54 1A     ADC  $1A54,X
 19CC: 96 A4        STX  $A4,Y
 19CE: 15 55        ORA  $55,X
-19D0: 54           ???  
-19D1: 1A           ???  
+19D0: 54 1A        NOP  $1A,X
 19D2: 96 A4        STX  $A4,Y
 19D4: 05 41        ORA  $41
 19D6: 50 B7        BVC  $198F
@@ -2841,13 +2396,11 @@
 19EB: 55 6A        EOR  $6A,X
 19ED: 55 A9        EOR  $A9,X
 19EF: 55 69        EOR  $69,X
-19F1: B7           ???  
-19F2: 04           ???  
+19F1: B7 04        LAX  $04,Y
 19F3: 55 6A        EOR  $6A,X
 19F5: 41 A9        EOR  ($A9,X)
 19F7: 15 00        ORA  $00,X
-19F9: 54           ???  
-19FA: 00           BRK  
+19F9: 54 00        NOP  $00,X
 19FB: 00           BRK  
 19FC: 00           BRK  
 19FD: 01 55        ORA  ($55,X)
@@ -2861,18 +2414,15 @@
 1A0B: 50 15        BVC  $1A22
 1A0D: 55 54        EOR  $54,X
 1A0F: 55 7D        EOR  $7D,X
-1A11: B7           ???  
-1A12: 04           ???  
+1A11: B7 04        LAX  $04,Y
 1A13: 55 6A        EOR  $6A,X
 1A15: 69 A9        ADC  #$A9
 1A17: 55 69        EOR  $69,X
-1A19: B7           ???  
-1A1A: 04           ???  
+1A19: B7 04        LAX  $04,Y
 1A1B: 55 6A        EOR  $6A,X
 1A1D: 41 A9        EOR  ($A9,X)
 1A1F: 15 00        ORA  $00,X
-1A21: 54           ???  
-1A22: B7           ???  
+1A21: 54 B7        NOP  $B7,X
 1A23: 0D 00 14     ORA  $1400
 1A26: 00           BRK  
 1A27: 00           BRK  
@@ -2883,8 +2433,7 @@
 1A2F: 40           RTI  
 1A30: 00           BRK  
 1A31: 41 B7        EOR  ($B7,X)
-1A33: 17           ???  
-1A34: 00           BRK  
+1A33: 17 00        SLO  $00,X
 1A35: 55 00        EOR  $00,X
 1A37: 01 AA        ORA  ($AA,X)
 1A39: 40           RTI  
@@ -2896,8 +2445,8 @@
 1A43: 05 55        ORA  $55
 1A45: 50 01        BVC  $1A48
 1A47: 41 40        EOR  ($40,X)
-1A49: B7           ???  
-1A4A: 10 00        BPL  $1A4C
+1A49: B7 10        LAX  $10,Y
+1A4B: 00           BRK  
 1A4C: 55 00        EOR  $00,X
 1A4E: 01 AA        ORA  ($AA,X)
 1A50: 40           RTI  
@@ -2907,13 +2456,13 @@
 1A56: 50 15        BVC  $1A6D
 1A58: 7D 54 1A     ADC  $1A54,X
 1A5B: 96 A4        STX  $A4,Y
-1A5D: 1A           ???  
+1A5D: 1A           NOP  
 1A5E: 96 A4        STX  $A4,Y
 1A60: 15 55        ORA  $55,X
-1A62: 54           ???  
-1A63: 05 41        ORA  $41
-1A65: 50 B7        BVC  $1A1E
-1A67: 09 00        ORA  #$00
+1A62: 54 05        NOP  $05,X
+1A64: 41 50        EOR  ($50,X)
+1A66: B7 09        LAX  $09,Y
+1A68: 00           BRK  
 1A69: 01 55        ORA  ($55,X)
 1A6B: 40           RTI  
 1A6C: 05 AA        ORA  $AA
@@ -2925,15 +2474,13 @@
 1A78: 55 7D        EOR  $7D,X
 1A7A: 55 6A        EOR  $6A,X
 1A7C: 55 A9        EOR  $A9,X
-1A7E: 6A           ROR  
+1A7E: 6A           ROR  A
 1A7F: 69 A9        ADC  #$A9
-1A81: B7           ???  
-1A82: 04           ???  
+1A81: B7 04        LAX  $04,Y
 1A83: 55 41        EOR  $41,X
 1A85: 55 15        EOR  $15,X
 1A87: 00           BRK  
-1A88: 54           ???  
-1A89: 00           BRK  
+1A88: 54 00        NOP  $00,X
 1A8A: 00           BRK  
 1A8B: 00           BRK  
 1A8C: 01 55        ORA  ($55,X)
@@ -2947,19 +2494,16 @@
 1A9A: 50 15        BVC  $1AB1
 1A9C: 55 54        EOR  $54,X
 1A9E: 55 7D        EOR  $7D,X
-1AA0: B7           ???  
-1AA1: 04           ???  
+1AA0: B7 04        LAX  $04,Y
 1AA2: 55 6A        EOR  $6A,X
 1AA4: 69 A9        ADC  #$A9
-1AA6: 6A           ROR  
+1AA6: 6A           ROR  A
 1AA7: 69 A9        ADC  #$A9
-1AA9: B7           ???  
-1AAA: 04           ???  
+1AA9: B7 04        LAX  $04,Y
 1AAB: 55 41        EOR  $41,X
 1AAD: 55 15        EOR  $15,X
 1AAF: 00           BRK  
-1AB0: 54           ???  
-1AB1: B7           ???  
+1AB0: 54 B7        NOP  $B7,X
 1AB2: 0D 00 14     ORA  $1400
 1AB5: 00           BRK  
 1AB6: 00           BRK  
@@ -2970,8 +2514,7 @@
 1ABE: 40           RTI  
 1ABF: 00           BRK  
 1AC0: 41 B7        EOR  ($B7,X)
-1AC2: 17           ???  
-1AC3: 00           BRK  
+1AC2: 17 00        SLO  $00,X
 1AC4: 55 00        EOR  $00,X
 1AC6: 01 AA        ORA  ($AA,X)
 1AC8: 40           RTI  
@@ -2983,8 +2526,8 @@
 1AD2: 06 96        ASL  $96
 1AD4: 90 01        BCC  $1AD7
 1AD6: 41 40        EOR  ($40,X)
-1AD8: B7           ???  
-1AD9: 10 00        BPL  $1ADB
+1AD8: B7 10        LAX  $10,Y
+1ADA: 00           BRK  
 1ADB: 55 00        EOR  $00,X
 1ADD: 01 AA        ORA  ($AA,X)
 1ADF: 40           RTI  
@@ -2994,9 +2537,9 @@
 1AE5: 50 15        BVC  $1AFC
 1AE7: 7D 54 15     ADC  $1554,X
 1AEA: 55 54        EOR  $54,X
-1AEC: 1A           ???  
+1AEC: 1A           NOP  
 1AED: 96 A4        STX  $A4,Y
-1AEF: 1A           ???  
+1AEF: 1A           NOP  
 1AF0: 96 A4        STX  $A4,Y
 1AF2: 05 41        ORA  $41
 1AF4: 50 B7        BVC  $1AAD
@@ -3010,16 +2553,14 @@
 1B03: 50 15        BVC  $1B1A
 1B05: 55 54        EOR  $54,X
 1B07: 55 7D        EOR  $7D,X
-1B09: B7           ???  
-1B0A: 05 55        ORA  $55
-1B0C: 69 55        ADC  #$55
-1B0E: 6A           ROR  
+1B09: B7 05        LAX  $05,Y
+1B0B: 55 69        EOR  $69,X
+1B0D: 55 6A        EOR  $6A,X
 1B0F: 55 A9        EOR  $A9,X
-1B11: 6A           ROR  
+1B11: 6A           ROR  A
 1B12: 41 A9        EOR  ($A9,X)
 1B14: 15 00        ORA  $00,X
-1B16: 54           ???  
-1B17: 00           BRK  
+1B16: 54 00        NOP  $00,X
 1B18: 00           BRK  
 1B19: 00           BRK  
 1B1A: 01 55        ORA  ($55,X)
@@ -3033,107 +2574,81 @@
 1B28: 50 15        BVC  $1B3F
 1B2A: 55 54        EOR  $54,X
 1B2C: 55 7D        EOR  $7D,X
-1B2E: B7           ???  
-1B2F: 05 55        ORA  $55
-1B31: 69 55        ADC  #$55
-1B33: 55 69        EOR  $69,X
-1B35: 55 6A        EOR  $6A,X
+1B2E: B7 05        LAX  $05,Y
+1B30: 55 69        EOR  $69,X
+1B32: 55 55        EOR  $55,X
+1B34: 69 55        ADC  #$55
+1B36: 6A           ROR  A
 1B37: 55 A9        EOR  $A9,X
-1B39: 6A           ROR  
+1B39: 6A           ROR  A
 1B3A: 41 A9        EOR  ($A9,X)
 1B3C: 15 00        ORA  $00,X
-1B3E: 54           ???  
-1B3F: B7           ???  
+1B3E: 54 B7        NOP  $B7,X
 1B40: 0D 00 14     ORA  $1400
 1B43: 00           BRK  
 1B44: 00           BRK  
-1B45: 14           ???  
-1B46: 00           BRK  
+1B45: 14 00        NOP  $00,X
 1B47: 01 69        ORA  ($69,X)
 1B49: 40           RTI  
 1B4A: 00           BRK  
-1B4B: 14           ???  
-1B4C: 00           BRK  
+1B4B: 14 00        NOP  $00,X
 1B4D: 00           BRK  
-1B4E: 14           ???  
-1B4F: B7           ???  
-1B50: 17           ???  
-1B51: 00           BRK  
-1B52: 14           ???  
-1B53: 00           BRK  
+1B4E: 14 B7        NOP  $B7,X
+1B50: 17 00        SLO  $00,X
+1B52: 14 00        NOP  $00,X
 1B54: 00           BRK  
-1B55: 14           ???  
-1B56: 00           BRK  
+1B55: 14 00        NOP  $00,X
 1B57: 00           BRK  
 1B58: 69 00        ADC  #$00
 1B5A: 05 BE        ORA  $BE
 1B5C: 50 00        BVC  $1B5E
 1B5E: 69 00        ADC  #$00
 1B60: 00           BRK  
-1B61: 14           ???  
-1B62: 00           BRK  
+1B61: 14 00        NOP  $00,X
 1B63: 00           BRK  
-1B64: 14           ???  
-1B65: B7           ???  
+1B64: 14 B7        NOP  $B7,X
 1B66: 11 00        ORA  ($00),Y
-1B68: 14           ???  
-1B69: 00           BRK  
+1B68: 14 00        NOP  $00,X
 1B6A: 00           BRK  
-1B6B: 14           ???  
-1B6C: 00           BRK  
+1B6B: 14 00        NOP  $00,X
 1B6D: 00           BRK  
-1B6E: 14           ???  
-1B6F: 00           BRK  
+1B6E: 14 00        NOP  $00,X
 1B70: 00           BRK  
 1B71: 69 00        ADC  #$00
 1B73: 15 BE        ORA  $BE,X
-1B75: 54           ???  
-1B76: 00           BRK  
+1B75: 54 00        NOP  $00,X
 1B77: 69 00        ADC  #$00
 1B79: 00           BRK  
-1B7A: 14           ???  
-1B7B: 00           BRK  
+1B7A: 14 00        NOP  $00,X
 1B7C: 00           BRK  
-1B7D: 14           ???  
-1B7E: 00           BRK  
+1B7D: 14 00        NOP  $00,X
 1B7F: 00           BRK  
-1B80: 14           ???  
-1B81: B7           ???  
+1B80: 14 B7        NOP  $B7,X
 1B82: 0E 00 14     ASL  $1400
 1B85: 00           BRK  
 1B86: 00           BRK  
-1B87: 14           ???  
-1B88: 00           BRK  
+1B87: 14 00        NOP  $00,X
 1B89: 00           BRK  
-1B8A: 14           ???  
-1B8B: 00           BRK  
+1B8A: 14 00        NOP  $00,X
 1B8C: 00           BRK  
 1B8D: 69 00        ADC  #$00
 1B8F: 15 BE        ORA  $BE,X
-1B91: 54           ???  
-1B92: 15 BE        ORA  $BE,X
-1B94: 54           ???  
-1B95: 00           BRK  
+1B91: 54 15        NOP  $15,X
+1B93: BE 54 00     LDX  $0054,Y
 1B96: 69 00        ADC  #$00
 1B98: 00           BRK  
-1B99: 14           ???  
-1B9A: 00           BRK  
+1B99: 14 00        NOP  $00,X
 1B9B: 00           BRK  
-1B9C: 14           ???  
-1B9D: 00           BRK  
+1B9C: 14 00        NOP  $00,X
 1B9E: 00           BRK  
-1B9F: 14           ???  
-1BA0: B7           ???  
+1B9F: 14 B7        NOP  $B7,X
 1BA1: 08           PHP  
 1BA2: 00           BRK  
-1BA3: 14           ???  
-1BA4: 00           BRK  
+1BA3: 14 00        NOP  $00,X
 1BA5: 00           BRK  
-1BA6: 14           ???  
-1BA7: 00           BRK  
+1BA6: 14 00        NOP  $00,X
 1BA8: 00           BRK  
-1BA9: 14           ???  
-1BAA: 00           BRK  
+1BA9: 14 00        NOP  $00,X
 1BAB: 00           BRK  
 1BAC: 55 00        EOR  $00,X
 1BAE: 01 AA        ORA  ($AA,X)
@@ -3146,22 +2661,18 @@
 1BBA: 00           BRK  
 1BBB: 55 00        EOR  $00,X
 1BBD: 00           BRK  
-1BBE: 14           ???  
-1BBF: 00           BRK  
+1BBE: 14 00        NOP  $00,X
 1BC0: 00           BRK  
-1BC1: 14           ???  
-1BC2: 00           BRK  
+1BC1: 14 00        NOP  $00,X
 1BC3: 00           BRK  
-1BC4: 14           ???  
-1BC5: B7           ???  
+1BC4: 14 B7        NOP  $B7,X
 1BC6: 11 00        ORA  ($00),Y
 1BC8: 55 00        EOR  $00,X
 1BCA: 00           BRK  
 1BCB: 7D 00 00     ADC  $0000,X
 1BCE: 55 00        EOR  $00,X
 1BD0: 00           BRK  
-1BD1: 14           ???  
-1BD2: B7           ???  
+1BD1: 14 B7        NOP  $B7,X
 1BD3: 19 00 01     ORA  $0100,Y
 1BD6: 00           BRK  
 1BD7: 40           RTI  
@@ -3174,8 +2685,7 @@
 1BE1: 00           BRK  
 1BE2: 55 B7        EOR  $B7,X
 1BE4: 16 00        ASL  $00,X
-1BE6: 04           ???  
-1BE7: 00           BRK  
+1BE6: 04 00        NOP  $00
 1BE8: 10 05        BPL  $1BEF
 1BEA: 00           BRK  
 1BEB: 50 06        BVC  $1BF3
@@ -3185,23 +2695,20 @@
 1BF3: 55 40        EOR  $40,X
 1BF5: 00           BRK  
 1BF6: 55 B7        EOR  $B7,X
-1BF8: 13           ???  
-1BF9: 00           BRK  
+1BF8: 13 00        SLO  ($00),Y
 1BFA: 10 00        BPL  $1BFC
-1BFC: 04           ???  
-1BFD: 10 00        BPL  $1BFF
-1BFF: 04           ???  
-1C00: 15 00        ORA  $00,X
-1C02: 54           ???  
-1C03: 1A           ???  
+1BFC: 04 10        NOP  $10
+1BFE: 00           BRK  
+1BFF: 04 15        NOP  $15
+1C01: 00           BRK  
+1C02: 54 1A        NOP  $1A,X
 1C04: 55 A4        EOR  $A4,X
 1C06: 16 BE        ASL  $BE,X
 1C08: 94 05        STY  $05,X
 1C0A: 55 50        EOR  $50,X
 1C0C: 01 55        ORA  ($55,X)
 1C0E: 40           RTI  
-1C0F: B7           ???  
-1C10: 0F           ???  
+1C0F: B7 0F        LAX  $0F,Y
 1C11: 00           BRK  
 1C12: 50 00        BVC  $1C14
 1C14: 05 50        ORA  $50
@@ -3214,14 +2721,13 @@
 1C20: A9 5A        LDA  #$5A
 1C22: BE A5 15     LDX  $15A5,Y
 1C25: AA           TAX  
-1C26: 54           ???  
-1C27: 05 55        ORA  $55
-1C29: 50 00        BVC  $1C2B
+1C26: 54 05        NOP  $05,X
+1C28: 55 50        EOR  $50,X
+1C2A: 00           BRK  
 1C2B: 55 B7        EOR  $B7,X
-1C2D: 1A           ???  
+1C2D: 1A           NOP  
 1C2E: 00           BRK  
-1C2F: 14           ???  
-1C30: 00           BRK  
+1C2F: 14 00        NOP  $00,X
 1C31: 00           BRK  
 1C32: 69 00        ADC  #$00
 1C34: 00           BRK  
@@ -3236,10 +2742,8 @@
 1C43: 40           RTI  
 1C44: 00           BRK  
 1C45: 55 B7        EOR  $B7,X
-1C47: 17           ???  
-1C48: 00           BRK  
-1C49: 14           ???  
-1C4A: 00           BRK  
+1C47: 17 00        SLO  $00,X
+1C49: 14 00        NOP  $00,X
 1C4B: 00           BRK  
 1C4C: 69 00        ADC  #$00
 1C4E: 01 96        ORA  ($96,X)
@@ -3252,8 +2756,7 @@
 1C5A: 00           BRK  
 1C5B: 55 B7        EOR  $B7,X
 1C5D: 11 00        ORA  ($00),Y
-1C5F: 14           ???  
-1C60: 00           BRK  
+1C5F: 14 00        NOP  $00,X
 1C61: 00           BRK  
 1C62: 69 00        ADC  #$00
 1C64: 01 96        ORA  ($96,X)
@@ -3261,7 +2764,7 @@
 1C67: 06 AA        ASL  $AA
 1C69: 90 1A        BCC  $1C85
 1C6B: 96 A4        STX  $A4,Y
-1C6D: 1A           ???  
+1C6D: 1A           NOP  
 1C6E: 7D A4 1A     ADC  $1AA4,X
 1C71: 96 A4        STX  $A4,Y
 1C73: 05 AA        ORA  $AA
@@ -3276,17 +2779,15 @@
 1C84: AA           TAX  
 1C85: A4 6A        LDY  $6A
 1C87: 96 A9        STX  $A9,Y
-1C89: 6A           ROR  
+1C89: 6A           ROR  A
 1C8A: 7D A9 6A     ADC  $6AA9,X
 1C8D: 96 A9        STX  $A9,Y
 1C8F: 16 AA        ASL  $AA,X
 1C91: 94 01        STY  $01,X
 1C93: 55 40        EOR  $40,X
-1C95: B7           ???  
-1C96: 13           ???  
+1C95: B7 13        LAX  $13,Y
 1C97: 00           BRK  
-1C98: 14           ???  
-1C99: 00           BRK  
+1C98: 14 00        NOP  $00,X
 1C9A: 00           BRK  
 1C9B: 55 00        EOR  $00,X
 1C9D: 01 A6        ORA  ($A6,X)
@@ -3295,7 +2796,7 @@
 1CA2: 40           RTI  
 1CA3: 00           BRK  
 1CA4: 55 B7        EOR  $B7,X
-1CA6: 1A           ???  
+1CA6: 1A           NOP  
 1CA7: 00           BRK  
 1CA8: 55 00        EOR  $00,X
 1CAA: 01 96        ORA  ($96,X)
@@ -3307,64 +2808,58 @@
 1CB4: AA           TAX  
 1CB5: 50 00        BVC  $1CB7
 1CB7: 55 B7        EOR  $B7,X
-1CB9: 14           ???  
-1CBA: 00           BRK  
-1CBB: 14           ???  
-1CBC: 00           BRK  
+1CB9: 14 00        NOP  $00,X
+1CBB: 14 00        NOP  $00,X
 1CBD: 01 55        ORA  ($55,X)
 1CBF: 40           RTI  
 1CC0: 06 55        ASL  $55
 1CC2: 90 1A        BCC  $1CDE
 1CC4: 66 64        ROR  $64
-1CC6: 1A           ???  
+1CC6: 1A           NOP  
 1CC7: A6 A4        LDX  $A4
-1CC9: 1A           ???  
+1CC9: 1A           NOP  
 1CCA: AA           TAX  
 1CCB: A4 05        LDY  $05
 1CCD: AA           TAX  
 1CCE: 50 00        BVC  $1CD0
 1CD0: 55 B7        EOR  $B7,X
 1CD2: 11 00        ORA  ($00),Y
-1CD4: 14           ???  
-1CD5: 00           BRK  
+1CD4: 14 00        NOP  $00,X
 1CD6: 01 55        ORA  ($55,X)
 1CD8: 40           RTI  
 1CD9: 05 6A        ORA  $6A
 1CDB: 50 1A        BVC  $1CF7
 1CDD: 59 A4 69     EOR  $69A4,Y
 1CE0: A6 69        LDX  $69
-1CE2: 6A           ROR  
+1CE2: 6A           ROR  A
 1CE3: A6 A9        LDX  $A9
-1CE5: 6A           ROR  
+1CE5: 6A           ROR  A
 1CE6: AA           TAX  
 1CE7: A9 16        LDA  #$16
 1CE9: AA           TAX  
 1CEA: 94 01        STY  $01,X
 1CEC: 55 40        EOR  $40,X
-1CEE: B7           ???  
-1CEF: 0D 00 14     ORA  $1400
-1CF2: 00           BRK  
+1CEE: B7 0D        LAX  $0D,Y
+1CF0: 00           BRK  
+1CF1: 14 00        NOP  $00,X
 1CF3: 01 55        ORA  ($55,X)
 1CF5: 40           RTI  
 1CF6: 05 9A        ORA  $9A
 1CF8: 50 19        BVC  $1D13
-1CFA: 6A           ROR  
-1CFB: 64           ???  
-1CFC: 1A           ???  
+1CFA: 6A           ROR  A
+1CFB: 64 1A        NOP  $1A
 1CFD: 59 A4 69     EOR  $69A4,Y
 1D00: 96 69        STX  $69,Y
-1D02: 6A           ROR  
+1D02: 6A           ROR  A
 1D03: A6 99        LDX  $99
-1D05: 6A           ROR  
+1D05: 6A           ROR  A
 1D06: A6 A9        LDX  $A9
 1D08: 16 AA        ASL  $AA,X
 1D0A: 94 01        STY  $01,X
 1D0C: 55 40        EOR  $40,X
-1D0E: B7           ???  
-1D0F: 10 00        BPL  $1D11
-1D11: 3C           ???  
-1D12: 00           BRK  
-1D13: 00           BRK  
+1D0E: B7 10        LAX  $10,Y
+1D10: 00           BRK  
+1D11: 3C 00 00     NOP  $0000,X
 1D14: 55 00        EOR  $00,X
 1D16: 01 AA        ORA  ($AA,X)
 1D18: 40           RTI  
@@ -3395,7 +2890,7 @@
 1D44: 50 19        BVC  $1D5F
 1D46: 75 64        ADC  $64,X
 1D48: 19 96 64     ORA  $6496,Y
-1D4B: 6A           ROR  
+1D4B: 6A           ROR  A
 1D4C: 9A           TXS  
 1D4D: A9 5A        LDA  #$5A
 1D4F: AA           TAX  
@@ -3403,8 +2898,7 @@
 1D52: AA           TAX  
 1D53: 50 00        BVC  $1D55
 1D55: 55 B7        EOR  $B7,X
-1D57: 13           ???  
-1D58: 00           BRK  
+1D57: 13 00        SLO  ($00),Y
 1D59: 05 FF        ORA  $FF
 1D5B: 50 19        BVC  $1D76
 1D5D: 7D 64 1A     ADC  $1A64,X
@@ -3417,31 +2911,25 @@
 1D6C: AA           TAX  
 1D6D: 94 01        STY  $01,X
 1D6F: 55 40        EOR  $40,X
-1D71: B7           ???  
-1D72: 04           ???  
+1D71: B7 04        LAX  $04,Y
 1D73: 00           BRK  
-1D74: 80           ???  
-1D75: 00           BRK  
-1D76: 02           ???  
+1D74: 80 00        NOP  #$00
+1D76: 02           JAM  
 1D77: E0 00        CPX  #$00
-1D79: 02           ???  
+1D79: 02           JAM  
 1D7A: E0 00        CPX  #$00
-1D7C: 0B           ???  
-1D7D: FA           ???  
+1D7C: 0B FA        ANC  #$FA
 1D7E: 08           PHP  
-1D7F: B7           ???  
-1D80: 04           ???  
+1D7F: B7 04        LAX  $04,Y
 1D81: 00           BRK  
 1D82: 20 00 00     JSR  $0000
 1D85: B8           CLV  
 1D86: 00           BRK  
-1D87: 02           ???  
-1D88: FA           ???  
+1D87: 02           JAM  
+1D88: FA           NOP  
 1D89: 00           BRK  
-1D8A: 02           ???  
-1D8B: FB           ???  
-1D8C: 80           ???  
-1D8D: 02           ???  
+1D8A: 02           JAM  
+1D8B: FB 80 02     ISB  $0280,Y
 1D8E: 00           BRK  
 1D8F: 00           BRK  
 1D90: 00           BRK  
@@ -3449,34 +2937,26 @@
 1D93: 00           BRK  
 1D94: BA           TSX  
 1D95: E0 00        CPX  #$00
-1D97: BB           ???  
-1D98: 80           ???  
-1D99: 02           ???  
-1D9A: FB           ???  
-1D9B: 80           ???  
-1D9C: 0A           ASL  
-1D9D: 80           ???  
-1D9E: A0 02        LDY  #$02
-1DA0: E2           ???  
-1DA1: E0 00        CPX  #$00
+1D97: BB 80 02     LAS  $0280,Y
+1D9A: FB 80 0A     ISB  $0A80,Y
+1D9D: 80 A0        NOP  #$A0
+1D9F: 02           JAM  
+1DA0: E2 E0        NOP  #$E0
+1DA2: 00           BRK  
 1DA3: BA           TSX  
 1DA4: E0 00        CPX  #$00
-1DA6: BB           ???  
-1DA7: 80           ???  
-1DA8: 00           BRK  
+1DA6: BB 80 00     LAS  $0080,Y
 1DA9: AA           TAX  
 1DAA: 00           BRK  
-1DAB: 0A           ASL  
-1DAC: 80           ???  
-1DAD: A8           TAY  
-1DAE: 22           ???  
-1DAF: E2           ???  
-1DB0: E0 00        CPX  #$00
+1DAB: 0A           ASL  A
+1DAC: 80 A8        NOP  #$A8
+1DAE: 22           JAM  
+1DAF: E2 E0        NOP  #$E0
+1DB1: 00           BRK  
 1DB2: A2 E0        LDX  #$E0
 1DB4: 00           BRK  
 1DB5: B8           CLV  
-1DB6: 80           ???  
-1DB7: 00           BRK  
+1DB6: 80 00        NOP  #$00
 1DB8: BE 00 0A     LDX  $0A00,Y
 1DBB: A0 20        LDY  #$20
 1DBD: 28           PLP  
@@ -3489,25 +2969,24 @@
 1DCA: 20 28 28     JSR  $2828
 1DCD: A0 08        LDY  #$08
 1DCF: 20 B8 08     JSR  $08B8
-1DD2: 22           ???  
+1DD2: 22           JAM  
 1DD3: FE 00 02     INC  $0200,X
 1DD6: FE 00 08     INC  $0800,X
 1DD9: 8A           TXA  
 1DDA: 20 20 28     JSR  $2820
 1DDD: 08           PHP  
 1DDE: 20 BE 08     JSR  $08BE
-1DE1: 22           ???  
+1DE1: 22           JAM  
 1DE2: F8           SED  
 1DE3: 00           BRK  
-1DE4: 02           ???  
+1DE4: 02           JAM  
 1DE5: FE 00 08     INC  $0800,X
-1DE8: 02           ???  
-1DE9: 80           ???  
-1DEA: 22           ???  
+1DE8: 02           JAM  
+1DE9: 80 22        NOP  #$22
 1DEB: A8           TAY  
 1DEC: 08           PHP  
 1DED: 20 BE 08     JSR  $08BE
-1DF0: 22           ???  
+1DF0: 22           JAM  
 1DF1: F8           SED  
 1DF2: 08           PHP  
 1DF3: 20 BE 08     JSR  $08BE
@@ -3520,13 +2999,12 @@
 1E03: BA           TSX  
 1E04: 08           PHP  
 1E05: 00           BRK  
-1E06: 82           ???  
-1E07: 20 02 AB     JSR  $AB02
-1E0A: A8           TAY  
-1E0B: 0B           ???  
-1E0C: BF           ???  
+1E06: 82 20        NOP  #$20
+1E08: 02           JAM  
+1E09: AB A8        LAX  #$A8
+1E0B: 0B BF        ANC  #$BF
 1E0D: 88           DEY  
-1E0E: 02           ???  
+1E0E: 02           JAM  
 1E0F: BA           TSX  
 1E10: 00           BRK  
 1E11: 20 AA 08     JSR  $08AA
@@ -3534,12 +3012,12 @@
 1E15: 20 A0 00     JSR  $00A0
 1E18: BA           TSX  
 1E19: F8           SED  
-1E1A: 02           ???  
+1E1A: 02           JAM  
 1E1B: A2 A8        LDX  #$A8
-1E1D: 02           ???  
+1E1D: 02           JAM  
 1E1E: 08           PHP  
 1E1F: 08           PHP  
-1E20: 02           ???  
+1E20: 02           JAM  
 1E21: AE 00 00     LDX  $0000
 1E24: 00           BRK  
 1E25: 20 00 08     JSR  $0800
@@ -3549,12 +3027,12 @@
 1E30: EE 08 00     INC  $0008
 1E33: A8           TAY  
 1E34: 00           BRK  
-1E35: 02           ???  
+1E35: 02           JAM  
 1E36: FE 00 00     INC  $0000,X
 1E39: AE 08 02     LDX  $0208
 1E3C: E8           INX  
 1E3D: 08           PHP  
-1E3E: 02           ???  
+1E3E: 02           JAM  
 1E3F: AA           TAX  
 1E40: 08           PHP  
 1E41: 00           BRK  
@@ -3569,105 +3047,80 @@
 1E4D: 00           BRK  
 1E4E: AA           TAX  
 1E4F: 08           PHP  
-1E50: B7           ???  
-1E51: 10 00        BPL  $1E53
-1E53: 3C           ???  
-1E54: 00           BRK  
-1E55: 00           BRK  
-1E56: 3C           ???  
-1E57: B7           ???  
-1E58: 20 00 28     JSR  $2800
+1E50: B7 10        LAX  $10,Y
+1E52: 00           BRK  
+1E53: 3C 00 00     NOP  $0000,X
+1E56: 3C B7 20     NOP  $20B7,X
+1E59: 00           BRK  
+1E5A: 28           PLP  
 1E5B: 00           BRK  
 1E5C: 00           BRK  
 1E5D: BE 00 00     LDX  $0000,Y
 1E60: BE 00 00     LDX  $0000,Y
 1E63: 28           PLP  
-1E64: B7           ???  
-1E65: 1A           ???  
+1E64: B7 1A        LAX  $1A,Y
 1E66: 00           BRK  
 1E67: 28           PLP  
 1E68: 00           BRK  
 1E69: 00           BRK  
 1E6A: BE 00 02     LDX  $0200,Y
-1E6D: FF           ???  
-1E6E: 80           ???  
-1E6F: 02           ???  
-1E70: FF           ???  
-1E71: 80           ???  
-1E72: 00           BRK  
+1E6D: FF 80 02     ISB  $0280,X
+1E70: FF 80 00     ISB  $0080,X
 1E73: BE 00 00     LDX  $0000,Y
 1E76: 28           PLP  
-1E77: B7           ???  
-1E78: 14           ???  
+1E77: B7 14        LAX  $14,Y
 1E79: 00           BRK  
 1E7A: 28           PLP  
 1E7B: 00           BRK  
-1E7C: 02           ???  
+1E7C: 02           JAM  
 1E7D: AA           TAX  
 1E7E: 00           BRK  
-1E7F: 02           ???  
+1E7F: 02           JAM  
 1E80: BE 80 0A     LDX  $0A80,Y
-1E83: FF           ???  
-1E84: A0 0A        LDY  #$0A
-1E86: FF           ???  
-1E87: A0 02        LDY  #$02
+1E83: FF A0 0A     ISB  $0AA0,X
+1E86: FF A0 02     ISB  $02A0,X
 1E89: BE 80 00     LDX  $0080,Y
 1E8C: AA           TAX  
-1E8D: 80           ???  
-1E8E: 00           BRK  
+1E8D: 80 00        NOP  #$00
 1E8F: 28           PLP  
-1E90: B7           ???  
-1E91: 0E 00 A8     ASL  $A800
+1E90: B7 0E        LAX  $0E,Y
+1E92: 00           BRK  
+1E93: A8           TAY  
 1E94: 00           BRK  
-1E95: 02           ???  
+1E95: 02           JAM  
 1E96: AA           TAX  
-1E97: 80           ???  
-1E98: 0A           ASL  
-1E99: BB           ???  
-1E9A: A0 0A        LDY  #$0A
+1E97: 80 0A        NOP  #$0A
+1E99: BB A0 0A     LAS  $0AA0,Y
 1E9C: FE E8 2A     INC  $2AE8,X
-1E9F: FF           ???  
-1EA0: E8           INX  
-1EA1: 2B           ???  
-1EA2: FF           ???  
-1EA3: A8           TAY  
-1EA4: 2A           ROL  
-1EA5: BF           ???  
-1EA6: A0 0A        LDY  #$0A
+1E9F: FF E8 2B     ISB  $2BE8,X
+1EA2: FF A8 2A     ISB  $2AA8,X
+1EA5: BF A0 0A     LAX  $0AA0,Y
 1EA8: BA           TSX  
 1EA9: E0 02        CPX  #$02
 1EAB: AA           TAX  
-1EAC: 80           ???  
-1EAD: 00           BRK  
-1EAE: 2A           ROL  
-1EAF: B7           ???  
-1EB0: 0B           ???  
+1EAC: 80 00        NOP  #$00
+1EAE: 2A           ROL  A
+1EAF: B7 0B        LAX  $0B,Y
 1EB1: 00           BRK  
 1EB2: AA           TAX  
 1EB3: 00           BRK  
-1EB4: 02           ???  
+1EB4: 02           JAM  
 1EB5: BA           TSX  
-1EB6: 80           ???  
-1EB7: 0A           ASL  
-1EB8: FB           ???  
-1EB9: E0 2B        CPX  #$2B
+1EB6: 80 0A        NOP  #$0A
+1EB8: FB E0 2B     ISB  $2BE0,Y
 1EBB: CC E8 2F     CPY  $2FE8
 1EBE: 00           BRK  
 1EBF: E8           INX  
-1EC0: 2B           ???  
-1EC1: C0 F8        CPY  #$F8
-1EC3: 2A           ROL  
-1EC4: F3           ???  
-1EC5: E8           INX  
-1EC6: 0A           ASL  
-1EC7: FF           ???  
-1EC8: E0 02        CPX  #$02
+1EC0: 2B C0        ANC  #$C0
+1EC2: F8           SED  
+1EC3: 2A           ROL  A
+1EC4: F3 E8        ISB  ($E8),Y
+1EC6: 0A           ASL  A
+1EC7: FF E0 02     ISB  $02E0,X
 1ECA: BA           TSX  
-1ECB: 80           ???  
-1ECC: 00           BRK  
+1ECB: 80 00        NOP  #$00
 1ECD: AA           TAX  
-1ECE: B7           ???  
-1ECF: 0A           ASL  
+1ECE: B7 0A        LAX  $0A,Y
 1ED0: 00           BRK  
 1ED1: 08           PHP  
 1ED2: 08           PHP  
@@ -3675,22 +3128,17 @@
 1ED4: 10 80        BPL  $1E56
 1ED6: 90 01        BCC  $1ED9
 1ED8: 3D C8 88     AND  $88C8,X
-1EDB: C3           ???  
-1EDC: 80           ???  
-1EDD: 0F           ???  
-1EDE: 00           BRK  
-1EDF: C9 07        CMP  #$07
-1EE1: 00           BRK  
+1EDB: C3 80        DCP  ($80,X)
+1EDD: 0F 00 C9     SLO  $C900
+1EE0: 07 00        SLO  $00
 1EE2: D0 23        BNE  $1F07
-1EE4: 03           ???  
-1EE5: E0 00        CPX  #$00
+1EE4: 03 E0        SLO  ($E0,X)
+1EE6: 00           BRK  
 1EE7: B1 C2        LDA  ($C2),Y
 1EE9: 18           CLC  
-1EEA: 0C           ???  
-1EEB: 20 00 82     JSR  $8200
-1EEE: 00           BRK  
-1EEF: 04           ???  
-1EF0: 00           BRK  
+1EEA: 0C 20 00     NOP  $0020
+1EED: 82 00        NOP  #$00
+1EEF: 04 00        NOP  $00
 1EF1: 10 00        BPL  $1EF3
 1EF3: 10 00        BPL  $1EF5
 1EF5: 00           BRK  
@@ -3701,27 +3149,19 @@
 1EFD: 01 54        ORA  ($54,X)
 1EFF: 00           BRK  
 1F00: 24 21        BIT  $21
-1F02: 7C           ???  
-1F03: 05 00        ORA  $00
-1F05: FF           ???  
-1F06: 00           BRK  
-1F07: 00           BRK  
-1F08: FF           ???  
-1F09: 00           BRK  
-1F0A: 80           ???  
-1F0B: 1C           ???  
-1F0C: 08           PHP  
-1F0D: 00           BRK  
+1F02: 7C 05 00     NOP  $0005,X
+1F05: FF 00 00     ISB  $0000,X
+1F08: FF 00 80     ISB  $8000,X
+1F0B: 1C 08 00     NOP  $0008,X
 1F0E: 10 40        BPL  $1F50
 1F10: 00           BRK  
-1F11: 80           ???  
-1F12: 40           RTI  
+1F11: 80 40        NOP  #$40
 1F13: 60           RTS  
 1F14: 00           BRK  
 1F15: 08           PHP  
 1F16: 05 82        ORA  $82
-1F18: 04           ???  
-1F19: 11 00        ORA  ($00),Y
+1F18: 04 11        NOP  $11
+1F1A: 00           BRK  
 1F1B: 01 00        ORA  ($00,X)
 1F1D: 81 00        STA  ($00,X)
 1F1F: 40           RTI  
@@ -3736,21 +3176,19 @@
 1F2C: BE 80 02     LDX  $0280,Y
 1F2F: BE 80 00     LDX  $0080,Y
 1F32: AA           TAX  
-1F33: 02           ???  
+1F33: 02           JAM  
 1F34: 00           BRK  
 1F35: 18           CLC  
 1F36: 00           BRK  
 1F37: 00           BRK  
 1F38: 10 40        BPL  $1F7A
 1F3A: 00           BRK  
-1F3B: 80           ???  
-1F3C: 40           RTI  
+1F3B: 80 40        NOP  #$40
 1F3D: 00           BRK  
 1F3E: 00           BRK  
-1F3F: 02           ???  
+1F3F: 02           JAM  
 1F40: 01 82        ORA  ($82,X)
-1F42: B7           ???  
-1F43: 04           ???  
+1F42: B7 04        LAX  $04,Y
 1F44: 00           BRK  
 1F45: 40           RTI  
 1F46: 00           BRK  
@@ -3758,17 +3196,14 @@
 1F48: 00           BRK  
 1F49: AA           TAX  
 1F4A: 00           BRK  
-1F4B: 02           ???  
+1F4B: 02           JAM  
 1F4C: BA           TSX  
 1F4D: 81 16        STA  ($16,X)
-1F4F: FF           ???  
-1F50: A0 0A        LDY  #$0A
-1F52: C3           ???  
-1F53: A0 0B        LDY  #$0B
-1F55: C3           ???  
+1F4F: FF A0 0A     ISB  $0AA0,X
+1F52: C3 A0        DCP  ($A0,X)
+1F54: 0B C3        ANC  #$C3
 1F56: E0 0A        CPX  #$0A
-1F58: FF           ???  
-1F59: A0 02        LDY  #$02
+1F58: FF A0 02     ISB  $02A0,X
 1F5B: AE 80 00     LDX  $0080
 1F5E: 9A           TXS  
 1F5F: 00           BRK  
@@ -3777,8 +3212,7 @@
 1F63: 00           BRK  
 1F64: 00           BRK  
 1F65: 40           RTI  
-1F66: B7           ???  
-1F67: 07           ???  
+1F66: B7 07        LAX  $07,Y
 1F68: 00           BRK  
 1F69: 10 00        BPL  $1F6B
 1F6B: 01 21        ORA  ($21,X)
@@ -3786,17 +3220,14 @@
 1F6E: 00           BRK  
 1F6F: BA           TSX  
 1F70: 10 52        BPL  $1FC4
-1F72: C3           ???  
-1F73: 80           ???  
+1F72: C3 80        DCP  ($80,X)
 1F74: 01 C0        ORA  ($C0,X)
 1F76: E0 12        CPX  #$12
-1F78: CF           ???  
-1F79: 84 02        STY  $02
-1F7B: FA           ???  
+1F78: CF 84 02     DCP  $0284
+1F7B: FA           NOP  
 1F7C: 00           BRK  
-1F7D: 04           ???  
-1F7E: A0 10        LDY  #$10
-1F80: 00           BRK  
+1F7D: 04 A0        NOP  $A0
+1F7F: 10 00        BPL  $1F81
 1F81: 41 00        EOR  ($00,X)
 1F83: 00           BRK  
 1F84: 10 00        BPL  $1F86
@@ -3807,26 +3238,23 @@
 1F8B: 40           RTI  
 1F8C: 00           BRK  
 1F8D: 10 00        BPL  $1F8F
-1F8F: 04           ???  
-1F90: 21 00        AND  ($00,X)
-1F92: 02           ???  
-1F93: 0A           ASL  
-1F94: 04           ???  
-1F95: 00           BRK  
-1F96: CF           ???  
-1F97: 20 4B 00     JSR  $004B
+1F8F: 04 21        NOP  $21
+1F91: 00           BRK  
+1F92: 02           JAM  
+1F93: 0A           ASL  A
+1F94: 04 00        NOP  $00
+1F96: CF 20 4B     DCP  $4B20
+1F99: 00           BRK  
 1F9A: C0 04        CPY  #$04
 1F9C: 00           BRK  
 1F9D: 38           SEC  
-1F9E: 4B           ???  
-1F9F: 00           BRK  
+1F9E: 4B 00        ALR  #$00
 1FA0: 01 00        ORA  ($00,X)
 1FA2: 00           BRK  
 1FA3: E0 0B        CPX  #$0B
 1FA5: 38           SEC  
-1FA6: 80           ???  
-1FA7: 10 A0        BPL  $1F49
-1FA9: 04           ???  
+1FA6: 80 10        NOP  #$10
+1FA8: A0 04        LDY  #$04
 1FAA: 00           BRK  
 1FAB: 41 00        EOR  ($00,X)
 1FAD: 00           BRK  
@@ -3838,40 +3266,34 @@
 1FB6: 08           PHP  
 1FB7: 08           PHP  
 1FB8: 81 03        STA  ($03,X)
-1FBA: 0C           ???  
-1FBB: 08           PHP  
-1FBC: 00           BRK  
+1FBA: 0C 08 00     NOP  $0008
 1FBD: 00           BRK  
 1FBE: 30 20        BMI  $1FE0
 1FC0: 00           BRK  
 1FC1: 00           BRK  
 1FC2: 10 00        BPL  $1FC4
 1FC4: 0E 2C B7     ASL  $B72C
-1FC7: 04           ???  
-1FC8: 00           BRK  
+1FC7: 04 00        NOP  $00
 1FC9: 38           SEC  
-1FCA: 0C           ???  
-1FCB: 0C           ???  
-1FCC: C0 20        CPY  #$20
-1FCE: 08           PHP  
-1FCF: 20 40 A0     JSR  $A040
-1FD2: 01 00        ORA  ($00,X)
+1FCA: 0C 0C C0     NOP  $C00C
+1FCD: 20 08 20     JSR  $2008
+1FD0: 40           RTI  
+1FD1: A0 01        LDY  #$01
+1FD3: 00           BRK  
 1FD4: 41 00        EOR  ($00,X)
 1FD6: 00           BRK  
 1FD7: 10 00        BPL  $1FD9
 1FD9: 00           BRK  
-1FDA: 04           ???  
-1FDB: 40           RTI  
+1FDA: 04 40        NOP  $40
 1FDC: 18           CLC  
 1FDD: 08           PHP  
 1FDE: 01 B7        ORA  ($B7,X)
 1FE0: 05 00        ORA  $00
 1FE2: 08           PHP  
 1FE3: 40           RTI  
-1FE4: B7           ???  
-1FE5: 04           ???  
+1FE4: B7 04        LAX  $04,Y
 1FE6: 00           BRK  
-1FE7: 02           ???  
+1FE7: 02           JAM  
 1FE8: 20 00 00     JSR  $0000
 1FEB: 40           RTI  
 1FEC: 00           BRK  
@@ -3882,25 +3304,21 @@
 1FF4: 40           RTI  
 1FF5: 01 04        ORA  ($04,X)
 1FF7: 01 10        ORA  ($10,X)
-1FF9: B7           ???  
-1FFA: 04           ???  
+1FF9: B7 04        LAX  $04,Y
 1FFB: 00           BRK  
 1FFC: 10 04        BPL  $2002
-1FFE: B7           ???  
-1FFF: 06 00        ASL  $00
+1FFE: B7 06        LAX  $06,Y
+2000: 00           BRK  
 2001: 01 B7        ORA  ($B7,X)
 2003: 09 00        ORA  #$00
 2005: 40           RTI  
-2006: B7           ???  
-2007: 04           ???  
+2006: B7 04        LAX  $04,Y
 2008: 00           BRK  
 2009: 01 B7        ORA  ($B7,X)
 200B: 06 00        ASL  $00
 200D: 40           RTI  
-200E: 04           ???  
-200F: 04           ???  
-2010: B7           ???  
-2011: 13           ???  
+200E: 04 04        NOP  $04
+2010: B7 13        LAX  $13,Y
 2012: 00           BRK  
 2013: 28           PLP  
 2014: 00           BRK  
@@ -3908,133 +3326,94 @@
 2016: BE 00 00     LDX  $0000,Y
 2019: BE 00 00     LDX  $0000,Y
 201C: 28           PLP  
-201D: B7           ???  
-201E: 1A           ???  
+201D: B7 1A        LAX  $1A,Y
 201F: 00           BRK  
 2020: 28           PLP  
 2021: 00           BRK  
 2022: 00           BRK  
 2023: AA           TAX  
 2024: 00           BRK  
-2025: 02           ???  
+2025: 02           JAM  
 2026: BE 80 02     LDX  $0280,Y
 2029: BE 80 00     LDX  $0080,Y
 202C: AA           TAX  
 202D: 00           BRK  
 202E: 00           BRK  
 202F: 28           PLP  
-2030: B7           ???  
-2031: 14           ???  
+2030: B7 14        LAX  $14,Y
 2032: 00           BRK  
 2033: AA           TAX  
 2034: 00           BRK  
-2035: 02           ???  
+2035: 02           JAM  
 2036: AA           TAX  
-2037: 80           ???  
-2038: 0A           ASL  
+2037: 80 0A        NOP  #$0A
 2039: BE A0 0A     LDX  $0AA0,Y
-203C: FF           ???  
-203D: A0 0A        LDY  #$0A
-203F: FF           ???  
-2040: A0 0A        LDY  #$0A
+203C: FF A0 0A     ISB  $0AA0,X
+203F: FF A0 0A     ISB  $0AA0,X
 2042: BE A0 02     LDX  $02A0,Y
 2045: AA           TAX  
-2046: 80           ???  
-2047: 00           BRK  
+2046: 80 00        NOP  #$00
 2048: AA           TAX  
-2049: B7           ???  
-204A: 0E 00 28     ASL  $2800
+2049: B7 0E        LAX  $0E,Y
+204B: 00           BRK  
+204C: 28           PLP  
 204D: 00           BRK  
-204E: 02           ???  
+204E: 02           JAM  
 204F: AA           TAX  
-2050: 80           ???  
-2051: 0A           ASL  
-2052: FF           ???  
-2053: A0 0B        LDY  #$0B
-2055: FF           ???  
-2056: E0 2B        CPX  #$2B
-2058: FF           ???  
-2059: E8           INX  
-205A: 2B           ???  
-205B: FF           ???  
-205C: E8           INX  
-205D: 0B           ???  
-205E: FF           ???  
-205F: E0 0A        CPX  #$0A
-2061: FF           ???  
-2062: A0 02        LDY  #$02
+2050: 80 0A        NOP  #$0A
+2052: FF A0 0B     ISB  $0BA0,X
+2055: FF E0 2B     ISB  $2BE0,X
+2058: FF E8 2B     ISB  $2BE8,X
+205B: FF E8 0B     ISB  $0BE8,X
+205E: FF E0 0A     ISB  $0AE0,X
+2061: FF A0 02     ISB  $02A0,X
 2064: AA           TAX  
-2065: 80           ???  
-2066: 00           BRK  
+2065: 80 00        NOP  #$00
 2067: 28           PLP  
-2068: B7           ???  
-2069: 08           PHP  
+2068: B7 08        LAX  $08,Y
 206A: 00           BRK  
 206B: AA           TAX  
 206C: 00           BRK  
-206D: 0A           ASL  
+206D: 0A           ASL  A
 206E: AA           TAX  
 206F: A0 2A        LDY  #$2A
 2071: BE A8 2B     LDX  $2BA8,Y
-2074: FF           ???  
-2075: E8           INX  
-2076: AB           ???  
-2077: FF           ???  
-2078: EA           NOP  
-2079: AF           ???  
-207A: FF           ???  
-207B: FA           ???  
-207C: AF           ???  
-207D: FF           ???  
-207E: FA           ???  
-207F: AB           ???  
-2080: FF           ???  
-2081: EA           NOP  
-2082: 2B           ???  
-2083: FF           ???  
-2084: E8           INX  
-2085: 2A           ROL  
+2074: FF E8 AB     ISB  $ABE8,X
+2077: FF EA AF     ISB  $AFEA,X
+207A: FF FA AF     ISB  $AFFA,X
+207D: FF FA AB     ISB  $ABFA,X
+2080: FF EA 2B     ISB  $2BEA,X
+2083: FF E8 2A     ISB  $2AE8,X
 2086: BE A8 0A     LDX  $0AA8,Y
 2089: AA           TAX  
 208A: A0 00        LDY  #$00
 208C: AA           TAX  
-208D: B7           ???  
-208E: 0D 00 0C     ORA  $0C00
-2091: 3C           ???  
-2092: 00           BRK  
-2093: 3C           ???  
-2094: EB           ???  
-2095: F0 3B        BEQ  $20D2
-2097: AA           TAX  
-2098: EC 1F EB     CPX  $EB1F
-209B: 7C           ???  
+208D: B7 0D        LAX  $0D,Y
+208F: 00           BRK  
+2090: 0C 3C 00     NOP  $003C
+2093: 3C EB F0     NOP  $F0EB,X
+2096: 3B AA EC     RLA  $ECAA,Y
+2099: 1F EB 7C     SLO  $7CEB,X
 209C: 15 7D        ORA  $7D,X
-209E: 74           ???  
-209F: 15 55        ORA  $55,X
-20A1: 54           ???  
+209E: 74 15        NOP  $15,X
+20A0: 55 54        EOR  $54,X
 20A2: 05 55        ORA  $55
 20A4: 50 00        BVC  $20A6
-20A6: 14           ???  
-20A7: 10 B7        BPL  $2060
-20A9: 0A           ASL  
+20A6: 14 10        NOP  $10,X
+20A8: B7 0A        LAX  $0A,Y
 20AA: 00           BRK  
 20AB: C0 00        CPY  #$00
-20AD: 03           ???  
-20AE: 00           BRK  
+20AD: 03 00        SLO  ($00,X)
 20AF: 00           BRK  
-20B0: 03           ???  
-20B1: FC           ???  
+20B0: 03 FC        SLO  ($FC,X)
 20B2: 00           BRK  
-20B3: 03           ???  
-20B4: AB           ???  
+20B3: 03 AB        SLO  ($AB,X)
 20B5: 00           BRK  
 20B6: 00           BRK  
-20B7: EB           ???  
-20B8: 00           BRK  
+20B7: EB 00        SBC  #$00
 20B9: 01 EA        ORA  ($EA,X)
 20BB: C0 01        CPY  #$01
-20BD: 7F           ???  
-20BE: C0 01        CPY  #$01
+20BD: 7F C0 01     RRA  $01C0,X
 20C0: 55 C0        EOR  $C0,X
 20C2: 01 57        ORA  ($57,X)
 20C4: 40           RTI  
@@ -4046,82 +3425,58 @@
 20CC: 01 B7        ORA  ($B7,X)
 20CE: 05 00        ORA  $00
 20D0: F0 00        BEQ  $20D2
-20D2: 03           ???  
-20D3: C0 00        CPY  #$00
-20D5: 03           ???  
-20D6: BC 00 00     LDY  $0000,X
-20D9: EB           ???  
-20DA: 00           BRK  
+20D2: 03 C0        SLO  ($C0,X)
+20D4: 00           BRK  
+20D5: 03 BC        SLO  ($BC,X)
+20D7: 00           BRK  
+20D8: 00           BRK  
+20D9: EB 00        SBC  #$00
 20DB: 00           BRK  
-20DC: EB           ???  
-20DD: 00           BRK  
+20DC: EB 00        SBC  #$00
 20DE: 01 EB        ORA  ($EB,X)
 20E0: 00           BRK  
 20E1: 01 7E        ORA  ($7E,X)
 20E3: C0 01        CPY  #$01
-20E5: 57           ???  
-20E6: C0 00        CPY  #$00
-20E8: 5F           ???  
-20E9: 40           RTI  
-20EA: 00           BRK  
+20E5: 57 C0        SRE  $C0,X
+20E7: 00           BRK  
+20E8: 5F 40 00     SRE  $0040,X
 20EB: 15 40        ORA  $40,X
 20ED: 00           BRK  
 20EE: 05 40        ORA  $40
 20F0: 00           BRK  
 20F1: 15 00        ORA  $00,X
 20F3: 00           BRK  
-20F4: 3C           ???  
-20F5: 00           BRK  
-20F6: 00           BRK  
+20F4: 3C 00 00     NOP  $0000,X
 20F7: F0 00        BEQ  $20F9
 20F9: 00           BRK  
 20FA: F0 00        BEQ  $20FC
 20FC: 00           BRK  
 20FD: EC 00 00     CPX  $0000
-2100: EB           ???  
-2101: 00           BRK  
+2100: EB 00        SBC  #$00
 2102: 00           BRK  
-2103: EB           ???  
-2104: 00           BRK  
+2103: EB 00        SBC  #$00
 2105: 00           BRK  
-2106: EB           ???  
-2107: 00           BRK  
+2106: EB 00        SBC  #$00
 2108: 00           BRK  
-2109: 7B           ???  
-210A: 00           BRK  
-210B: 00           BRK  
-210C: 5F           ???  
-210D: 00           BRK  
-210E: 00           BRK  
-210F: 5F           ???  
-2110: 00           BRK  
-2111: 00           BRK  
+2109: 7B 00 00     RRA  $0000,Y
+210C: 5F 00 00     SRE  $0000,X
+210F: 5F 00 00     SRE  $0000,X
 2112: 3D 00 00     AND  $0000,X
 2115: 55 00        EOR  $00,X
 2117: 00           BRK  
 2118: 55 00        EOR  $00,X
 211A: 00           BRK  
-211B: 0F           ???  
-211C: 00           BRK  
-211D: 00           BRK  
-211E: 3B           ???  
-211F: C0 00        CPY  #$00
-2121: 3C           ???  
-2122: 00           BRK  
-2123: 00           BRK  
+211B: 0F 00 00     SLO  $0000
+211E: 3B C0 00     RLA  $00C0,Y
+2121: 3C 00 00     NOP  $0000,X
 2124: EC 00 00     CPX  $0000
-2127: EB           ???  
-2128: 00           BRK  
+2127: EB 00        SBC  #$00
 2129: 00           BRK  
-212A: EB           ???  
-212B: 00           BRK  
+212A: EB 00        SBC  #$00
 212C: 00           BRK  
-212D: EB           ???  
-212E: 00           BRK  
+212D: EB 00        SBC  #$00
 212F: 00           BRK  
-2130: 7B           ???  
-2131: 40           RTI  
-2132: 00           BRK  
+2130: 7B 40 00     RRA  $0040,Y
 2133: 7D 40 03     ADC  $0340,X
 2136: ED 40 05     SBC  $0540
 2139: F5 40        SBC  $40,X
@@ -4130,24 +3485,16 @@
 213E: 01 54        ORA  ($54,X)
 2140: 00           BRK  
 2141: 00           BRK  
-2142: 03           ???  
-2143: 00           BRK  
+2142: 03 00        SLO  ($00,X)
 2144: 00           BRK  
-2145: 0F           ???  
-2146: C0 00        CPY  #$00
-2148: 3C           ???  
-2149: C0 00        CPY  #$00
-214B: 3C           ???  
-214C: 00           BRK  
-214D: 00           BRK  
-214E: EB           ???  
-214F: 00           BRK  
+2145: 0F C0 00     SLO  $00C0
+2148: 3C C0 00     NOP  $00C0,X
+214B: 3C 00 00     NOP  $0000,X
+214E: EB 00        SBC  #$00
 2150: 00           BRK  
-2151: EB           ???  
-2152: 00           BRK  
+2151: EB 00        SBC  #$00
 2153: 00           BRK  
-2154: EB           ???  
-2155: 40           RTI  
+2154: EB 40        SBC  #$40
 2156: 00           BRK  
 2157: 7D 50 03     ADC  $0350,X
 215A: 7D 50 03     ADC  $0350,X
@@ -4157,60 +3504,45 @@
 2162: 05 54        ORA  $54
 2164: 00           BRK  
 2165: 01 50        ORA  ($50,X)
-2167: B7           ???  
-2168: 05 00        ORA  $00
-216A: 0F           ???  
-216B: C0 00        CPY  #$00
-216D: 3B           ???  
-216E: F0 00        BEQ  $2170
+2167: B7 05        LAX  $05,Y
+2169: 00           BRK  
+216A: 0F C0 00     SLO  $00C0
+216D: 3B F0 00     RLA  $00F0,Y
 2170: EC 30 00     CPX  $0030
-2173: EB           ???  
-2174: 00           BRK  
+2173: EB 00        SBC  #$00
 2175: 00           BRK  
-2176: EB           ???  
-2177: 00           BRK  
+2176: EB 00        SBC  #$00
 2178: 00           BRK  
-2179: EB           ???  
-217A: 50 0C        BVC  $2188
-217C: 7B           ???  
-217D: 54           ???  
-217E: 1F           ???  
-217F: ED 54 17     SBC  $1754
-2182: F5 44        SBC  $44,X
-2184: 15 55        ORA  $55,X
-2186: 00           BRK  
+2179: EB 50        SBC  #$50
+217B: 0C 7B 54     NOP  $547B
+217E: 1F ED 54     SLO  $54ED,X
+2181: 17 F5        SLO  $F5,X
+2183: 44 15        NOP  $15
+2185: 55 00        EOR  $00,X
 2187: 05 54        ORA  $54
 2189: 00           BRK  
 218A: 01 50        ORA  ($50,X)
-218C: B7           ???  
-218D: 05 00        ORA  $00
-218F: 03           ???  
-2190: C0 00        CPY  #$00
+218C: B7 05        LAX  $05,Y
+218E: 00           BRK  
+218F: 03 C0        SLO  ($C0,X)
+2191: 00           BRK  
 2192: 3E F0 00     ROL  $00F0,X
-2195: EB           ???  
-2196: 3C           ???  
+2195: EB 3C        SBC  #$3C
 2197: 00           BRK  
-2198: EB           ???  
-2199: 3C           ???  
-219A: 0C           ???  
-219B: EB           ???  
-219C: 70 3C        BVS  $21DA
-219E: EB           ???  
-219F: 55 7F        EOR  $7F,X
-21A1: AB           ???  
-21A2: 55 5E        EOR  $5E,X
-21A4: BD 55 57     LDA  $5755,X
-21A7: D5 54        CMP  $54,X
-21A9: 15 55        ORA  $55,X
-21AB: 10 05        BPL  $21B2
-21AD: 54           ???  
+2198: EB 3C        SBC  #$3C
+219A: 0C EB 70     NOP  $70EB
+219D: 3C EB 55     NOP  $55EB,X
+21A0: 7F AB 55     RRA  $55AB,X
+21A3: 5E BD 55     LSR  $55BD,X
+21A6: 57 D5        SRE  $D5,X
+21A8: 54 15        NOP  $15,X
+21AA: 55 10        EOR  $10,X
+21AC: 05 54        ORA  $54
 21AE: 00           BRK  
 21AF: 01 40        ORA  ($40,X)
-21B1: B7           ???  
-21B2: 14           ???  
+21B1: B7 14        LAX  $14,Y
 21B3: 00           BRK  
-21B4: 14           ???  
-21B5: B7           ???  
+21B4: 14 B7        NOP  $B7,X
 21B6: 26 00        ROL  $00
 21B8: 55 B7        EOR  $B7,X
 21BA: 25 00        AND  $00
@@ -4218,131 +3550,102 @@
 21BE: 40           RTI  
 21BF: 01 55        ORA  ($55,X)
 21C1: 40           RTI  
-21C2: B7           ???  
-21C3: 21 00        AND  ($00,X)
+21C2: B7 21        LAX  $21,Y
+21C4: 00           BRK  
 21C5: 01 55        ORA  ($55,X)
 21C7: 40           RTI  
 21C8: 05 55        ORA  $55
 21CA: 50 01        BVC  $21CD
 21CC: 55 40        EOR  $40,X
-21CE: B7           ???  
-21CF: 1E 00 05     ASL  $0500,X
-21D2: 55 50        EOR  $50,X
-21D4: 15 55        ORA  $55,X
-21D6: 54           ???  
+21CE: B7 1E        LAX  $1E,Y
+21D0: 00           BRK  
+21D1: 05 55        ORA  $55
+21D3: 50 15        BVC  $21EA
+21D5: 55 54        EOR  $54,X
 21D7: 05 55        ORA  $55
 21D9: 50 B7        BVC  $2192
 21DB: 1E 00 05     ASL  $0500,X
 21DE: 55 50        EOR  $50,X
 21E0: 15 55        ORA  $55,X
-21E2: 54           ???  
-21E3: 15 55        ORA  $55,X
-21E5: 54           ???  
+21E2: 54 15        NOP  $15,X
+21E4: 55 54        EOR  $54,X
 21E6: 05 55        ORA  $55
 21E8: 50 B7        BVC  $21A1
-21EA: 1B           ???  
-21EB: 00           BRK  
-21EC: 01 55        ORA  ($55,X)
-21EE: 40           RTI  
+21EA: 1B 00 01     SLO  $0100,Y
+21ED: 55 40        EOR  $40,X
 21EF: 15 55        ORA  $55,X
-21F1: 54           ???  
-21F2: 55 55        EOR  $55,X
-21F4: 55 15        EOR  $15,X
-21F6: 55 54        EOR  $54,X
-21F8: 01 55        ORA  ($55,X)
-21FA: 40           RTI  
-21FB: B7           ???  
-21FC: 07           ???  
+21F1: 54 55        NOP  $55,X
+21F3: 55 55        EOR  $55,X
+21F5: 15 55        ORA  $55,X
+21F7: 54 01        NOP  $01,X
+21F9: 55 40        EOR  $40,X
+21FB: B7 07        LAX  $07,Y
 21FD: 00           BRK  
-21FE: 3C           ???  
-21FF: 00           BRK  
-2200: 00           BRK  
-2201: 14           ???  
-2202: B7           ???  
-2203: 23           ???  
-2204: 00           BRK  
-2205: 3C           ???  
-2206: 00           BRK  
-2207: 00           BRK  
-2208: 14           ???  
-2209: B7           ???  
+21FE: 3C 00 00     NOP  $0000,X
+2201: 14 B7        NOP  $B7,X
+2203: 23 00        RLA  ($00,X)
+2205: 3C 00 00     NOP  $0000,X
+2208: 14 B7        NOP  $B7,X
 220A: 11 00        ORA  ($00),Y
-220C: 14           ???  
-220D: B7           ???  
+220C: 14 B7        NOP  $B7,X
 220E: 11 00        ORA  ($00),Y
-2210: 14           ???  
-2211: 00           BRK  
+2210: 14 00        NOP  $00,X
 2212: 00           BRK  
 2213: 7D 00 00     ADC  $0000,X
-2216: 14           ???  
-2217: B7           ???  
+2216: 14 B7        NOP  $B7,X
 2218: 0E 00 55     ASL  $5500
-221B: B7           ???  
-221C: 11 00        ORA  ($00),Y
-221E: 14           ???  
-221F: 00           BRK  
-2220: 02           ???  
+221B: B7 11        LAX  $11,Y
+221D: 00           BRK  
+221E: 14 00        NOP  $00,X
+2220: 02           JAM  
 2221: 96 80        STX  $80,Y
 2223: 01 7D        ORA  ($7D,X)
 2225: 40           RTI  
 2226: 00           BRK  
-2227: 14           ???  
-2228: B7           ???  
-2229: 0B           ???  
-222A: 00           BRK  
-222B: 14           ???  
-222C: 00           BRK  
+2227: 14 B7        NOP  $B7,X
+2229: 0B 00        ANC  #$00
+222B: 14 00        NOP  $00,X
 222D: 01 55        ORA  ($55,X)
 222F: 40           RTI  
 2230: 00           BRK  
 2231: 55 B7        EOR  $B7,X
 2233: 0E 00 14     ASL  $1400
 2236: 00           BRK  
-2237: 0A           ASL  
+2237: 0A           ASL  A
 2238: 96 A0        STX  $A0,Y
 223A: 05 BE        ORA  $BE
 223C: 50 00        BVC  $223E
 223E: 55 B7        EOR  $B7,X
-2240: 0B           ???  
-2241: 00           BRK  
-2242: 14           ???  
-2243: 00           BRK  
+2240: 0B 00        ANC  #$00
+2242: 14 00        NOP  $00,X
 2244: 05 55        ORA  $55
 2246: 50 00        BVC  $2248
 2248: 55 B7        EOR  $B7,X
 224A: 0E 00 14     ASL  $1400
 224D: 00           BRK  
-224E: 02           ???  
+224E: 02           JAM  
 224F: 96 80        STX  $80,Y
-2251: 2A           ROL  
-2252: FF           ???  
-2253: A8           TAY  
-2254: 16 FF        ASL  $FF,X
-2256: 94 01        STY  $01,X
+2251: 2A           ROL  A
+2252: FF A8 16     ISB  $16A8,X
+2255: FF 94 01     ISB  $0194,X
 2258: 96 40        STX  $40,Y
 225A: 00           BRK  
 225B: 41 B7        EOR  ($B7,X)
 225D: 05 00        ORA  $00
 225F: 55 00        EOR  $00,X
 2261: 15 55        ORA  $55,X
-2263: 54           ???  
-2264: 01 55        ORA  ($55,X)
-2266: 40           RTI  
-2267: B7           ???  
-2268: 0A           ASL  
+2263: 54 01        NOP  $01,X
+2265: 55 40        EOR  $40,X
+2267: B7 0A        LAX  $0A,Y
 2269: 00           BRK  
-226A: 14           ???  
-226B: 00           BRK  
+226A: 14 00        NOP  $00,X
 226C: 00           BRK  
 226D: 96 00        STX  $00,Y
-226F: 0A           ASL  
+226F: 0A           ASL  A
 2270: 96 A0        STX  $A0,Y
 2272: AA           TAX  
-2273: FF           ???  
-2274: AA           TAX  
-2275: 5A           ???  
-2276: FF           ???  
-2277: A5 06        LDA  $06
+2273: FF AA 5A     ISB  $5AAA,X
+2276: FF A5 06     ISB  $06A5,X
 2279: 96 90        STX  $90,Y
 227B: 01 41        ORA  ($41,X)
 227D: 40           RTI  
@@ -4355,450 +3658,312 @@
 2286: 55 05        EOR  $05,X
 2288: 55 50        EOR  $50,X
 228A: 00           BRK  
-228B: 14           ???  
-228C: 00           BRK  
+228B: 14 00        NOP  $00,X
 228D: 00           BRK  
-228E: 14           ???  
-228F: 00           BRK  
+228E: 14 00        NOP  $00,X
 2290: 00           BRK  
-2291: 14           ???  
-2292: 00           BRK  
+2291: 14 00        NOP  $00,X
 2293: 00           BRK  
-2294: 14           ???  
-2295: 00           BRK  
+2294: 14 00        NOP  $00,X
 2296: 00           BRK  
-2297: 14           ???  
-2298: 00           BRK  
+2297: 14 00        NOP  $00,X
 2299: 00           BRK  
-229A: 14           ???  
-229B: 00           BRK  
+229A: 14 00        NOP  $00,X
 229C: 00           BRK  
-229D: 14           ???  
-229E: 00           BRK  
+229D: 14 00        NOP  $00,X
 229F: 00           BRK  
-22A0: 14           ???  
-22A1: 00           BRK  
+22A0: 14 00        NOP  $00,X
 22A2: 00           BRK  
-22A3: 14           ???  
-22A4: 00           BRK  
+22A3: 14 00        NOP  $00,X
 22A5: 00           BRK  
-22A6: 14           ???  
-22A7: 00           BRK  
+22A6: 14 00        NOP  $00,X
 22A8: 00           BRK  
-22A9: 14           ???  
-22AA: 00           BRK  
+22A9: 14 00        NOP  $00,X
 22AB: 00           BRK  
-22AC: 14           ???  
-22AD: 00           BRK  
+22AC: 14 00        NOP  $00,X
 22AE: 00           BRK  
-22AF: 14           ???  
-22B0: 00           BRK  
+22AF: 14 00        NOP  $00,X
 22B1: 00           BRK  
-22B2: 14           ???  
-22B3: 00           BRK  
+22B2: 14 00        NOP  $00,X
 22B4: 00           BRK  
-22B5: 14           ???  
-22B6: 00           BRK  
+22B5: 14 00        NOP  $00,X
 22B7: 00           BRK  
-22B8: 14           ???  
-22B9: 00           BRK  
+22B8: 14 00        NOP  $00,X
 22BA: 00           BRK  
-22BB: 14           ???  
-22BC: 00           BRK  
+22BB: 14 00        NOP  $00,X
 22BD: 00           BRK  
-22BE: 14           ???  
-22BF: 00           BRK  
+22BE: 14 00        NOP  $00,X
 22C0: 00           BRK  
-22C1: 14           ???  
-22C2: 00           BRK  
+22C1: 14 00        NOP  $00,X
 22C3: 00           BRK  
 22C4: 28           PLP  
 22C5: 00           BRK  
 22C6: 00           BRK  
 22C7: BE 00 00     LDX  $0000,Y
-22CA: 14           ???  
-22CB: 00           BRK  
+22CA: 14 00        NOP  $00,X
 22CC: 00           BRK  
-22CD: 14           ???  
-22CE: 00           BRK  
+22CD: 14 00        NOP  $00,X
 22CF: 00           BRK  
-22D0: 14           ???  
-22D1: 00           BRK  
+22D0: 14 00        NOP  $00,X
 22D2: 00           BRK  
-22D3: 14           ???  
-22D4: 00           BRK  
+22D3: 14 00        NOP  $00,X
 22D5: 00           BRK  
-22D6: 14           ???  
-22D7: 00           BRK  
+22D6: 14 00        NOP  $00,X
 22D8: 00           BRK  
-22D9: 14           ???  
-22DA: 00           BRK  
+22D9: 14 00        NOP  $00,X
 22DB: 00           BRK  
-22DC: 14           ???  
-22DD: 00           BRK  
+22DC: 14 00        NOP  $00,X
 22DE: 00           BRK  
-22DF: 14           ???  
-22E0: 00           BRK  
+22DF: 14 00        NOP  $00,X
 22E1: 00           BRK  
-22E2: 14           ???  
-22E3: 00           BRK  
+22E2: 14 00        NOP  $00,X
 22E4: 00           BRK  
-22E5: 14           ???  
-22E6: 00           BRK  
+22E5: 14 00        NOP  $00,X
 22E7: 00           BRK  
-22E8: 14           ???  
-22E9: 00           BRK  
+22E8: 14 00        NOP  $00,X
 22EA: 00           BRK  
-22EB: 14           ???  
-22EC: 00           BRK  
+22EB: 14 00        NOP  $00,X
 22ED: 00           BRK  
-22EE: 14           ???  
-22EF: 00           BRK  
+22EE: 14 00        NOP  $00,X
 22F0: 00           BRK  
-22F1: 14           ???  
-22F2: 00           BRK  
+22F1: 14 00        NOP  $00,X
 22F3: 00           BRK  
-22F4: 14           ???  
-22F5: 00           BRK  
+22F4: 14 00        NOP  $00,X
 22F6: 00           BRK  
-22F7: 14           ???  
-22F8: 00           BRK  
+22F7: 14 00        NOP  $00,X
 22F9: 00           BRK  
-22FA: 14           ???  
-22FB: 00           BRK  
+22FA: 14 00        NOP  $00,X
 22FC: 00           BRK  
-22FD: 14           ???  
-22FE: 00           BRK  
+22FD: 14 00        NOP  $00,X
 22FF: 00           BRK  
 2300: AA           TAX  
 2301: 00           BRK  
-2302: 02           ???  
-2303: FF           ???  
-2304: 80           ???  
-2305: 02           ???  
-2306: FF           ???  
-2307: 80           ???  
-2308: 00           BRK  
-2309: 14           ???  
-230A: 00           BRK  
+2302: 02           JAM  
+2303: FF 80 02     ISB  $0280,X
+2306: FF 80 00     ISB  $0080,X
+2309: 14 00        NOP  $00,X
 230B: 00           BRK  
-230C: 14           ???  
-230D: 00           BRK  
+230C: 14 00        NOP  $00,X
 230E: 00           BRK  
-230F: 14           ???  
-2310: 00           BRK  
+230F: 14 00        NOP  $00,X
 2311: 00           BRK  
-2312: 14           ???  
-2313: 00           BRK  
+2312: 14 00        NOP  $00,X
 2314: 00           BRK  
-2315: 14           ???  
-2316: 00           BRK  
+2315: 14 00        NOP  $00,X
 2317: 00           BRK  
-2318: 14           ???  
-2319: 00           BRK  
+2318: 14 00        NOP  $00,X
 231A: 00           BRK  
-231B: 14           ???  
-231C: 00           BRK  
+231B: 14 00        NOP  $00,X
 231D: 00           BRK  
-231E: 14           ???  
-231F: 00           BRK  
+231E: 14 00        NOP  $00,X
 2320: 00           BRK  
-2321: 14           ???  
-2322: 00           BRK  
+2321: 14 00        NOP  $00,X
 2323: 00           BRK  
-2324: 14           ???  
-2325: 00           BRK  
+2324: 14 00        NOP  $00,X
 2326: 00           BRK  
-2327: 14           ???  
-2328: 00           BRK  
+2327: 14 00        NOP  $00,X
 2329: 00           BRK  
-232A: 14           ???  
-232B: 00           BRK  
+232A: 14 00        NOP  $00,X
 232C: 00           BRK  
-232D: 14           ???  
-232E: 00           BRK  
+232D: 14 00        NOP  $00,X
 232F: 00           BRK  
-2330: 14           ???  
-2331: 00           BRK  
+2330: 14 00        NOP  $00,X
 2332: 00           BRK  
-2333: 14           ???  
-2334: 00           BRK  
+2333: 14 00        NOP  $00,X
 2335: 00           BRK  
-2336: 14           ???  
-2337: 00           BRK  
+2336: 14 00        NOP  $00,X
 2338: 00           BRK  
 2339: AA           TAX  
 233A: 00           BRK  
-233B: 02           ???  
+233B: 02           JAM  
 233C: BE 80 0A     LDX  $0A80,Y
-233F: FF           ???  
-2340: A0 0B        LDY  #$0B
-2342: FF           ???  
-2343: E0 0A        CPX  #$0A
-2345: FF           ???  
-2346: A0 00        LDY  #$00
-2348: 14           ???  
-2349: 00           BRK  
+233F: FF A0 0B     ISB  $0BA0,X
+2342: FF E0 0A     ISB  $0AE0,X
+2345: FF A0 00     ISB  $00A0,X
+2348: 14 00        NOP  $00,X
 234A: 00           BRK  
-234B: 14           ???  
-234C: 00           BRK  
+234B: 14 00        NOP  $00,X
 234D: 00           BRK  
-234E: 14           ???  
-234F: 00           BRK  
+234E: 14 00        NOP  $00,X
 2350: 00           BRK  
-2351: 14           ???  
-2352: 00           BRK  
+2351: 14 00        NOP  $00,X
 2353: 00           BRK  
-2354: 14           ???  
-2355: 00           BRK  
+2354: 14 00        NOP  $00,X
 2356: 00           BRK  
-2357: 14           ???  
-2358: 00           BRK  
+2357: 14 00        NOP  $00,X
 2359: 00           BRK  
-235A: 14           ???  
-235B: 00           BRK  
+235A: 14 00        NOP  $00,X
 235C: 00           BRK  
-235D: 14           ???  
-235E: 00           BRK  
+235D: 14 00        NOP  $00,X
 235F: 00           BRK  
-2360: 14           ???  
-2361: 00           BRK  
+2360: 14 00        NOP  $00,X
 2362: 00           BRK  
-2363: 14           ???  
-2364: 00           BRK  
+2363: 14 00        NOP  $00,X
 2365: 00           BRK  
-2366: 14           ???  
-2367: 00           BRK  
+2366: 14 00        NOP  $00,X
 2368: 00           BRK  
-2369: 14           ???  
-236A: 00           BRK  
+2369: 14 00        NOP  $00,X
 236B: 00           BRK  
-236C: 14           ???  
-236D: 00           BRK  
+236C: 14 00        NOP  $00,X
 236E: 00           BRK  
-236F: 14           ???  
-2370: 00           BRK  
+236F: 14 00        NOP  $00,X
 2371: 00           BRK  
 2372: AA           TAX  
 2373: 00           BRK  
-2374: 02           ???  
+2374: 02           JAM  
 2375: BE 80 0B     LDX  $0B80,Y
-2378: FF           ???  
-2379: A0 0A        LDY  #$0A
-237B: FB           ???  
-237C: E0 0A        CPX  #$0A
-237E: FF           ???  
-237F: A0 02        LDY  #$02
+2378: FF A0 0A     ISB  $0AA0,X
+237B: FB E0 0A     ISB  $0AE0,Y
+237E: FF A0 02     ISB  $02A0,X
 2381: AA           TAX  
-2382: 80           ???  
-2383: 00           BRK  
+2382: 80 00        NOP  #$00
 2384: AA           TAX  
-2385: B7           ???  
-2386: 05 00        ORA  $00
-2388: 14           ???  
-2389: 00           BRK  
+2385: B7 05        LAX  $05,Y
+2387: 00           BRK  
+2388: 14 00        NOP  $00,X
 238A: 00           BRK  
-238B: 14           ???  
-238C: 00           BRK  
+238B: 14 00        NOP  $00,X
 238D: 00           BRK  
-238E: 14           ???  
-238F: 00           BRK  
+238E: 14 00        NOP  $00,X
 2390: 00           BRK  
-2391: 14           ???  
-2392: 00           BRK  
+2391: 14 00        NOP  $00,X
 2393: 00           BRK  
-2394: 14           ???  
-2395: 00           BRK  
+2394: 14 00        NOP  $00,X
 2396: 00           BRK  
-2397: 14           ???  
-2398: 00           BRK  
+2397: 14 00        NOP  $00,X
 2399: 00           BRK  
-239A: 14           ???  
-239B: 00           BRK  
+239A: 14 00        NOP  $00,X
 239C: 00           BRK  
-239D: 14           ???  
-239E: 00           BRK  
+239D: 14 00        NOP  $00,X
 239F: 00           BRK  
-23A0: 14           ???  
-23A1: 00           BRK  
+23A0: 14 00        NOP  $00,X
 23A2: 00           BRK  
-23A3: 14           ???  
-23A4: 00           BRK  
+23A3: 14 00        NOP  $00,X
 23A5: 00           BRK  
-23A6: 14           ???  
-23A7: 00           BRK  
+23A6: 14 00        NOP  $00,X
 23A8: 00           BRK  
-23A9: 14           ???  
-23AA: 00           BRK  
-23AB: 02           ???  
+23A9: 14 00        NOP  $00,X
+23AB: 02           JAM  
 23AC: AA           TAX  
-23AD: 80           ???  
-23AE: 0A           ASL  
+23AD: 80 0A        NOP  #$0A
 23AF: BE A0 0A     LDX  $0AA0,Y
-23B2: FF           ???  
-23B3: E0 0B        CPX  #$0B
-23B5: FB           ???  
-23B6: A0 02        LDY  #$02
+23B2: FF E0 0B     ISB  $0BE0,X
+23B5: FB A0 02     ISB  $02A0,Y
 23B8: BE 80 00     LDX  $0080,Y
 23BB: AA           TAX  
 23BC: 00           BRK  
 23BD: 00           BRK  
 23BE: 28           PLP  
 23BF: 00           BRK  
-23C0: 02           ???  
+23C0: 02           JAM  
 23C1: AA           TAX  
-23C2: 80           ???  
-23C3: B7           ???  
-23C4: 04           ???  
-23C5: 00           BRK  
-23C6: 14           ???  
-23C7: 00           BRK  
+23C2: 80 B7        NOP  #$B7
+23C4: 04 00        NOP  $00
+23C6: 14 00        NOP  $00,X
 23C8: 00           BRK  
-23C9: 14           ???  
-23CA: 00           BRK  
+23C9: 14 00        NOP  $00,X
 23CB: 00           BRK  
-23CC: 14           ???  
-23CD: 00           BRK  
+23CC: 14 00        NOP  $00,X
 23CE: 00           BRK  
-23CF: 14           ???  
-23D0: 00           BRK  
+23CF: 14 00        NOP  $00,X
 23D1: 00           BRK  
-23D2: 14           ???  
-23D3: 00           BRK  
+23D2: 14 00        NOP  $00,X
 23D4: 00           BRK  
-23D5: 14           ???  
-23D6: 00           BRK  
+23D5: 14 00        NOP  $00,X
 23D7: 00           BRK  
-23D8: 14           ???  
-23D9: 00           BRK  
+23D8: 14 00        NOP  $00,X
 23DA: 00           BRK  
-23DB: 14           ???  
-23DC: 00           BRK  
+23DB: 14 00        NOP  $00,X
 23DD: 00           BRK  
-23DE: 14           ???  
-23DF: 00           BRK  
+23DE: 14 00        NOP  $00,X
 23E0: 00           BRK  
-23E1: 14           ???  
-23E2: 00           BRK  
+23E1: 14 00        NOP  $00,X
 23E3: 00           BRK  
-23E4: 14           ???  
-23E5: 00           BRK  
+23E4: 14 00        NOP  $00,X
 23E6: 00           BRK  
 23E7: AA           TAX  
 23E8: 00           BRK  
-23E9: 02           ???  
+23E9: 02           JAM  
 23EA: BE 80 0A     LDX  $0A80,Y
 23ED: FE E0 0B     INC  $0BE0,X
-23F0: FF           ???  
-23F1: A0 0A        LDY  #$0A
-23F3: BB           ???  
-23F4: 80           ???  
-23F5: 00           BRK  
+23F0: FF A0 0A     ISB  $0AA0,X
+23F3: BB 80 00     LAS  $0080,Y
 23F6: BA           TSX  
 23F7: 00           BRK  
 23F8: 00           BRK  
 23F9: A8           TAY  
 23FA: 00           BRK  
 23FB: 00           BRK  
-23FC: 2A           ROL  
+23FC: 2A           ROL  A
 23FD: 00           BRK  
-23FE: 02           ???  
+23FE: 02           JAM  
 23FF: AA           TAX  
-2400: 80           ???  
-2401: B7           ???  
-2402: 04           ???  
-2403: 00           BRK  
-2404: 14           ???  
-2405: 00           BRK  
+2400: 80 B7        NOP  #$B7
+2402: 04 00        NOP  $00
+2404: 14 00        NOP  $00,X
 2406: 00           BRK  
-2407: 14           ???  
-2408: 00           BRK  
+2407: 14 00        NOP  $00,X
 2409: 00           BRK  
-240A: 14           ???  
-240B: 00           BRK  
+240A: 14 00        NOP  $00,X
 240C: 00           BRK  
-240D: 14           ???  
-240E: 00           BRK  
+240D: 14 00        NOP  $00,X
 240F: 00           BRK  
-2410: 14           ???  
-2411: 00           BRK  
+2410: 14 00        NOP  $00,X
 2412: 00           BRK  
-2413: 14           ???  
-2414: 00           BRK  
+2413: 14 00        NOP  $00,X
 2415: 00           BRK  
-2416: 14           ???  
-2417: 00           BRK  
+2416: 14 00        NOP  $00,X
 2418: 00           BRK  
-2419: 14           ???  
-241A: 00           BRK  
+2419: 14 00        NOP  $00,X
 241B: 00           BRK  
-241C: 14           ???  
-241D: 00           BRK  
+241C: 14 00        NOP  $00,X
 241E: 00           BRK  
-241F: 14           ???  
-2420: 00           BRK  
+241F: 14 00        NOP  $00,X
 2421: 00           BRK  
 2422: AA           TAX  
 2423: 00           BRK  
-2424: 02           ???  
-2425: EB           ???  
-2426: 80           ???  
-2427: 0A           ASL  
-2428: BF           ???  
-2429: A0 0B        LDY  #$0B
+2424: 02           JAM  
+2425: EB 80        SBC  #$80
+2427: 0A           ASL  A
+2428: BF A0 0B     LAX  $0BA0,Y
 242B: FE E0 0A     INC  $0AE0,X
-242E: FF           ???  
-242F: 80           ???  
-2430: 02           ???  
+242E: FF 80 02     ISB  $0280,X
 2431: BA           TSX  
-2432: 80           ???  
-2433: 00           BRK  
+2432: 80 00        NOP  #$00
 2434: 68           PLA  
 2435: 40           RTI  
 2436: 00           BRK  
-2437: 2A           ROL  
+2437: 2A           ROL  A
 2438: 00           BRK  
 2439: 01 A8        ORA  ($A8,X)
 243B: 00           BRK  
-243C: 02           ???  
+243C: 02           JAM  
 243D: AA           TAX  
-243E: 80           ???  
-243F: B7           ???  
-2440: 07           ???  
-2441: 00           BRK  
-2442: 14           ???  
-2443: 00           BRK  
+243E: 80 B7        NOP  #$B7
+2440: 07 00        SLO  $00
+2442: 14 00        NOP  $00,X
 2444: 00           BRK  
-2445: 14           ???  
-2446: 00           BRK  
+2445: 14 00        NOP  $00,X
 2447: 00           BRK  
-2448: 14           ???  
-2449: 00           BRK  
+2448: 14 00        NOP  $00,X
 244A: 00           BRK  
-244B: 14           ???  
-244C: 00           BRK  
+244B: 14 00        NOP  $00,X
 244D: 00           BRK  
-244E: 14           ???  
-244F: 00           BRK  
+244E: 14 00        NOP  $00,X
 2450: 00           BRK  
-2451: 14           ???  
-2452: 00           BRK  
+2451: 14 00        NOP  $00,X
 2453: 00           BRK  
-2454: 14           ???  
-2455: 00           BRK  
+2454: 14 00        NOP  $00,X
 2456: 00           BRK  
-2457: 14           ???  
-2458: 00           BRK  
+2457: 14 00        NOP  $00,X
 2459: 00           BRK  
 245A: 28           PLP  
 245B: 00           BRK  
 245C: 00           BRK  
 245D: AA           TAX  
-245E: 80           ???  
-245F: 0A           ASL  
+245E: 80 0A        NOP  #$0A
 2460: AE E0 0B     LDX  $0BE0
-2463: BF           ???  
-2464: A0 0A        LDY  #$0A
+2463: BF A0 0A     LAX  $0AA0,Y
 2466: FE 80 02     INC  $0280,X
 2469: EE 80 00     INC  $0080
 246C: AA           TAX  
@@ -4815,47 +3980,37 @@
 2477: 06 AA        ASL  $AA
 2479: 20 B7 07     JSR  $07B7
 247C: 00           BRK  
-247D: 14           ???  
-247E: 00           BRK  
+247D: 14 00        NOP  $00,X
 247F: 00           BRK  
-2480: 14           ???  
-2481: 00           BRK  
+2480: 14 00        NOP  $00,X
 2482: 00           BRK  
-2483: 14           ???  
-2484: 00           BRK  
+2483: 14 00        NOP  $00,X
 2485: 00           BRK  
-2486: 14           ???  
-2487: 00           BRK  
+2486: 14 00        NOP  $00,X
 2488: 00           BRK  
-2489: 14           ???  
-248A: 00           BRK  
+2489: 14 00        NOP  $00,X
 248B: 00           BRK  
-248C: 14           ???  
-248D: 00           BRK  
+248C: 14 00        NOP  $00,X
 248E: 00           BRK  
-248F: 14           ???  
-2490: 00           BRK  
+248F: 14 00        NOP  $00,X
 2491: 00           BRK  
-2492: 2A           ROL  
+2492: 2A           ROL  A
 2493: 00           BRK  
-2494: 02           ???  
+2494: 02           JAM  
 2495: BA           TSX  
-2496: 80           ???  
-2497: 0A           ASL  
+2496: 80 0A        NOP  #$0A
 2498: AE E0 0B     LDX  $0BE0
 249B: BE A0 0A     LDX  $0AA0,Y
-249E: BB           ???  
-249F: 80           ???  
-24A0: 02           ???  
+249E: BB 80 02     LAS  $0280,Y
 24A1: AA           TAX  
 24A2: A0 02        LDY  #$02
 24A4: B8           CLV  
 24A5: 00           BRK  
 24A6: 00           BRK  
-24A7: 2A           ROL  
+24A7: 2A           ROL  A
 24A8: 00           BRK  
 24A9: 00           BRK  
-24AA: 2A           ROL  
+24AA: 2A           ROL  A
 24AB: 00           BRK  
 24AC: 00           BRK  
 24AD: A8           TAY  
@@ -4863,50 +4018,41 @@
 24AF: 00           BRK  
 24B0: 68           PLA  
 24B1: 00           BRK  
-24B2: 1A           ???  
+24B2: 1A           NOP  
 24B3: 9A           TXS  
 24B4: 50 B7        BVC  $246D
-24B6: 0A           ASL  
+24B6: 0A           ASL  A
 24B7: 00           BRK  
-24B8: 14           ???  
-24B9: 00           BRK  
+24B8: 14 00        NOP  $00,X
 24BA: 00           BRK  
-24BB: 14           ???  
-24BC: 00           BRK  
+24BB: 14 00        NOP  $00,X
 24BD: 00           BRK  
-24BE: 14           ???  
-24BF: 00           BRK  
+24BE: 14 00        NOP  $00,X
 24C0: 00           BRK  
-24C1: 14           ???  
-24C2: 00           BRK  
+24C1: 14 00        NOP  $00,X
 24C3: 00           BRK  
-24C4: 14           ???  
-24C5: 00           BRK  
+24C4: 14 00        NOP  $00,X
 24C6: 00           BRK  
-24C7: 1A           ???  
+24C7: 1A           NOP  
 24C8: 00           BRK  
-24C9: 02           ???  
+24C9: 02           JAM  
 24CA: AA           TAX  
-24CB: 80           ???  
-24CC: 0A           ASL  
-24CD: EB           ???  
-24CE: A0 0A        LDY  #$0A
+24CB: 80 0A        NOP  #$0A
+24CD: EB A0        SBC  #$A0
+24CF: 0A           ASL  A
 24D0: BE A0 0A     LDX  $0AA0,Y
-24D3: EF           ???  
-24D4: 80           ???  
-24D5: 02           ???  
+24D3: EF 80 02     ISB  $0280
 24D6: AA           TAX  
-24D7: 80           ???  
-24D8: 00           BRK  
+24D7: 80 00        NOP  #$00
 24D9: BA           TSX  
 24DA: 00           BRK  
-24DB: 02           ???  
+24DB: 02           JAM  
 24DC: AA           TAX  
 24DD: 10 00        BPL  $24DF
 24DF: 28           PLP  
 24E0: 00           BRK  
 24E1: 00           BRK  
-24E2: 2A           ROL  
+24E2: 2A           ROL  A
 24E3: 00           BRK  
 24E4: 00           BRK  
 24E5: AA           TAX  
@@ -4914,36 +4060,29 @@
 24E7: 00           BRK  
 24E8: A8           TAY  
 24E9: 00           BRK  
-24EA: 4A           LSR  
-24EB: 6A           ROR  
-24EC: 14           ???  
-24ED: B7           ???  
-24EE: 0A           ASL  
+24EA: 4A           LSR  A
+24EB: 6A           ROR  A
+24EC: 14 B7        NOP  $B7,X
+24EE: 0A           ASL  A
 24EF: 00           BRK  
-24F0: 14           ???  
-24F1: 00           BRK  
+24F0: 14 00        NOP  $00,X
 24F2: 00           BRK  
-24F3: 14           ???  
-24F4: 00           BRK  
+24F3: 14 00        NOP  $00,X
 24F5: 00           BRK  
-24F6: 14           ???  
-24F7: 00           BRK  
+24F6: 14 00        NOP  $00,X
 24F8: 00           BRK  
-24F9: 14           ???  
-24FA: 00           BRK  
+24F9: 14 00        NOP  $00,X
 24FB: 00           BRK  
 24FC: 16 00        ASL  $00,X
-24FE: 02           ???  
+24FE: 02           JAM  
 24FF: AA           TAX  
-2500: 80           ???  
-2501: 0B           ???  
+2500: 80 0B        NOP  #$0B
 2502: AA           TAX  
 2503: E0 0A        CPX  #$0A
 2505: BE A0 0B     LDX  $0BA0,Y
 2508: BA           TSX  
 2509: A0 0A        LDY  #$0A
-250B: EB           ???  
-250C: 80           ???  
+250B: EB 80        SBC  #$80
 250D: 00           BRK  
 250E: AA           TAX  
 250F: 00           BRK  
@@ -4951,40 +4090,37 @@
 2511: A8           TAY  
 2512: 00           BRK  
 2513: 00           BRK  
-2514: 2A           ROL  
+2514: 2A           ROL  A
 2515: 00           BRK  
 2516: 01 2A        ORA  ($2A,X)
 2518: 10 00        BPL  $251A
 251A: 28           PLP  
 251B: 00           BRK  
 251C: 00           BRK  
-251D: 2A           ROL  
+251D: 2A           ROL  A
 251E: 00           BRK  
 251F: 00           BRK  
 2520: A9 00        LDA  #$00
-2522: 2A           ROL  
+2522: 2A           ROL  A
 2523: AA           TAX  
 2524: 45 B7        EOR  $B7
 2526: 0D 00 14     ORA  $1400
 2529: 00           BRK  
 252A: 00           BRK  
-252B: 14           ???  
-252C: 00           BRK  
+252B: 14 00        NOP  $00,X
 252D: 00           BRK  
-252E: 1A           ???  
+252E: 1A           NOP  
 252F: 00           BRK  
-2530: 02           ???  
-2531: AB           ???  
-2532: 80           ???  
-2533: 0A           ASL  
+2530: 02           JAM  
+2531: AB 80        LAX  #$80
+2533: 0A           ASL  A
 2534: BA           TSX  
 2535: A0 0A        LDY  #$0A
 2537: BE A0 0A     LDX  $0AA0,Y
 253A: AA           TAX  
-253B: 80           ???  
-253C: 0A           ASL  
-253D: EB           ???  
-253E: A0 02        LDY  #$02
+253B: 80 0A        NOP  #$0A
+253D: EB A0        SBC  #$A0
+253F: 02           JAM  
 2540: AA           TAX  
 2541: A0 00        LDY  #$00
 2543: 28           PLP  
@@ -4996,37 +4132,34 @@
 2549: A8           TAY  
 254A: 00           BRK  
 254B: 00           BRK  
-254C: 2A           ROL  
+254C: 2A           ROL  A
 254D: 00           BRK  
 254E: 01 2A        ORA  ($2A,X)
 2550: 10 00        BPL  $2552
 2552: 28           PLP  
 2553: 00           BRK  
 2554: 00           BRK  
-2555: 2A           ROL  
+2555: 2A           ROL  A
 2556: 00           BRK  
 2557: AA           TAX  
 2558: A9 91        LDA  #$91
-255A: B7           ???  
-255B: 0D 00 14     ORA  $1400
-255E: 00           BRK  
+255A: B7 0D        LAX  $0D,Y
+255C: 00           BRK  
+255D: 14 00        NOP  $00,X
 255F: 00           BRK  
 2560: 16 00        ASL  $00,X
-2562: 02           ???  
-2563: AB           ???  
-2564: 80           ???  
-2565: 0A           ASL  
+2562: 02           JAM  
+2563: AB 80        LAX  #$80
+2565: 0A           ASL  A
 2566: EA           NOP  
-2567: 80           ???  
-2568: 0A           ASL  
+2567: 80 0A        NOP  #$0A
 2569: AE 80 0B     LDX  $0B80
 256C: BA           TSX  
 256D: A0 02        LDY  #$02
 256F: AA           TAX  
 2570: E0 08        CPX  #$08
 2572: AA           TAX  
-2573: 80           ???  
-2574: 00           BRK  
+2573: 80 00        NOP  #$00
 2575: AA           TAX  
 2576: 20 02 2A     JSR  $2A02
 2579: 10 00        BPL  $257B
@@ -5039,36 +4172,33 @@
 2581: A8           TAY  
 2582: 00           BRK  
 2583: 00           BRK  
-2584: 2A           ROL  
+2584: 2A           ROL  A
 2585: 00           BRK  
 2586: 01 2A        ORA  ($2A,X)
 2588: 10 00        BPL  $258A
-258A: 2A           ROL  
+258A: 2A           ROL  A
 258B: 00           BRK  
 258C: A8           TAY  
 258D: A2 A4        LDX  #$A4
-258F: B7           ???  
-2590: 10 00        BPL  $2592
+258F: B7 10        LAX  $10,Y
+2591: 00           BRK  
 2592: AA           TAX  
 2593: 00           BRK  
-2594: 0A           ASL  
+2594: 0A           ASL  A
 2595: AE 80 0A     LDX  $0A80
 2598: EA           NOP  
-2599: 80           ???  
-259A: 0A           ASL  
+2599: 80 0A        NOP  #$0A
 259B: AE A0 02     LDX  $02A0
 259E: AA           TAX  
 259F: A0 00        LDY  #$00
 25A1: AA           TAX  
-25A2: 80           ???  
-25A3: 00           BRK  
-25A4: 2A           ROL  
+25A2: 80 00        NOP  #$00
+25A4: 2A           ROL  A
 25A5: 00           BRK  
-25A6: 04           ???  
-25A7: A8           TAY  
+25A6: 04 A8        NOP  $A8
 25A8: 00           BRK  
 25A9: 00           BRK  
-25AA: 6A           ROR  
+25AA: 6A           ROR  A
 25AB: 10 01        BPL  $25AE
 25AD: 29 10        AND  #$10
 25AF: 00           BRK  
@@ -5081,7 +4211,7 @@
 25B6: A8           TAY  
 25B7: 00           BRK  
 25B8: 00           BRK  
-25B9: 2A           ROL  
+25B9: 2A           ROL  A
 25BA: 00           BRK  
 25BB: 01 AA        ORA  ($AA,X)
 25BD: 10 AA        BPL  $2569
@@ -5089,23 +4219,20 @@
 25C0: 29 B7        AND  #$B7
 25C2: 0D 00 AA     ORA  $AA00
 25C5: 00           BRK  
-25C6: 0A           ASL  
+25C6: 0A           ASL  A
 25C7: AA           TAX  
 25C8: A0 0A        LDY  #$0A
-25CA: BB           ???  
-25CB: A0 0A        LDY  #$0A
+25CA: BB A0 0A     LAS  $0AA0,Y
 25CD: AA           TAX  
-25CE: 80           ???  
-25CF: 02           ???  
+25CE: 80 02        NOP  #$02
 25D0: AA           TAX  
 25D1: A0 00        LDY  #$00
 25D3: A8           TAY  
-25D4: 80           ???  
-25D5: 00           BRK  
-25D6: 2A           ROL  
+25D4: 80 00        NOP  #$00
+25D6: 2A           ROL  A
 25D7: 00           BRK  
 25D8: 00           BRK  
-25D9: 2A           ROL  
+25D9: 2A           ROL  A
 25DA: 00           BRK  
 25DB: 00           BRK  
 25DC: 28           PLP  
@@ -5113,7 +4240,7 @@
 25DE: 10 A8        BPL  $2588
 25E0: 00           BRK  
 25E1: 00           BRK  
-25E2: 6A           ROR  
+25E2: 6A           ROR  A
 25E3: 10 01        BPL  $25E6
 25E5: 29 00        AND  #$00
 25E7: 00           BRK  
@@ -5129,31 +4256,28 @@
 25F2: 00           BRK  
 25F3: A1 AA        LDA  ($AA,X)
 25F5: 9A           TXS  
-25F6: B7           ???  
-25F7: 0A           ASL  
+25F6: B7 0A        LAX  $0A,Y
 25F8: 00           BRK  
-25F9: 2A           ROL  
+25F9: 2A           ROL  A
 25FA: 00           BRK  
-25FB: 02           ???  
+25FB: 02           JAM  
 25FC: AA           TAX  
 25FD: A0 0A        LDY  #$0A
 25FF: AE A0 0A     LDX  $0AA0
 2602: AA           TAX  
-2603: 80           ???  
-2604: 02           ???  
+2603: 80 02        NOP  #$02
 2605: AA           TAX  
 2606: 00           BRK  
 2607: 00           BRK  
-2608: 2A           ROL  
-2609: 80           ???  
-260A: 02           ???  
+2608: 2A           ROL  A
+2609: 80 02        NOP  #$02
 260B: A0 A0        LDY  #$A0
 260D: 00           BRK  
 260E: 99 80 00     STA  $0080,Y
-2611: 2A           ROL  
+2611: 2A           ROL  A
 2612: 00           BRK  
 2613: 00           BRK  
-2614: 2A           ROL  
+2614: 2A           ROL  A
 2615: 00           BRK  
 2616: 00           BRK  
 2617: 08           PHP  
@@ -5161,7 +4285,7 @@
 2619: 10 A8        BPL  $25C3
 261B: 00           BRK  
 261C: 00           BRK  
-261D: 6A           ROR  
+261D: 6A           ROR  A
 261E: 10 01        BPL  $2621
 2620: 09 00        ORA  #$00
 2622: 00           BRK  
@@ -5171,14 +4295,12 @@
 2627: 00           BRK  
 2628: 00           BRK  
 2629: A2 00        LDX  #$00
-262B: 82           ???  
-262C: A8           TAY  
+262B: 82 A8        NOP  #$A8
 262D: A2 B7        LDX  #$B7
-262F: 07           ???  
-2630: 00           BRK  
+262F: 07 00        SLO  $00
 2631: 28           PLP  
 2632: 00           BRK  
-2633: 02           ???  
+2633: 02           JAM  
 2634: AA           TAX  
 2635: A0 0A        LDY  #$0A
 2637: AA           TAX  
@@ -5192,14 +4314,13 @@
 2644: 28           PLP  
 2645: 00           BRK  
 2646: 08           PHP  
-2647: 80           ???  
-2648: 20 00 99     JSR  $9900
-264B: 00           BRK  
-264C: 00           BRK  
-264D: 2A           ROL  
+2647: 80 20        NOP  #$20
+2649: 00           BRK  
+264A: 99 00 00     STA  $0000,Y
+264D: 2A           ROL  A
 264E: 00           BRK  
 264F: 00           BRK  
-2650: 0A           ASL  
+2650: 0A           ASL  A
 2651: 00           BRK  
 2652: 00           BRK  
 2653: 28           PLP  
@@ -5207,7 +4328,7 @@
 2655: 10 A8        BPL  $25FF
 2657: 00           BRK  
 2658: 00           BRK  
-2659: 4A           LSR  
+2659: 4A           LSR  A
 265A: 10 04        BPL  $2660
 265C: 21 00        AND  ($00,X)
 265E: 00           BRK  
@@ -5218,24 +4339,21 @@
 2664: 8A           TXA  
 2665: AA           TAX  
 2666: 28           PLP  
-2667: B7           ???  
-2668: 07           ???  
+2667: B7 07        LAX  $07,Y
 2669: 00           BRK  
 266A: A8           TAY  
-266B: 80           ???  
-266C: 0A           ASL  
+266B: 80 0A        NOP  #$0A
 266D: 8A           TXA  
-266E: 80           ???  
-266F: 02           ???  
+266E: 80 02        NOP  #$02
 2670: AA           TAX  
 2671: 20 00 A2     JSR  $A200
 2674: 00           BRK  
-2675: 02           ???  
+2675: 02           JAM  
 2676: 00           BRK  
 2677: 00           BRK  
-2678: 02           ???  
-2679: B7           ???  
-267A: 09 00        ORA  #$00
+2678: 02           JAM  
+2679: B7 09        LAX  $09,Y
+267B: 00           BRK  
 267C: 08           PHP  
 267D: 20 08 81     JSR  $8108
 2680: 00           BRK  
@@ -5243,10 +4361,10 @@
 2682: 98           TYA  
 2683: 00           BRK  
 2684: 00           BRK  
-2685: 2A           ROL  
+2685: 2A           ROL  A
 2686: 00           BRK  
 2687: 00           BRK  
-2688: 2A           ROL  
+2688: 2A           ROL  A
 2689: 00           BRK  
 268A: 00           BRK  
 268B: 28           PLP  
@@ -5254,50 +4372,44 @@
 268D: 10 A8        BPL  $2637
 268F: 00           BRK  
 2690: 00           BRK  
-2691: 42           ???  
+2691: 42           JAM  
 2692: 10 04        BPL  $2698
 2694: 29 00        AND  #$00
 2696: 00           BRK  
 2697: A8           TAY  
 2698: 10 02        BPL  $269C
-269A: 02           ???  
+269A: 02           JAM  
 269B: 8A           TXA  
-269C: B7           ???  
-269D: 04           ???  
+269C: B7 04        LAX  $04,Y
 269E: 00           BRK  
 269F: 88           DEY  
-26A0: 80           ???  
-26A1: 08           PHP  
+26A0: 80 08        NOP  #$08
 26A2: 8A           TXA  
 26A3: 00           BRK  
-26A4: 02           ???  
-26A5: 82           ???  
-26A6: 00           BRK  
+26A4: 02           JAM  
+26A5: 82 00        NOP  #$00
 26A7: 00           BRK  
 26A8: A0 B7        LDY  #$B7
 26AA: 05 00        ORA  $00
-26AC: 82           ???  
-26AD: 00           BRK  
-26AE: 02           ???  
+26AC: 82 00        NOP  #$00
+26AE: 02           JAM  
 26AF: 00           BRK  
 26B0: 00           BRK  
-26B1: 02           ???  
-26B2: B7           ???  
-26B3: 06 00        ASL  $00
+26B1: 02           JAM  
+26B2: B7 06        LAX  $06,Y
+26B4: 00           BRK  
 26B5: 08           PHP  
-26B6: B7           ???  
-26B7: 04           ???  
+26B6: B7 04        LAX  $04,Y
 26B8: 00           BRK  
-26B9: 04           ???  
-26BA: 89           ???  
+26B9: 04 89        NOP  $89
 26BB: 10 00        BPL  $26BD
 26BD: 98           TYA  
 26BE: 00           BRK  
 26BF: 00           BRK  
-26C0: 2A           ROL  
+26C0: 2A           ROL  A
 26C1: 00           BRK  
 26C2: 00           BRK  
-26C3: 22           ???  
+26C3: 22           JAM  
 26C4: 00           BRK  
 26C5: 00           BRK  
 26C6: 28           PLP  
@@ -5307,169 +4419,145 @@
 26CA: 00           BRK  
 26CB: 00           BRK  
 26CC: 41 10        EOR  ($10,X)
-26CE: 04           ???  
-26CF: A2 00        LDX  #$00
+26CE: 04 A2        NOP  $A2
+26D0: 00           BRK  
 26D1: 00           BRK  
 26D2: 20 92 00     JSR  $0092
 26D5: 00           BRK  
 26D6: 00           BRK  
 26D7: 08           PHP  
-26D8: 80           ???  
-26D9: 00           BRK  
+26D8: 80 00        NOP  #$00
 26DA: 00           BRK  
 26DB: 08           PHP  
 26DC: 00           BRK  
 26DD: 00           BRK  
-26DE: 22           ???  
-26DF: B7           ???  
-26E0: 0B           ???  
+26DE: 22           JAM  
+26DF: B7 0B        LAX  $0B,Y
 26E1: 00           BRK  
-26E2: 80           ???  
-26E3: 80           ???  
-26E4: 02           ???  
+26E2: 80 80        NOP  #$80
+26E4: 02           JAM  
 26E5: 00           BRK  
 26E6: 00           BRK  
-26E7: 02           ???  
-26E8: B7           ???  
-26E9: 06 00        ASL  $00
+26E7: 02           JAM  
+26E8: B7 06        LAX  $06,Y
+26EA: 00           BRK  
 26EB: 08           PHP  
-26EC: B7           ???  
-26ED: 05 00        ORA  $00
-26EF: 89           ???  
-26F0: 10 04        BPL  $26F6
-26F2: 98           TYA  
+26EC: B7 05        LAX  $05,Y
+26EE: 00           BRK  
+26EF: 89 10        NOP  #$10
+26F1: 04 98        NOP  $98
 26F3: 00           BRK  
 26F4: 00           BRK  
-26F5: 22           ???  
+26F5: 22           JAM  
 26F6: 00           BRK  
 26F7: 00           BRK  
-26F8: 22           ???  
+26F8: 22           JAM  
 26F9: 00           BRK  
 26FA: 00           BRK  
-26FB: 22           ???  
+26FB: 22           JAM  
 26FC: 00           BRK  
 26FD: 40           RTI  
 26FE: 28           PLP  
 26FF: 00           BRK  
 2700: 00           BRK  
 2701: 41 10        EOR  ($10,X)
-2703: 04           ???  
-2704: A2 82        LDX  #$82
-2706: B7           ???  
-2707: 04           ???  
-2708: 00           BRK  
-2709: 02           ???  
+2703: 04 A2        NOP  $A2
+2705: 82 B7        NOP  #$B7
+2707: 04 00        NOP  $00
+2709: 02           JAM  
 270A: 00           BRK  
 270B: 00           BRK  
 270C: 20 B7 12     JSR  $12B7
 270F: 00           BRK  
 2710: 40           RTI  
-2711: 02           ???  
+2711: 02           JAM  
 2712: 00           BRK  
 2713: 00           BRK  
 2714: 01 B7        ORA  ($B7,X)
-2716: 0C           ???  
-2717: 00           BRK  
-2718: 09 10        ORA  #$10
-271A: 04           ???  
+2716: 0C 00 09     NOP  $0900
+2719: 10 04        BPL  $271F
 271B: 90 00        BCC  $271D
 271D: 00           BRK  
-271E: 0A           ASL  
+271E: 0A           ASL  A
 271F: 00           BRK  
 2720: 00           BRK  
-2721: 22           ???  
+2721: 22           JAM  
 2722: 00           BRK  
 2723: 00           BRK  
-2724: 22           ???  
+2724: 22           JAM  
 2725: 00           BRK  
 2726: 00           BRK  
 2727: 20 00 00     JSR  $0000
 272A: 41 10        EOR  ($10,X)
-272C: B7           ???  
-272D: 07           ???  
+272C: B7 07        LAX  $07,Y
 272E: 00           BRK  
 272F: 20 B7 18     JSR  $18B7
 2732: 00           BRK  
 2733: 40           RTI  
 2734: 01 B7        ORA  ($B7,X)
-2736: 0C           ???  
-2737: 00           BRK  
-2738: 09 10        ORA  #$10
-273A: 04           ???  
-273B: 92           ???  
+2736: 0C 00 09     NOP  $0900
+2739: 10 04        BPL  $273F
+273B: 92           JAM  
 273C: 00           BRK  
 273D: 00           BRK  
 273E: 08           PHP  
 273F: 00           BRK  
 2740: 00           BRK  
-2741: 22           ???  
+2741: 22           JAM  
 2742: 00           BRK  
 2743: 00           BRK  
-2744: 22           ???  
+2744: 22           JAM  
 2745: 00           BRK  
 2746: 00           BRK  
 2747: 10 B7        BPL  $2700
 2749: 25 00        AND  $00
 274B: 01 00        ORA  ($00,X)
 274D: 40           RTI  
-274E: B7           ???  
-274F: 0A           ASL  
+274E: B7 0A        LAX  $0A,Y
 2750: 00           BRK  
 2751: 10 44        BPL  $2797
-2753: 04           ???  
-2754: 00           BRK  
+2753: 04 00        NOP  $00
 2755: 00           BRK  
 2756: 00           BRK  
 2757: 08           PHP  
 2758: 00           BRK  
 2759: 00           BRK  
-275A: 22           ???  
+275A: 22           JAM  
 275B: 00           BRK  
 275C: 00           BRK  
-275D: 22           ???  
-275E: B7           ???  
-275F: 2B           ???  
+275D: 22           JAM  
+275E: B7 2B        LAX  $2B,Y
 2760: 00           BRK  
 2761: 01 00        ORA  ($00,X)
 2763: 40           RTI  
-2764: B7           ???  
-2765: 08           PHP  
+2764: B7 08        LAX  $08,Y
 2766: 00           BRK  
-2767: 04           ???  
-2768: 00           BRK  
+2767: 04 00        NOP  $00
 2769: 10 40        BPL  $27AB
-276B: 04           ???  
-276C: 00           BRK  
+276B: 04 00        NOP  $00
 276D: 00           BRK  
 276E: 00           BRK  
-276F: 22           ???  
-2770: B7           ???  
-2771: 31 00        AND  ($00),Y
+276F: 22           JAM  
+2770: B7 31        LAX  $31,Y
+2772: 00           BRK  
 2773: 01 00        ORA  ($00,X)
 2775: 40           RTI  
-2776: B7           ???  
-2777: 08           PHP  
+2776: B7 08        LAX  $08,Y
 2778: 00           BRK  
 2779: 41 00        EOR  ($00,X)
 277B: 10 00        BPL  $277D
 277D: 0E 06 05     ASL  $0506
-2780: 03           ???  
-2781: 03           ???  
-2782: 03           ???  
-2783: 02           ???  
-2784: 03           ???  
-2785: B7           ???  
+2780: 03 03        SLO  ($03,X)
+2782: 03 02        SLO  ($02,X)
+2784: 03 B7        SLO  ($B7,X)
 2786: 06 02        ASL  $02
 2788: 01 02        ORA  ($02,X)
 278A: 01 02        ORA  ($02,X)
-278C: B7           ???  
-278D: 06 01        ASL  $01
-278F: 02           ???  
-2790: B7           ???  
-2791: 09 01        ORA  #$01
-2793: 00           BRK  
-2794: B7           ???  
-2795: 04           ???  
+278C: B7 06        LAX  $06,Y
+278E: 01 02        ORA  ($02,X)
+2790: B7 09        LAX  $09,Y
+2792: 01 00        ORA  ($00,X)
+2794: B7 04        LAX  $04,Y
 2796: 01 00        ORA  ($00,X)
 2798: 00           BRK  
 2799: 01 01        ORA  ($01,X)
@@ -5494,26 +4582,21 @@
 27B8: 01 00        ORA  ($00,X)
 27BA: 00           BRK  
 27BB: 01 B7        ORA  ($B7,X)
-27BD: 04           ???  
-27BE: 00           BRK  
+27BD: 04 00        NOP  $00
 27BF: 01 B7        ORA  ($B7,X)
-27C1: 04           ???  
-27C2: 00           BRK  
+27C1: 04 00        NOP  $00
 27C3: 01 B7        ORA  ($B7,X)
 27C5: 06 00        ASL  $00
 27C7: 01 B7        ORA  ($B7,X)
-27C9: 07           ???  
-27CA: 00           BRK  
-27CB: 03           ???  
-27CC: 05 07        ORA  $07
-27CE: 09 0B        ORA  #$0B
-27D0: 03           ???  
+27C9: 07 00        SLO  $00
+27CB: 03 05        SLO  ($05,X)
+27CD: 07 09        SLO  $09
+27CF: 0B 03        ANC  #$03
 27D1: 00           BRK  
 27D2: E0 2F        CPX  #$2F
 27D4: EE 2F FC     INC  $FC2F
-27D7: 2F           ???  
-27D8: 0A           ASL  
-27D9: 30 18        BMI  $27F3
+27D7: 2F 0A 30     RLA  $300A
+27DA: 18           CLC  
 27DB: 30 76        BMI  $2853
 27DD: 30 66        BMI  $2845
 27DF: 30 56        BMI  $2837
@@ -5521,7 +4604,7 @@
 27E3: 30 36        BMI  $281B
 27E5: 30 26        BMI  $280D
 27E7: 30 06        BMI  $27EF
-27E9: 32           ???  
+27E9: 32           JAM  
 27EA: D6 30        DEC  $30,X
 27EC: C6 30        DEC  $30
 27EE: B6 30        LDX  $30,Y
@@ -5533,7 +4616,7 @@
 27FA: 26 31        ROL  $31
 27FC: 16 31        ASL  $31,X
 27FE: 06 31        ASL  $31
-2800: F6 30        INC  $30,X
+2800: F6 30        DEC  $30,X
 2802: E6 30        INC  $30
 2804: 06 32        ASL  $32
 2806: 96 31        STX  $31,Y
@@ -5543,7 +4626,7 @@
 280E: 56 31        LSR  $31,X
 2810: 46 31        LSR  $31
 2812: 06 32        ASL  $32
-2814: F6 31        INC  $31,X
+2814: F6 31        DEC  $31,X
 2816: E6 31        INC  $31
 2818: D6 31        DEC  $31,X
 281A: C6 31        DEC  $31
@@ -5553,200 +4636,168 @@
 2822: 31 42        AND  ($42),Y
 2824: 01 31        ORA  ($31,X)
 2826: 41 20        EOR  ($20,X)
-2828: 14           ???  
-2829: 03           ???  
+2828: 14 03        NOP  $03,X
 282A: 11 32        ORA  ($32),Y
 282C: 41 03        EOR  ($03,X)
 282E: 41 01        EOR  ($01,X)
-2830: 42           ???  
+2830: 42           JAM  
 2831: 31 30        AND  ($30),Y
-2833: 12           ???  
+2833: 12           JAM  
 2834: 40           RTI  
 2835: 01 24        ORA  ($24,X)
-2837: 12           ???  
+2837: 12           JAM  
 2838: 41 13        EOR  ($13,X)
-283A: 42           ???  
+283A: 42           JAM  
 283B: 30 43        BMI  $2880
 283D: 01 23        ORA  ($23,X)
 283F: 41 21        EOR  ($21,X)
 2841: 01 13        ORA  ($13,X)
-2843: 42           ???  
+2843: 42           JAM  
 2844: 30 41        BMI  $2887
-2846: 32           ???  
-2847: 42           ???  
-2848: 03           ???  
-2849: 14           ???  
+2846: 32           JAM  
+2847: 42           JAM  
+2848: 03 14        SLO  ($14,X)
 284A: 01 43        ORA  ($43,X)
-284C: 42           ???  
+284C: 42           JAM  
 284D: 31 40        AND  ($40),Y
-284F: 02           ???  
+284F: 02           JAM  
 2850: 31 41        AND  ($41),Y
-2852: 34           ???  
-2853: 21 30        AND  ($30,X)
-2855: 42           ???  
+2852: 34 21        NOP  $21,X
+2854: 30 42        BMI  $2898
 2856: 31 24        AND  ($24),Y
-2858: 03           ???  
-2859: 40           RTI  
+2858: 03 40        SLO  ($40,X)
 285A: 31 24        AND  ($24),Y
-285C: 34           ???  
-285D: 42           ???  
-285E: 13           ???  
-285F: 40           RTI  
-2860: 32           ???  
-2861: 12           ???  
-2862: 34           ???  
-2863: 02           ???  
+285C: 34 42        NOP  $42,X
+285E: 13 40        SLO  ($40),Y
+2860: 32           JAM  
+2861: 12           JAM  
+2862: 34 02        NOP  $02,X
 2864: 41 32        EOR  ($32,X)
-2866: 32           ???  
-2867: 34           ???  
-2868: 21 43        AND  ($43,X)
-286A: 03           ???  
-286B: 32           ???  
-286C: 32           ???  
-286D: 42           ???  
+2866: 32           JAM  
+2867: 34 21        NOP  $21,X
+2869: 43 03        SRE  ($03,X)
+286B: 32           JAM  
+286C: 32           JAM  
+286D: 42           JAM  
 286E: 30 41        BMI  $28B1
-2870: 23           ???  
-2871: 31 42        AND  ($42),Y
-2873: 02           ???  
+2870: 23 31        RLA  ($31,X)
+2872: 42           JAM  
+2873: 02           JAM  
 2874: 31 34        AND  ($34),Y
-2876: 32           ???  
-2877: 42           ???  
+2876: 32           JAM  
+2877: 42           JAM  
 2878: 41 33        EOR  ($33,X)
-287A: 43           ???  
-287B: 20 34 32     JSR  $3234
-287E: 34           ???  
-287F: 31 43        AND  ($43),Y
-2881: 31 21        AND  ($21),Y
-2883: 42           ???  
+287A: 43 20        SRE  ($20,X)
+287C: 34 32        NOP  $32,X
+287E: 34 31        NOP  $31,X
+2880: 43 31        SRE  ($31,X)
+2882: 21 42        AND  ($42,X)
 2884: 51 30        EOR  ($30),Y
 2886: 01 10        ORA  ($10,X)
-2888: 23           ???  
-2889: 14           ???  
-288A: 02           ???  
+2888: 23 14        RLA  ($14,X)
+288A: 02           JAM  
 288B: 10 01        BPL  $288E
 288D: 24 51        BIT  $51
-288F: 02           ???  
+288F: 02           JAM  
 2890: 31 10        AND  ($10),Y
 2892: 21 41        AND  ($41,X)
-2894: 23           ???  
-2895: 01 50        ORA  ($50,X)
-2897: 53           ???  
+2894: 23 01        RLA  ($01,X)
+2896: 50 53        BVC  $28EB
 2898: 01 43        ORA  ($43,X)
-289A: 13           ???  
-289B: 42           ???  
+289A: 13 42        SLO  ($42),Y
 289C: 10 52        BPL  $28F0
 289E: 41 03        EOR  ($03,X)
-28A0: 14           ???  
-28A1: 23           ???  
+28A0: 14 23        NOP  $23,X
 28A2: 31 24        AND  ($24),Y
-28A4: 03           ???  
-28A5: 21 45        AND  ($45,X)
-28A7: 03           ???  
+28A4: 03 21        SLO  ($21,X)
+28A6: 45 03        EOR  $03
 28A8: 21 40        AND  ($40,X)
 28AA: 10 32        BPL  $28DE
 28AC: 15 40        ORA  $40,X
-28AE: 32           ???  
-28AF: 03           ???  
-28B0: 14           ???  
+28AE: 32           JAM  
+28AF: 03 14        SLO  ($14,X)
 28B1: 24 13        BIT  $13
-28B3: 42           ???  
+28B3: 42           JAM  
 28B4: 50 42        BVC  $28F8
 28B6: 35 30        AND  $30,X
 28B8: 41 53        EOR  ($53,X)
 28BA: 40           RTI  
-28BB: 32           ???  
+28BB: 32           JAM  
 28BC: 41 35        EOR  ($35,X)
 28BE: 35 41        AND  $41,X
 28C0: 30 31        BMI  $28F3
 28C2: 31 45        AND  ($45),Y
 28C4: 25 05        AND  $05
-28C6: 43           ???  
-28C7: 45 23        EOR  $23
-28C9: 15 45        ORA  $45,X
-28CB: 31 23        AND  ($23),Y
-28CD: 45 35        EOR  $35
-28CF: 13           ???  
+28C6: 43 45        SRE  ($45,X)
+28C8: 23 15        RLA  ($15,X)
+28CA: 45 31        EOR  $31
+28CC: 23 45        RLA  ($45,X)
+28CE: 35 13        AND  $13,X
 28D0: 40           RTI  
-28D1: 03           ???  
-28D2: 51 34        EOR  ($34),Y
-28D4: 23           ???  
+28D1: 03 51        SLO  ($51,X)
+28D3: 34 23        NOP  $23,X
 28D5: 25 43        AND  $43
 28D7: 35 23        AND  $23,X
-28D9: 14           ???  
-28DA: 34           ???  
+28D9: 14 34        NOP  $34,X
 28DB: 31 25        AND  ($25),Y
-28DD: 54           ???  
-28DE: 35 53        AND  $53,X
-28E0: 30 34        BMI  $2916
-28E2: 31 02        AND  ($02),Y
+28DD: 54 35        NOP  $35,X
+28DF: 53 30        SRE  ($30),Y
+28E1: 34 31        NOP  $31,X
+28E3: 02           JAM  
 28E4: 45 41        EOR  $41
-28E6: 33           ???  
-28E7: 04           ???  
+28E6: 33 04        RLA  ($04),Y
 28E8: 05 51        ORA  $51
 28EA: 30 34        BMI  $2920
-28EC: 12           ???  
-28ED: 54           ???  
-28EE: 53           ???  
+28EC: 12           JAM  
+28ED: 54 53        NOP  $53,X
 28EF: 30 31        BMI  $2922
 28F1: 50 51        BVC  $2944
-28F3: 34           ???  
-28F4: 40           RTI  
+28F3: 34 40        NOP  $40,X
 28F5: 31 52        AND  ($52),Y
-28F7: 32           ???  
+28F7: 32           JAM  
 28F8: 05 45        ORA  $45
-28FA: 53           ???  
-28FB: 41 53        EOR  ($53,X)
-28FD: 03           ???  
+28FA: 53 41        SRE  ($41),Y
+28FC: 53 03        SRE  ($03),Y
 28FE: 40           RTI  
 28FF: 05 52        ORA  $52
 2901: 21 50        AND  ($50,X)
-2903: 13           ???  
-2904: 53           ???  
-2905: 23           ???  
-2906: 54           ???  
+2903: 13 53        SLO  ($53),Y
+2905: 23 54        RLA  ($54,X)
 2907: 10 01        BPL  $290A
 2909: 30 05        BMI  $2910
 290B: 31 24        AND  ($24),Y
-290D: 03           ???  
-290E: 54           ???  
-290F: 03           ???  
-2910: 02           ???  
-2911: 14           ???  
-2912: 31 43        AND  ($43),Y
-2914: 54           ???  
+290D: 03 54        SLO  ($54,X)
+290F: 03 02        SLO  ($02,X)
+2911: 14 31        NOP  $31,X
+2913: 43 54        SRE  ($54,X)
 2915: 24 35        BIT  $35
-2917: 32           ???  
+2917: 32           JAM  
 2918: 40           RTI  
-2919: 13           ???  
-291A: 40           RTI  
+2919: 13 40        SLO  ($40),Y
 291B: 31 53        AND  ($53),Y
-291D: 12           ???  
-291E: 32           ???  
-291F: 54           ???  
-2920: 31 20        AND  ($20),Y
-2922: 41 32        EOR  ($32,X)
-2924: 52           ???  
-2925: 43           ???  
-2926: 53           ???  
-2927: 02           ???  
-2928: 43           ???  
-2929: 15 23        ORA  $23,X
-292B: 25 34        AND  $34
-292D: 51 34        EOR  ($34),Y
-292F: 35 02        AND  $02,X
+291D: 12           JAM  
+291E: 32           JAM  
+291F: 54 31        NOP  $31,X
+2921: 20 41 32     JSR  $3241
+2924: 52           JAM  
+2925: 43 53        SRE  ($53,X)
+2927: 02           JAM  
+2928: 43 15        SRE  ($15,X)
+292A: 23 25        RLA  ($25,X)
+292C: 34 51        NOP  $51,X
+292E: 34 35        NOP  $35,X
+2930: 02           JAM  
 2931: 40           RTI  
 2932: 41 52        EOR  ($52,X)
 2934: 35 34        AND  $34,X
-2936: 03           ???  
-2937: 52           ???  
+2936: 03 52        SLO  ($52,X)
 2938: 45 12        EOR  $12
 293A: 25 32        AND  $32
 293C: 35 51        AND  $51,X
 293E: 45 53        EOR  $53
 2940: 50 13        BVC  $2955
 2942: 21 37        AND  ($37,X)
-2944: 23           ???  
-2945: 54           ???  
+2944: 23 54        RLA  ($54,X)
 2946: 35 21        AND  $21,X
 2948: 40           RTI  
 2949: 19 53 74     ORA  $7453,Y
@@ -5755,77 +4806,65 @@
 2950: 94 53        STY  $53,X
 2952: 31 57        AND  ($57),Y
 2954: 40           RTI  
-2955: 12           ???  
-2956: 27           ???  
-2957: 53           ???  
+2955: 12           JAM  
+2956: 27 53        RLA  $53
 2958: 31 24        AND  ($24),Y
 295A: 55 03        EOR  $03,X
 295C: 70 32        BVS  $2990
-295E: 72           ???  
+295E: 72           JAM  
 295F: 91 45        STA  ($45),Y
-2961: 13           ???  
-2962: 51 42        EOR  ($42),Y
-2964: 37           ???  
-2965: 35 94        AND  $94,X
-2967: 21 35        AND  ($35,X)
-2969: 23           ???  
+2961: 13 51        SLO  ($51),Y
+2963: 42           JAM  
+2964: 37 35        RLA  $35,X
+2966: 94 21        STY  $21,X
+2968: 35 23        AND  $23,X
 296A: 21 73        AND  ($73,X)
 296C: 35 41        AND  $41,X
-296E: 22           ???  
-296F: 93           ???  
-2970: 92           ???  
+296E: 22           JAM  
+296F: 93 92        SHA  ($92),Y
 2971: 71 23        ADC  ($23),Y
 2973: 10 37        BPL  $29AC
 2975: 45 29        EOR  $29
-2977: 04           ???  
-2978: 75 13        ADC  $13,X
-297A: 03           ???  
+2977: 04 75        NOP  $75
+2979: 13 03        SLO  ($03),Y
 297B: 25 49        AND  $49
-297D: 12           ???  
+297D: 12           JAM  
 297E: 70 54        BVS  $29D4
 2980: 55 92        EOR  $92,X
 2982: 31 53        AND  ($53),Y
 2984: 29 74        AND  #$74
 2986: 50 91        BVC  $2919
-2988: 97           ???  
-2989: 23           ???  
-298A: 73           ???  
-298B: 52           ???  
+2988: 97 23        SAX  $23,Y
+298A: 73 52        RRA  ($52),Y
 298C: 39 31 75     AND  $7531,Y
 298F: 95 27        STA  $27,X
 2991: 40           RTI  
 2992: 94 32        STY  $32,X
 2994: 35 59        AND  $59,X
-2996: 37           ???  
-2997: 91 25        STA  ($25),Y
-2999: 52           ???  
+2996: 37 91        RLA  $91,X
+2998: 25 52        AND  $52
 299A: 79 52 53     ADC  $5352,Y
-299D: 92           ???  
+299D: 92           JAM  
 299E: 29 75        AND  #$75
 29A0: 35 27        AND  $27,X
 29A2: 71 A3        ADC  ($A3),Y
-29A4: 2A           ROL  
-29A5: 53           ???  
-29A6: 57           ???  
-29A7: 02           ???  
-29A8: 04           ???  
-29A9: 13           ???  
+29A4: 2A           ROL  A
+29A5: 53 57        SRE  ($57),Y
+29A7: 02           JAM  
+29A8: 04 13        NOP  $13
 29AA: 48           PHA  
-29AB: 73           ???  
-29AC: 5A           ???  
+29AB: 73 5A        RRA  ($5A),Y
 29AD: 21 73        AND  ($73,X)
 29AF: A2 97        LDX  #$97
 29B1: 01 81        ORA  ($81,X)
-29B3: 27           ???  
-29B4: 84 A3        STY  $A3
-29B6: 52           ???  
-29B7: 72           ???  
-29B8: 5A           ???  
-29B9: 13           ???  
-29BA: 3A           ???  
-29BB: 72           ???  
-29BC: 74           ???  
-29BD: 91 8A        STA  ($8A),Y
+29B3: 27 84        RLA  $84
+29B5: A3 52        LAX  ($52,X)
+29B7: 72           JAM  
+29B8: 5A           NOP  
+29B9: 13 3A        SLO  ($3A),Y
+29BB: 72           JAM  
+29BC: 74 91        NOP  $91,X
+29BE: 8A           TXA  
 29BF: 20 85 37     JSR  $3785
 29C2: A5 82        LDA  $82
 29C4: 24 81        BIT  $81
@@ -5833,55 +4872,46 @@
 29C9: 20 29 53     JSR  $5329
 29CC: A4 71        LDY  $71
 29CE: A2 07        LDX  #$07
-29D0: A7           ???  
-29D1: 82           ???  
-29D2: 3A           ???  
+29D0: A7 82        LAX  $82
+29D2: 3A           NOP  
 29D3: 18           CLC  
 29D4: 45 72        EOR  $72
 29D6: 35 A7        AND  $A7,X
 29D8: 15 87        ORA  $87,X
-29DA: 57           ???  
-29DB: 83           ???  
+29DA: 57 83        SRE  $83,X
 29DC: 10 13        BPL  $29F1
-29DE: 7A           ???  
+29DE: 7A           NOP  
 29DF: A2 87        LDX  #$87
-29E1: 4A           LSR  
+29E1: 4A           LSR  A
 29E2: 40           RTI  
 29E3: 15 38        ORA  $38,X
-29E5: 72           ???  
-29E6: 42           ???  
-29E7: 53           ???  
-29E8: 78           SEI  
-29E9: 2A           ROL  
-29EA: 57           ???  
-29EB: 82           ???  
-29EC: 23           ???  
-29ED: A1 70        LDA  ($70,X)
-29EF: A4 A2        LDY  $A2
-29F1: 2A           ROL  
+29E5: 72           JAM  
+29E6: 42           JAM  
+29E7: 53 78        SRE  ($78),Y
+29E9: 2A           ROL  A
+29EA: 57 82        SRE  $82,X
+29EC: 23 A1        RLA  ($A1,X)
+29EE: 70 A4        BVS  $2994
+29F0: A2 2A        LDX  #$2A
 29F2: A2 57        LDX  #$57
-29F4: 89           ???  
-29F5: A1 82        LDA  ($82,X)
-29F7: 83           ???  
+29F4: 89 A1        NOP  #$A1
+29F6: 82 83        NOP  #$83
 29F8: 28           PLP  
-29F9: 7A           ???  
+29F9: 7A           NOP  
 29FA: 58           CLI  
-29FB: 22           ???  
+29FB: 22           JAM  
 29FC: 78           SEI  
 29FD: A1 58        LDA  ($58,X)
-29FF: 22           ???  
+29FF: 22           JAM  
 2A00: 8A           TXA  
-2A01: A7           ???  
-2A02: 00           BRK  
+2A01: A7 00        LAX  $00
 2A03: 20 00 03     JSR  $0300
 2A06: 00           BRK  
-2A07: 04           ???  
-2A08: 03           ???  
-2A09: 02           ???  
+2A07: 04 03        NOP  $03
+2A09: 02           JAM  
 2A0A: 20 03 00     JSR  $0003
-2A0D: 04           ???  
-2A0E: 00           BRK  
-2A0F: 02           ???  
+2A0D: 04 00        NOP  $00
+2A0F: 02           JAM  
 2A10: 00           BRK  
 2A11: 30 00        BMI  $2A13
 2A13: 00           BRK  
@@ -5889,343 +4919,276 @@
 2A15: 01 01        ORA  ($01,X)
 2A17: 01 00        ORA  ($00,X)
 2A19: 01 01        ORA  ($01,X)
-2A1B: B7           ???  
-2A1C: 0B           ???  
+2A1B: B7 0B        LAX  $0B,Y
 2A1D: 00           BRK  
 2A1E: 01 00        ORA  ($00,X)
-2A20: 0C           ???  
-2A21: 01 01        ORA  ($01,X)
+2A20: 0C 01 01     NOP  $0101
 2A23: 01 B7        ORA  ($B7,X)
 2A25: 06 00        ASL  $00
 2A27: 40           RTI  
 2A28: 00           BRK  
 2A29: 40           RTI  
-2A2A: B7           ???  
-2A2B: 06 80        ASL  $80
-2A2D: B7           ???  
+2A2A: B7 06        LAX  $06,Y
+2A2C: 80 B7        NOP  #$B7
 2A2E: 06 90        ASL  $90
 2A30: 20 1C 18     JSR  $181C
-2A33: 14           ???  
-2A34: 10 0C        BPL  $2A42
-2A36: 08           PHP  
-2A37: 06 00        ASL  $00
+2A33: 14 10        NOP  $10,X
+2A35: 0C 08 06     NOP  $0608
+2A38: 00           BRK  
 2A39: 00           BRK  
 2A3A: 00           BRK  
 2A3B: 05 09        ORA  $09
 2A3D: 08           PHP  
 2A3E: 00           BRK  
 2A3F: 09 04        ORA  #$04
-2A41: 04           ???  
-2A42: 04           ???  
+2A41: 04 04        NOP  $04
 2A43: 00           BRK  
 2A44: 00           BRK  
 2A45: 01 02        ORA  ($02,X)
-2A47: 03           ???  
-2A48: 04           ???  
+2A47: 03 04        SLO  ($04,X)
 2A49: 05 05        ORA  $05
-2A4B: B7           ???  
-2A4C: 04           ???  
+2A4B: B7 04        LAX  $04,Y
 2A4D: 00           BRK  
-2A4E: 32           ???  
-2A4F: 64           ???  
-2A50: 96 C8        STX  $C8,Y
-2A52: FA           ???  
+2A4E: 32           JAM  
+2A4F: 64 96        NOP  $96
+2A51: C8           INY  
+2A52: FA           NOP  
 2A53: 2C 5E 90     BIT  $905E
-2A56: C2           ???  
-2A57: F4           ???  
+2A56: C2 F4        NOP  #$F4
 2A58: 26 58        ROL  $58
 2A5A: 8A           TXA  
 2A5B: BC EE 20     LDY  $20EE,X
-2A5E: 52           ???  
+2A5E: 52           JAM  
 2A5F: 84 B6        STY  $B6
 2A61: E8           INX  
-2A62: 1A           ???  
+2A62: 1A           NOP  
 2A63: 4C 7E B0     JMP  $B07E
-2A66: E2           ???  
-2A67: 14           ???  
+2A66: E2 14        NOP  #$14
 2A68: 46 78        LSR  $78
 2A6A: AA           TAX  
-2A6B: DC           ???  
-2A6C: 0E 40 72     ASL  $7240
+2A6B: DC 0E 40     NOP  $400E,X
+2A6E: 72           JAM  
 2A6F: A4 D6        LDY  $D6
 2A71: 08           PHP  
-2A72: 3A           ???  
+2A72: 3A           NOP  
 2A73: 6C 9E D0     JMP  ($D09E)
-2A76: 02           ???  
-2A77: 34           ???  
-2A78: 66 98        ROR  $98
+2A76: 02           JAM  
+2A77: 34 66        NOP  $66,X
+2A79: 98           TYA  
 2A7A: CA           DEX  
-2A7B: FC           ???  
-2A7C: 2E 60 92     ROL  $9260
+2A7B: FC 2E 60     NOP  $602E,X
+2A7E: 92           JAM  
 2A7F: C4 F6        CPY  $F6
 2A81: 28           PLP  
-2A82: 5A           ???  
+2A82: 5A           NOP  
 2A83: 8C BE F0     STY  $F0BE
-2A86: 22           ???  
-2A87: 54           ???  
-2A88: 86 B8        STX  $B8
+2A86: 22           JAM  
+2A87: 54 86        NOP  $86,X
+2A89: B8           CLV  
 2A8A: EA           NOP  
-2A8B: 1C           ???  
-2A8C: 4E 80 B2     LSR  $B280
+2A8B: 1C 4E 80     NOP  $804E,X
+2A8E: B2           JAM  
 2A8F: E4 16        CPX  $16
 2A91: 48           PHA  
-2A92: 7A           ???  
+2A92: 7A           NOP  
 2A93: AC DE 10     LDY  $10DE
-2A96: 42           ???  
-2A97: 74           ???  
-2A98: A6 D8        LDX  $D8
-2A9A: 0A           ASL  
-2A9B: 3C           ???  
-2A9C: 6E A0 D2     ROR  $D2A0
-2A9F: 04           ???  
-2AA0: 36 68        ROL  $68,X
+2A96: 42           JAM  
+2A97: 74 A6        NOP  $A6,X
+2A99: D8           CLD  
+2A9A: 0A           ASL  A
+2A9B: 3C 6E A0     NOP  $A06E,X
+2A9E: D2           JAM  
+2A9F: 04 36        NOP  $36
+2AA1: 68           PLA  
 2AA2: 9A           TXS  
 2AA3: CC FE 30     CPY  $30FE
-2AA6: 62           ???  
+2AA6: 62           JAM  
 2AA7: 94 C6        STY  $C6,X
 2AA9: F8           SED  
-2AAA: 2A           ROL  
-2AAB: 5C           ???  
-2AAC: 8E C0 F2     STX  $F2C0
+2AAA: 2A           ROL  A
+2AAB: 5C 8E C0     NOP  $C08E,X
+2AAE: F2           JAM  
 2AAF: 24 56        BIT  $56
 2AB1: 88           DEY  
 2AB2: BA           TSX  
 2AB3: EC 1E 50     CPX  $501E
-2AB6: 82           ???  
-2AB7: B4 E6        LDY  $E6,X
-2AB9: 18           CLC  
-2ABA: 4A           LSR  
-2ABB: 7C           ???  
-2ABC: AE B7 06     LDX  $06B7
-2ABF: 00           BRK  
-2AC0: B7           ???  
-2AC1: 05 01        ORA  $01
-2AC3: B7           ???  
+2AB6: 82 B4        NOP  #$B4
+2AB8: E6 18        INC  $18
+2ABA: 4A           LSR  A
+2ABB: 7C AE B7     NOP  $B7AE,X
+2ABE: 06 00        ASL  $00
+2AC0: B7 05        LAX  $05,Y
+2AC2: 01 B7        ORA  ($B7,X)
 2AC4: 05 02        ORA  $02
-2AC6: B7           ???  
-2AC7: 05 03        ORA  $03
-2AC9: B7           ???  
+2AC6: B7 05        LAX  $05,Y
+2AC8: 03 B7        SLO  ($B7,X)
 2ACA: 05 04        ORA  $04
-2ACC: B7           ???  
-2ACD: 05 05        ORA  $05
-2ACF: B7           ???  
+2ACC: B7 05        LAX  $05,Y
+2ACE: 05 B7        ORA  $B7
 2AD0: 05 06        ORA  $06
-2AD2: B7           ???  
-2AD3: 05 07        ORA  $07
-2AD5: B7           ???  
+2AD2: B7 05        LAX  $05,Y
+2AD4: 07 B7        SLO  $B7
 2AD6: 06 08        ASL  $08
-2AD8: B7           ???  
-2AD9: 05 09        ORA  $09
-2ADB: B7           ???  
+2AD8: B7 05        LAX  $05,Y
+2ADA: 09 B7        ORA  #$B7
 2ADC: 05 0A        ORA  $0A
-2ADE: B7           ???  
-2ADF: 05 0B        ORA  $0B
-2AE1: B7           ???  
+2ADE: B7 05        LAX  $05,Y
+2AE0: 0B B7        ANC  #$B7
 2AE2: 05 0C        ORA  $0C
-2AE4: B7           ???  
-2AE5: 05 0D        ORA  $0D
-2AE7: B7           ???  
-2AE8: 05 0E        ORA  $0E
-2AEA: B7           ???  
-2AEB: 05 0F        ORA  $0F
-2AED: B7           ???  
-2AEE: 06 10        ASL  $10
-2AF0: B7           ???  
+2AE4: B7 05        LAX  $05,Y
+2AE6: 0D B7 05     ORA  $05B7
+2AE9: 0E B7 05     ASL  $05B7
+2AEC: 0F B7 06     SLO  $06B7
+2AEF: 10 B7        BPL  $2AA8
 2AF1: 05 11        ORA  $11
-2AF3: B7           ???  
-2AF4: 05 12        ORA  $12
-2AF6: B7           ???  
-2AF7: 05 13        ORA  $13
-2AF9: B7           ???  
+2AF3: B7 05        LAX  $05,Y
+2AF5: 12           JAM  
+2AF6: B7 05        LAX  $05,Y
+2AF8: 13 B7        SLO  ($B7),Y
 2AFA: 05 14        ORA  $14
-2AFC: B7           ???  
-2AFD: 04           ???  
+2AFC: B7 04        LAX  $04,Y
 2AFE: 15 00        ORA  $00,X
-2B00: 03           ???  
-2B01: 06 09        ASL  $09
-2B03: 0C           ???  
-2B04: 0F           ???  
-2B05: 12           ???  
-2B06: 15 18        ORA  $18,X
-2B08: 1B           ???  
-2B09: 1E 21 24     ASL  $2421,X
-2B0C: 27           ???  
-2B0D: 2A           ROL  
+2B00: 03 06        SLO  ($06,X)
+2B02: 09 0C        ORA  #$0C
+2B04: 0F 12 15     SLO  $1512
+2B07: 18           CLC  
+2B08: 1B 1E 21     SLO  $211E,Y
+2B0B: 24 27        BIT  $27
+2B0D: 2A           ROL  A
 2B0E: 2D 30 33     AND  $3330
 2B11: 36 39        ROL  $39,X
-2B13: 3C           ???  
-2B14: 3F           ???  
-2B15: 42           ???  
+2B13: 3C 3F 42     NOP  $423F,X
 2B16: 45 48        EOR  $48
-2B18: 4B           ???  
-2B19: 4E 51 54     LSR  $5451
-2B1C: 57           ???  
-2B1D: 5A           ???  
+2B18: 4B 4E        ALR  #$4E
+2B1A: 51 54        EOR  ($54),Y
+2B1C: 57 5A        SRE  $5A,X
 2B1E: 5D 60 63     EOR  $6360,X
 2B21: 66 69        ROR  $69
 2B23: 6C 6F 72     JMP  ($726F)
 2B26: 75 78        ADC  $78,X
-2B28: 7B           ???  
-2B29: 7E 81 84     ROR  $8481,X
-2B2C: 87           ???  
+2B28: 7B 7E 81     RRA  $817E,Y
+2B2B: 84 87        STY  $87
 2B2D: 8A           TXA  
 2B2E: 8D 90 93     STA  $9390
 2B31: 96 99        STX  $99,Y
-2B33: 9C           ???  
-2B34: 9F           ???  
-2B35: A2 A5        LDX  #$A5
-2B37: A8           TAY  
-2B38: AB           ???  
-2B39: AE B1 B4     LDX  $B4B1
-2B3C: B7           ???  
-2B3D: 01 B7        ORA  ($B7,X)
-2B3F: BA           TSX  
+2B33: 9C 9F A2     SHY  $A29F,X
+2B36: A5 A8        LDA  $A8
+2B38: AB AE        LAX  #$AE
+2B3A: B1 B4        LDA  ($B4),Y
+2B3C: B7 01        LAX  $01,Y
+2B3E: B7 BA        LAX  $BA,Y
 2B40: BD C0 C3     LDA  $C3C0,X
 2B43: C6 C9        DEC  $C9
 2B45: CC CF D2     CPY  $D2CF
 2B48: D5 D8        CMP  $D8,X
-2B4A: DB           ???  
-2B4B: DE E1 E4     DEC  $E4E1,X
-2B4E: E7           ???  
+2B4A: DB DE E1     DCP  $E1DE,Y
+2B4D: E4 E7        CPX  $E7
 2B4F: EA           NOP  
 2B50: ED F0 F3     SBC  $F3F0
-2B53: F6 F9        INC  $F9,X
-2B55: FC           ???  
-2B56: FF           ???  
-2B57: 02           ???  
+2B53: F6 F9        DEC  $F9,X
+2B55: FC FF 02     NOP  $02FF,X
 2B58: 05 08        ORA  $08
-2B5A: 0B           ???  
-2B5B: 0E 11 14     ASL  $1411
-2B5E: 17           ???  
-2B5F: 1A           ???  
+2B5A: 0B 0E        ANC  #$0E
+2B5C: 11 14        ORA  ($14),Y
+2B5E: 17 1A        SLO  $1A,X
 2B60: 1D 20 23     ORA  $2320,X
 2B63: 26 29        ROL  $29
 2B65: 2C 2F 32     BIT  $322F
 2B68: 35 38        AND  $38,X
-2B6A: 3B           ???  
-2B6B: 3E 41 44     ROL  $4441,X
-2B6E: 47           ???  
-2B6F: 4A           LSR  
+2B6A: 3B 3E 41     RLA  $413E,Y
+2B6D: 44 47        NOP  $47
+2B6F: 4A           LSR  A
 2B70: 4D B7 56     EOR  $56B7
 2B73: 00           BRK  
-2B74: B7           ???  
-2B75: 1E 01 00     ASL  $0001,X
+2B74: B7 1E        LAX  $1E,Y
+2B76: 01 00        ORA  ($00,X)
 2B78: 01 00        ORA  ($00,X)
 2B7A: 00           BRK  
 2B7B: 01 01        ORA  ($01,X)
 2B7D: 01 69        ORA  ($69,X)
-2B7F: 0F           ???  
-2B80: 97           ???  
-2B81: 5F           ???  
-2B82: 07           ???  
-2B83: A1 55        LDA  ($55,X)
-2B85: 00           BRK  
-2B86: AB           ???  
-2B87: 4B           ???  
+2B7F: 0F 97 5F     SLO  $5F97
+2B82: 07 A1        SLO  $A1
+2B84: 55 00        EOR  $00,X
+2B86: AB 4B        LAX  #$4B
 2B88: F9 B5 41     SBC  $41B5,Y
 2B8B: F1 BF        SBC  ($BF),Y
-2B8D: B7           ???  
-2B8E: 04           ???  
+2B8D: B7 04        LAX  $04,Y
 2B8F: 00           BRK  
 2B90: 3D C3 0A     AND  $0AC3,X
-2B93: F6 41        INC  $41,X
-2B95: BF           ???  
-2B96: 02           ???  
-2B97: FE 29 D7     INC  $D729,X
+2B93: F6 41        DEC  $41,X
+2B95: BF 02 FE     LAX  $FE02,Y
+2B98: 29 D7        AND  #$D7
 2B9A: 01 FF        ORA  ($FF,X)
-2B9C: 54           ???  
-2B9D: AC 40 C0     LDY  $C040
-2BA0: 55 AB        EOR  $AB,X
-2BA2: B7           ???  
+2B9C: 54 AC        NOP  $AC,X
+2B9E: 40           RTI  
+2B9F: C0 55        CPY  #$55
+2BA1: AB B7        LAX  #$B7
 2BA3: 06 04        ASL  $04
-2BA5: 4A           LSR  
-2BA6: 4A           LSR  
+2BA5: 4A           LSR  A
+2BA6: 4A           LSR  A
 2BA7: 2D 2D 27     AND  $272D
-2BAA: 27           ???  
-2BAB: 00           BRK  
+2BAA: 27 00        RLA  $00
 2BAC: 00           BRK  
 2BAD: 01 01        ORA  ($01,X)
-2BAF: 63           ???  
-2BB0: 63           ???  
+2BAF: 63 63        RRA  ($63,X)
 2BB1: 01 01        ORA  ($01,X)
-2BB3: B7           ???  
-2BB4: 08           PHP  
+2BB3: B7 08        LAX  $08,Y
 2BB5: 00           BRK  
-2BB6: 02           ???  
-2BB7: 04           ???  
-2BB8: 00           BRK  
+2BB6: 02           JAM  
+2BB7: 04 00        NOP  $00
 2BB9: 00           BRK  
 2BBA: 00           BRK  
-2BBB: 7A           ???  
-2BBC: 34           ???  
-2BBD: 9A           TXS  
-2BBE: 34           ???  
-2BBF: 8A           TXA  
-2BC0: 34           ???  
-2BC1: 00           BRK  
+2BBB: 7A           NOP  
+2BBC: 34 9A        NOP  $9A,X
+2BBE: 34 8A        NOP  $8A,X
+2BC0: 34 00        NOP  $00,X
 2BC2: 01 02        ORA  ($02,X)
-2BC4: 03           ???  
-2BC5: 04           ???  
+2BC4: 03 04        SLO  ($04,X)
 2BC6: 05 06        ORA  $06
-2BC8: 07           ???  
-2BC9: 08           PHP  
+2BC8: 07 08        SLO  $08
 2BCA: 09 0A        ORA  #$0A
-2BCC: 0B           ???  
-2BCD: 00           BRK  
+2BCC: 0B 00        ANC  #$00
 2BCE: 01 02        ORA  ($02,X)
-2BD0: 03           ???  
-2BD1: 0C           ???  
+2BD0: 03 0C        SLO  ($0C,X)
 2BD2: 0D 0E 0F     ORA  $0F0E
 2BD5: 10 11        BPL  $2BE8
-2BD7: 0C           ???  
-2BD8: 0D 0E 0F     ORA  $0F0E
-2BDB: 10 11        BPL  $2BEE
-2BDD: 0C           ???  
-2BDE: 0D 0E 0F     ORA  $0F0E
-2BE1: 12           ???  
-2BE2: 13           ???  
-2BE3: 14           ???  
-2BE4: 15 12        ORA  $12,X
-2BE6: 13           ???  
-2BE7: 14           ???  
+2BD7: 0C 0D 0E     NOP  $0E0D
+2BDA: 0F 10 11     SLO  $1110
+2BDD: 0C 0D 0E     NOP  $0E0D
+2BE0: 0F 12 13     SLO  $1312
+2BE3: 14 15        NOP  $15,X
+2BE5: 12           JAM  
+2BE6: 13 14        SLO  ($14),Y
 2BE8: 15 12        ORA  $12,X
-2BEA: 13           ???  
-2BEB: 14           ???  
+2BEA: 13 14        SLO  ($14),Y
 2BEC: 15 12        ORA  $12,X
-2BEE: 13           ???  
-2BEF: 14           ???  
+2BEE: 13 14        SLO  ($14),Y
 2BF0: 15 D0        ORA  $D0,X
-2BF2: 34           ???  
-2BF3: D0 34        BNE  $2C29
-2BF5: 34           ???  
+2BF2: 34 D0        NOP  $D0,X
+2BF4: 34 34        NOP  $34,X
 2BF6: 35 98        AND  $98,X
 2BF8: 35 FC        AND  $FC,X
 2BFA: 35 60        AND  $60,X
 2BFC: 36 C4        ROL  $C4,X
 2BFE: 36 28        ROL  $28,X
-2C00: 37           ???  
-2C01: 8D 37 F1     STA  $F137
-2C04: 37           ???  
-2C05: 55 38        EOR  $38,X
+2C00: 37 8D        RLA  $8D,X
+2C02: 37 F1        RLA  $F1,X
+2C04: 37 55        RLA  $55,X
+2C06: 38           SEC  
 2C07: 00           BRK  
 2C08: 01 02        ORA  ($02,X)
-2C0A: 03           ???  
-2C0B: 04           ???  
+2C0A: 03 04        SLO  ($04,X)
 2C0C: 05 06        ORA  $06
-2C0E: 07           ???  
-2C0F: FF           ???  
-2C10: FF           ???  
-2C11: FE FD FC     INC  $FCFD,X
-2C14: FB           ???  
-2C15: FA           ???  
+2C0E: 07 FF        SLO  $FF
+2C10: FF FE FD     ISB  $FDFE,X
+2C13: FC FB FA     NOP  $FAFB,X
 2C16: F9 B7 5A     SBC  $5AB7,Y
 2C19: 00           BRK  
 2C1A: 01 00        ORA  ($00,X)
 2C1C: 01 00        ORA  ($00,X)
 2C1E: 01 01        ORA  ($01,X)
 2C20: 01 02        ORA  ($02,X)
-2C22: 03           ???  
-2C23: 04           ???  
+2C22: 03 04        SLO  ($04,X)
 2C24: F0 F0        BEQ  $2C16
 2C26: F0 D0        BEQ  $2BF8
 2C28: C0 C0        CPY  #$C0
@@ -6240,8 +5203,7 @@
 2C39: 90 00        BCC  $2C3B
 2C3B: 00           BRK  
 2C3C: 90 B7        BCC  $2BF5
-2C3E: 33           ???  
-2C3F: 00           BRK  
+2C3E: 33 00        RLA  ($00),Y
 2C40: 90 B7        BCC  $2BF9
 2C42: 05 00        ORA  $00
 2C44: 90 00        BCC  $2C46
@@ -6250,24 +5212,16 @@
 2C4A: 90 91        BCC  $2BDD
 2C4C: 90 91        BCC  $2BDF
 2C4E: 91 91        STA  ($91),Y
-2C50: 92           ???  
-2C51: 93           ???  
-2C52: 94 0F        STY  $0F,X
-2C54: 0F           ???  
-2C55: 0F           ???  
+2C50: 92           JAM  
+2C51: 93 94        SHA  ($94),Y
+2C53: 0F 0F 0F     SLO  $0F0F
 2C56: 0D 0D 0D     ORA  $0D0D
-2C59: 0B           ???  
-2C5A: 0C           ???  
-2C5B: 0C           ???  
-2C5C: 0C           ???  
-2C5D: 0B           ???  
-2C5E: 0C           ???  
-2C5F: 0B           ???  
-2C60: 0B           ???  
+2C59: 0B 0C        ANC  #$0C
+2C5B: 0C 0C 0B     NOP  $0B0C
+2C5E: 0C 0B 0B     NOP  $0B0B
 2C61: 09 0A        ORA  #$0A
-2C63: 0A           ASL  
-2C64: B7           ???  
-2C65: 07           ???  
+2C63: 0A           ASL  A
+2C64: B7 07        LAX  $07,Y
 2C66: 09 00        ORA  #$00
 2C68: 09 B7        ORA  #$B7
 2C6A: 40           RTI  
@@ -6276,11 +5230,10 @@
 2C6E: 01 00        ORA  ($00,X)
 2C70: 01 01        ORA  ($01,X)
 2C72: 01 02        ORA  ($02,X)
-2C74: 03           ???  
-2C75: 04           ???  
-2C76: FF           ???  
-2C77: FE FD EB     INC  $EBFD,X
-2C7A: EC CB DA     CPX  $DACB
+2C74: 03 04        SLO  ($04,X)
+2C76: FF FE FD     ISB  $FDFE,X
+2C79: EB EC        SBC  #$EC
+2C7B: CB DA        SBX  #$DA
 2C7D: CA           DEX  
 2C7E: CA           DEX  
 2C7F: AA           TAX  
@@ -6291,45 +5244,41 @@
 2C88: 99 90 99     STA  $9990,Y
 2C8B: 00           BRK  
 2C8C: 99 90 B7     STA  $B790,Y
-2C8F: 3C           ???  
-2C90: 00           BRK  
-2C91: 10 00        BPL  $2C93
+2C8F: 3C 00 10     NOP  $1000,X
+2C92: 00           BRK  
 2C93: 11 00        ORA  ($00),Y
 2C95: 10 00        BPL  $2C97
 2C97: 11 10        ORA  ($10),Y
 2C99: 11 10        ORA  ($10),Y
 2C9B: 21 21        AND  ($21,X)
 2C9D: 21 32        AND  ($32,X)
-2C9F: 43           ???  
-2CA0: 44           ???  
-2CA1: B7           ???  
-2CA2: 31 00        AND  ($00),Y
+2C9F: 43 44        SRE  ($44,X)
+2CA1: B7 31        LAX  $31,Y
+2CA3: 00           BRK  
 2CA4: 09 0F        ORA  #$0F
 2CA6: 0D 0C 0B     ORA  $0B0C
-2CA9: 0B           ???  
-2CAA: 0A           ASL  
-2CAB: 0B           ???  
-2CAC: 09 0A        ORA  #$0A
-2CAE: 0A           ASL  
+2CA9: 0B 0A        ANC  #$0A
+2CAB: 0B 09        ANC  #$09
+2CAD: 0A           ASL  A
+2CAE: 0A           ASL  A
 2CAF: 09 B7        ORA  #$B7
 2CB1: 1D 00 01     ORA  $0100,X
 2CB4: 00           BRK  
 2CB5: 01 00        ORA  ($00,X)
 2CB7: 01 01        ORA  ($01,X)
 2CB9: 01 02        ORA  ($02,X)
-2CBB: 03           ???  
-2CBC: 04           ???  
-2CBD: F3           ???  
-2CBE: D1 B1        CMP  ($B1),Y
-2CC0: A1 A1        LDA  ($A1,X)
-2CC2: A1 A0        LDA  ($A0,X)
-2CC4: A1 90        LDA  ($90,X)
-2CC6: B1 90        LDA  ($90),Y
-2CC8: 90 90        BCC  $2C5A
-2CCA: 91 90        STA  ($90),Y
-2CCC: 90 90        BCC  $2C5E
-2CCE: 91 90        STA  ($90),Y
-2CD0: 90 00        BCC  $2CD2
+2CBB: 03 04        SLO  ($04,X)
+2CBD: F3 D1        ISB  ($D1),Y
+2CBF: B1 A1        LDA  ($A1),Y
+2CC1: A1 A1        LDA  ($A1,X)
+2CC3: A0 A1        LDY  #$A1
+2CC5: 90 B1        BCC  $2C78
+2CC7: 90 90        BCC  $2C59
+2CC9: 90 91        BCC  $2C5C
+2CCB: 90 90        BCC  $2C5D
+2CCD: 90 91        BCC  $2C60
+2CCF: 90 90        BCC  $2C61
+2CD1: 00           BRK  
 2CD2: 90 90        BCC  $2C64
 2CD4: 00           BRK  
 2CD5: 90 00        BCC  $2CD7
@@ -6343,11 +5292,9 @@
 2CE4: 00           BRK  
 2CE5: 99 00 09     STA  $0900,Y
 2CE8: 00           BRK  
-2CE9: B7           ???  
-2CEA: 05 09        ORA  $09
-2CEC: 0B           ???  
-2CED: B7           ???  
-2CEE: 32           ???  
+2CE9: B7 05        LAX  $05,Y
+2CEB: 09 0B        ORA  #$0B
+2CED: B7 32        LAX  $32,Y
 2CEF: 00           BRK  
 2CF0: 01 01        ORA  ($01,X)
 2CF2: 01 00        ORA  ($00,X)
@@ -6355,37 +5302,31 @@
 2CF6: 01 00        ORA  ($00,X)
 2CF8: 00           BRK  
 2CF9: 01 B7        ORA  ($B7,X)
-2CFB: 04           ???  
-2CFC: 00           BRK  
+2CFB: 04 00        NOP  $00
 2CFD: 01 B7        ORA  ($B7,X)
-2CFF: 04           ???  
-2D00: 00           BRK  
+2CFF: 04 00        NOP  $00
 2D01: 01 B7        ORA  ($B7,X)
 2D03: 08           PHP  
 2D04: 00           BRK  
 2D05: 01 B7        ORA  ($B7,X)
-2D07: 14           ???  
-2D08: 00           BRK  
+2D07: 14 00        NOP  $00,X
 2D09: 01 09        ORA  ($09,X)
-2D0B: B7           ???  
-2D0C: 14           ???  
+2D0B: B7 14        LAX  $14,Y
 2D0D: 00           BRK  
 2D0E: 09 B7        ORA  #$B7
 2D10: 08           PHP  
 2D11: 00           BRK  
 2D12: 09 B7        ORA  #$B7
-2D14: 04           ???  
-2D15: 00           BRK  
+2D14: 04 00        NOP  $00
 2D16: 09 B7        ORA  #$B7
-2D18: 04           ???  
-2D19: 00           BRK  
+2D18: 04 00        NOP  $00
 2D1A: 09 00        ORA  #$00
 2D1C: 00           BRK  
 2D1D: 09 00        ORA  #$00
 2D1F: 09 00        ORA  #$00
 2D21: 09 09        ORA  #$09
 2D23: 09 00        ORA  #$00
-2D25: FA           ???  
+2D25: FA           NOP  
 2D26: F9 D9 C9     SBC  $C9D9,Y
 2D29: BA           TSX  
 2D2A: B9 B9 B9     LDA  $B9B9,Y
@@ -6425,8 +5366,7 @@
 2D70: 09 0A        ORA  #$0A
 2D72: 09 09        ORA  #$09
 2D74: 09 B7        ORA  #$B7
-2D76: 14           ???  
-2D77: 00           BRK  
+2D76: 14 00        NOP  $00,X
 2D78: F1 C1        SBC  ($C1),Y
 2D7A: C1 B0        CMP  ($B0,X)
 2D7C: A1 A0        LDA  ($A0,X)
@@ -6435,11 +5375,9 @@
 2D82: A0 90        LDY  #$90
 2D84: 90 A0        BCC  $2D26
 2D86: 91 B7        STA  ($B7),Y
-2D88: 04           ???  
-2D89: 90 A1        BCC  $2D2C
-2D8B: 00           BRK  
-2D8C: B7           ???  
-2D8D: 07           ???  
+2D88: 04 90        NOP  $90
+2D8A: A1 00        LDA  ($00,X)
+2D8C: B7 07        LAX  $07,Y
 2D8E: 90 01        BCC  $2D91
 2D90: 90 90        BCC  $2D22
 2D92: 00           BRK  
@@ -6476,36 +5414,33 @@
 2DC3: 00           BRK  
 2DC4: 90 00        BCC  $2DC6
 2DC6: 09 B7        ORA  #$B7
-2DC8: 04           ???  
-2DC9: 00           BRK  
+2DC8: 04 00        NOP  $00
 2DCA: 09 00        ORA  #$00
 2DCC: 00           BRK  
 2DCD: 09 00        ORA  #$00
 2DCF: 09 09        ORA  #$09
 2DD1: 09 0A        ORA  #$0A
-2DD3: 0B           ???  
-2DD4: F4           ???  
-2DD5: D3           ???  
-2DD6: D1 C1        CMP  ($C1),Y
-2DD8: B1 B1        LDA  ($B1),Y
-2DDA: A1 B1        LDA  ($B1,X)
-2DDC: A1 A1        LDA  ($A1,X)
-2DDE: A0 A1        LDY  #$A1
-2DE0: A0 A1        LDY  #$A1
-2DE2: 90 A1        BCC  $2D85
-2DE4: 90 A1        BCC  $2D87
-2DE6: 90 A1        BCC  $2D89
-2DE8: 90 90        BCC  $2D7A
-2DEA: 91 90        STA  ($90),Y
-2DEC: A0 90        LDY  #$90
-2DEE: 91 90        STA  ($90),Y
-2DF0: 90 90        BCC  $2D82
-2DF2: 91 90        STA  ($90),Y
-2DF4: 90 90        BCC  $2D86
-2DF6: 00           BRK  
+2DD3: 0B F4        ANC  #$F4
+2DD5: D3 D1        DCP  ($D1),Y
+2DD7: C1 B1        CMP  ($B1,X)
+2DD9: B1 A1        LDA  ($A1),Y
+2DDB: B1 A1        LDA  ($A1),Y
+2DDD: A1 A0        LDA  ($A0,X)
+2DDF: A1 A0        LDA  ($A0,X)
+2DE1: A1 90        LDA  ($90,X)
+2DE3: A1 90        LDA  ($90,X)
+2DE5: A1 90        LDA  ($90,X)
+2DE7: A1 90        LDA  ($90,X)
+2DE9: 90 91        BCC  $2D7C
+2DEB: 90 A0        BCC  $2D8D
+2DED: 90 91        BCC  $2D80
+2DEF: 90 90        BCC  $2D81
+2DF1: 90 91        BCC  $2D84
+2DF3: 90 90        BCC  $2D85
+2DF5: 90 00        BCC  $2DF7
 2DF7: 91 B7        STA  ($B7),Y
-2DF9: 04           ???  
-2DFA: 90 00        BCC  $2DFC
+2DF9: 04 90        NOP  $90
+2DFB: 00           BRK  
 2DFC: 90 90        BCC  $2D8E
 2DFE: 00           BRK  
 2DFF: 90 90        BCC  $2D91
@@ -6534,104 +5469,75 @@
 2E26: 00           BRK  
 2E27: 09 00        ORA  #$00
 2E29: 09 00        ORA  #$00
-2E2B: B7           ???  
-2E2C: 05 09        ORA  $09
-2E2E: 0B           ???  
-2E2F: B7           ???  
-2E30: 06 09        ASL  $09
-2E32: B7           ???  
+2E2B: B7 05        LAX  $05,Y
+2E2D: 09 0B        ORA  #$0B
+2E2F: B7 06        LAX  $06,Y
+2E31: 09 B7        ORA  #$B7
 2E33: 24 00        BIT  $00
 2E35: 01 01        ORA  ($01,X)
-2E37: 02           ???  
+2E37: 02           JAM  
 2E38: 09 01        ORA  #$01
-2E3A: 02           ???  
+2E3A: 02           JAM  
 2E3B: 01 02        ORA  ($02,X)
 2E3D: 01 01        ORA  ($01,X)
-2E3F: 02           ???  
+2E3F: 02           JAM  
 2E40: 09 B7        ORA  #$B7
-2E42: 0C           ???  
-2E43: 00           BRK  
-2E44: 14           ???  
-2E45: 1A           ???  
-2E46: 1C           ???  
-2E47: 28           PLP  
-2E48: 1A           ???  
-2E49: 13           ???  
-2E4A: 18           CLC  
+2E42: 0C 00 14     NOP  $1400
+2E45: 1A           NOP  
+2E46: 1C 28 1A     NOP  $1A28,X
+2E49: 13 18        SLO  ($18),Y
 2E4B: 20 18 18     JSR  $1818
 2E4E: 20 28 51     JSR  $5128
 2E51: 39 79 39     AND  $3979,Y
-2E54: C7           ???  
-2E55: 39 3D 3B     AND  $3B3D,Y
-2E58: 89           ???  
-2E59: 3A           ???  
-2E5A: 63           ???  
-2E5B: 3A           ???  
-2E5C: 1B           ???  
-2E5D: 3A           ???  
-2E5E: DD 3A 4B     CMP  $4B3A,X
-2E61: 3A           ???  
-2E62: 1B           ???  
-2E63: 3A           ???  
-2E64: DD 3A B5     CMP  $B53A,X
-2E67: 3B           ???  
+2E54: C7 39        DCP  $39
+2E56: 3D 3B 89     AND  $893B,X
+2E59: 3A           NOP  
+2E5A: 63 3A        RRA  ($3A,X)
+2E5C: 1B 3A DD     SLO  $DD3A,Y
+2E5F: 3A           NOP  
+2E60: 4B 3A        ALR  #$3A
+2E62: 1B 3A DD     SLO  $DD3A,Y
+2E65: 3A           NOP  
+2E66: B5 3B        LDA  $3B,X
 2E68: 1D 3B 93     ORA  $933B,X
 2E6B: 39 E3 39     AND  $39E3,Y
 2E6E: 65 3B        ADC  $3B
-2E70: A3           ???  
-2E71: 3A           ???  
+2E70: A3 3A        LAX  ($3A,X)
 2E72: 1D 3B 1D     ORA  $1D3B,X
-2E75: 3B           ???  
-2E76: BD 3A 1D     LDA  $1D3A,X
-2E79: 3B           ???  
-2E7A: 1D 3B BD     ORA  $BD3B,X
-2E7D: 3A           ???  
+2E75: 3B BD 3A     RLA  $3ABD,Y
+2E78: 1D 3B 1D     ORA  $1D3B,X
+2E7B: 3B BD 3A     RLA  $3ABD,Y
 2E7E: DD 3B 65     CMP  $653B,X
 2E81: 39 AD 39     AND  $39AD,Y
-2E84: FF           ???  
-2E85: 39 8D 3B     AND  $3B8D,Y
-2E88: AD 39 76     LDA  $7639
-2E8B: 3A           ???  
-2E8C: 33           ???  
-2E8D: 3A           ???  
+2E84: FF 39 8D     ISB  $8D39,X
+2E87: 3B AD 39     RLA  $39AD,Y
+2E8A: 76 3A        ROR  $3A,X
+2E8C: 33 3A        RLA  ($3A),Y
 2E8E: FD 3A 33     SBC  $333A,X
-2E91: 3A           ???  
-2E92: 33           ???  
-2E93: 3A           ???  
+2E91: 3A           NOP  
+2E92: 33 3A        RLA  ($3A),Y
 2E94: FD 3A 8D     SBC  $8D3A,X
-2E97: 3B           ???  
-2E98: 02           ???  
-2E99: 02           ???  
-2E9A: 03           ???  
-2E9B: 03           ???  
-2E9C: 04           ???  
-2E9D: 04           ???  
+2E97: 3B 02 02     RLA  $0202,Y
+2E9A: 03 03        SLO  ($03,X)
+2E9C: 04 04        NOP  $04
 2E9E: 05 05        ORA  $05
 2EA0: 00           BRK  
-2EA1: B7           ???  
-2EA2: 04           ???  
+2EA1: B7 04        LAX  $04,Y
 2EA3: 01 B7        ORA  ($B7,X)
-2EA5: 04           ???  
-2EA6: 02           ???  
-2EA7: 03           ???  
-2EA8: 03           ???  
-2EA9: 04           ???  
-2EAA: 04           ???  
+2EA5: 04 02        NOP  $02
+2EA7: 03 03        SLO  ($03,X)
+2EA9: 04 04        NOP  $04
 2EAB: 05 05        ORA  $05
 2EAD: 06 06        ASL  $06
 2EAF: 05 04        ORA  $04
-2EB1: 03           ???  
-2EB2: 80           ???  
+2EB1: 03 80        SLO  ($80,X)
 2EB3: 81 82        STA  ($82,X)
-2EB5: 83           ???  
-2EB6: 84 85        STY  $85
-2EB8: 86 87        STX  $87
-2EBA: 88           DEY  
-2EBB: 89           ???  
-2EBC: 8A           TXA  
-2EBD: 8B           ???  
-2EBE: 8C 8D 8E     STY  $8E8D
-2EC1: B7           ???  
+2EB5: 83 84        SAX  ($84,X)
+2EB7: 85 86        STA  $86
+2EB9: 87 88        SAX  $88
+2EBB: 89 8A        NOP  #$8A
+2EBD: 8B 8C        ANE  #$8C
+2EBF: 8D 8E B7     STA  $B78E
 2EC2: 05 8F        ORA  $8F
 2EC4: 00           BRK  
 2EC5: 0E 10 14     ASL  $1410
@@ -6644,166 +5550,111 @@
 2ED7: 19 21 0E     ORA  $0E21,Y
 2EDA: 10 14        BPL  $2EF0
 2EDC: 19 21 00     ORA  $0021,Y
-2EDF: 7B           ???  
-2EE0: EA           NOP  
-2EE1: 3F           ???  
-2EE2: 3F           ???  
-2EE3: 83           ???  
-2EE4: 7B           ???  
+2EDF: 7B EA 3F     RRA  $3FEA,Y
+2EE2: 3F 83 7B     RLA  $7B83,X
 2EE5: EA           NOP  
-2EE6: 3F           ???  
-2EE7: 3F           ???  
-2EE8: 83           ???  
-2EE9: 7B           ???  
-2EEA: EA           NOP  
-2EEB: 3F           ???  
-2EEC: 3F           ???  
-2EED: 83           ???  
-2EEE: 7B           ???  
+2EE6: 3F 3F 83     RLA  $833F,X
+2EE9: 7B EA 3F     RRA  $3FEA,Y
+2EEC: 3F 83 7B     RLA  $7B83,X
 2EEF: EA           NOP  
-2EF0: 3F           ???  
-2EF1: 3F           ???  
-2EF2: 83           ???  
-2EF3: 7B           ???  
-2EF4: EA           NOP  
-2EF5: 3F           ???  
-2EF6: 3F           ???  
-2EF7: 83           ???  
-2EF8: 20 21 21     JSR  $2121
-2EFB: 22           ???  
-2EFC: 22           ???  
-2EFD: 23           ???  
-2EFE: 23           ???  
+2EF0: 3F 3F 83     RLA  $833F,X
+2EF3: 7B EA 3F     RRA  $3FEA,Y
+2EF6: 3F 83 20     RLA  $2083,X
+2EF9: 21 21        AND  ($21,X)
+2EFB: 22           JAM  
+2EFC: 22           JAM  
+2EFD: 23 23        RLA  ($23,X)
 2EFF: 24 24        BIT  $24
 2F01: 25 25        AND  $25
 2F03: 26 26        ROL  $26
-2F05: 27           ???  
-2F06: 27           ???  
+2F05: 27 27        RLA  $27
 2F07: 28           PLP  
 2F08: 28           PLP  
 2F09: 29 29        AND  #$29
-2F0B: 2A           ROL  
-2F0C: 2A           ROL  
-2F0D: 2B           ???  
-2F0E: 2B           ???  
+2F0B: 2A           ROL  A
+2F0C: 2A           ROL  A
+2F0D: 2B 2B        ANC  #$2B
 2F0F: 2C 2C 2D     BIT  $2D2C
 2F12: 00           BRK  
-2F13: 02           ???  
-2F14: 02           ???  
-2F15: 02           ???  
-2F16: 03           ???  
-2F17: 03           ???  
-2F18: 04           ???  
-2F19: B7           ???  
-2F1A: 04           ???  
-2F1B: 02           ???  
-2F1C: 03           ???  
-2F1D: 03           ???  
-2F1E: 04           ???  
-2F1F: B7           ???  
-2F20: 04           ???  
-2F21: 02           ???  
-2F22: 03           ???  
-2F23: 03           ???  
-2F24: 04           ???  
-2F25: B7           ???  
-2F26: 04           ???  
-2F27: 02           ???  
-2F28: 03           ???  
-2F29: 03           ???  
-2F2A: 04           ???  
-2F2B: 00           BRK  
+2F13: 02           JAM  
+2F14: 02           JAM  
+2F15: 02           JAM  
+2F16: 03 03        SLO  ($03,X)
+2F18: 04 B7        NOP  $B7
+2F1A: 04 02        NOP  $02
+2F1C: 03 03        SLO  ($03,X)
+2F1E: 04 B7        NOP  $B7
+2F20: 04 02        NOP  $02
+2F22: 03 03        SLO  ($03,X)
+2F24: 04 B7        NOP  $B7
+2F26: 04 02        NOP  $02
+2F28: 03 03        SLO  ($03,X)
+2F2A: 04 00        NOP  $00
 2F2C: 40           RTI  
-2F2D: 80           ???  
-2F2E: C0 00        CPY  #$00
-2F30: 80           ???  
-2F31: 00           BRK  
+2F2D: 80 C0        NOP  #$C0
+2F2F: 00           BRK  
+2F30: 80 00        NOP  #$00
 2F32: 00           BRK  
 2F33: 40           RTI  
-2F34: 80           ???  
-2F35: C0 00        CPY  #$00
-2F37: 80           ???  
-2F38: 00           BRK  
+2F34: 80 C0        NOP  #$C0
+2F36: 00           BRK  
+2F37: 80 00        NOP  #$00
 2F39: 00           BRK  
 2F3A: 40           RTI  
-2F3B: 80           ???  
-2F3C: C0 00        CPY  #$00
-2F3E: 80           ???  
-2F3F: 00           BRK  
+2F3B: 80 C0        NOP  #$C0
+2F3D: 00           BRK  
+2F3E: 80 00        NOP  #$00
 2F40: 00           BRK  
 2F41: 40           RTI  
-2F42: 80           ???  
-2F43: C0 00        CPY  #$00
-2F45: 80           ???  
-2F46: 00           BRK  
-2F47: 80           ???  
-2F48: 81 81        STA  ($81,X)
-2F4A: 82           ???  
-2F4B: 83           ???  
-2F4C: 84 85        STY  $85
-2F4E: 86 86        STX  $86
-2F50: 87           ???  
+2F42: 80 C0        NOP  #$C0
+2F44: 00           BRK  
+2F45: 80 00        NOP  #$00
+2F47: 80 81        NOP  #$81
+2F49: 81 82        STA  ($82,X)
+2F4B: 83 84        SAX  ($84,X)
+2F4D: 85 86        STA  $86
+2F4F: 86 87        STX  $87
 2F51: 88           DEY  
-2F52: 89           ???  
-2F53: 8A           TXA  
-2F54: 8B           ???  
-2F55: 8C 8D 8E     STY  $8E8D
-2F58: B7           ???  
-2F59: 0B           ???  
-2F5A: 8F           ???  
+2F52: 89 8A        NOP  #$8A
+2F54: 8B 8C        ANE  #$8C
+2F56: 8D 8E B7     STA  $B78E
+2F59: 0B 8F        ANC  #$8F
 2F5B: 00           BRK  
-2F5C: B7           ???  
-2F5D: 17           ???  
+2F5C: B7 17        LAX  $17,Y
 2F5E: 06 20        ASL  $20
 2F60: 21 22        AND  ($22,X)
-2F62: 23           ???  
-2F63: 24 25        BIT  $25
-2F65: 26 27        ROL  $27
-2F67: 28           PLP  
+2F62: 23 24        RLA  ($24,X)
+2F64: 25 26        AND  $26
+2F66: 27 28        RLA  $28
 2F68: 28           PLP  
 2F69: 29 29        AND  #$29
-2F6B: 2A           ROL  
-2F6C: 2A           ROL  
-2F6D: 2B           ???  
-2F6E: 2B           ???  
+2F6B: 2A           ROL  A
+2F6C: 2A           ROL  A
+2F6D: 2B 2B        ANC  #$2B
 2F6F: 2C 2C 2D     BIT  $2D2C
 2F72: 2D 2E 2E     AND  $2E2E
-2F75: 2F           ???  
-2F76: 2F           ???  
-2F77: 00           BRK  
-2F78: B7           ???  
-2F79: 17           ???  
-2F7A: 04           ???  
-2F7B: 00           BRK  
+2F75: 2F 2F 00     RLA  $002F
+2F78: B7 17        LAX  $17,Y
+2F7A: 04 00        NOP  $00
 2F7C: 00           BRK  
 2F7D: 01 02        ORA  ($02,X)
-2F7F: 03           ???  
-2F80: 04           ???  
+2F7F: 03 04        SLO  ($04,X)
 2F81: 01 02        ORA  ($02,X)
-2F83: 03           ???  
-2F84: 04           ???  
+2F83: 03 04        SLO  ($04,X)
 2F85: 01 02        ORA  ($02,X)
-2F87: 03           ???  
-2F88: 04           ???  
+2F87: 03 04        SLO  ($04,X)
 2F89: 01 02        ORA  ($02,X)
-2F8B: 03           ???  
-2F8C: 04           ???  
+2F8B: 03 04        SLO  ($04,X)
 2F8D: 05 80        ORA  $80
 2F8F: 81 81        STA  ($81,X)
-2F91: 82           ???  
-2F92: 82           ???  
-2F93: 83           ???  
-2F94: 84 85        STY  $85
-2F96: 86 87        STX  $87
-2F98: 88           DEY  
-2F99: 89           ???  
-2F9A: 8A           TXA  
-2F9B: 8B           ???  
-2F9C: 8C 8D 8E     STY  $8E8D
-2F9F: 8F           ???  
-2FA0: 8F           ???  
-2FA1: 00           BRK  
-2FA2: 0B           ???  
+2F91: 82 82        NOP  #$82
+2F93: 83 84        SAX  ($84,X)
+2F95: 85 86        STA  $86
+2F97: 87 88        SAX  $88
+2F99: 89 8A        NOP  #$8A
+2F9B: 8B 8C        ANE  #$8C
+2F9D: 8D 8E 8F     STA  $8F8E
+2FA0: 8F 00 0B     SAX  $0B00
 2FA3: 0E 0F 12     ASL  $120F
 2FA6: 15 0B        ORA  $0B,X
 2FA8: 0E 0F 12     ASL  $120F
@@ -6816,91 +5667,75 @@
 2FBA: 15 00        ORA  $00,X
 2FBC: CA           DEX  
 2FBD: EE 61 12     INC  $1261
-2FC0: FA           ???  
+2FC0: FA           NOP  
 2FC1: CA           DEX  
 2FC2: EE 61 12     INC  $1261
-2FC5: FA           ???  
+2FC5: FA           NOP  
 2FC6: CA           DEX  
 2FC7: EE 61 12     INC  $1261
-2FCA: FA           ???  
+2FCA: FA           NOP  
 2FCB: CA           DEX  
 2FCC: EE 61 12     INC  $1261
-2FCF: FA           ???  
+2FCF: FA           NOP  
 2FD0: CA           DEX  
 2FD1: EE 61 12     INC  $1261
-2FD4: FA           ???  
+2FD4: FA           NOP  
 2FD5: 00           BRK  
 2FD6: E4 77        CPX  $77
 2FD8: 78           SEI  
 2FD9: 81 8B        STA  ($8B,X)
 2FDB: 98           TYA  
-2FDC: 8B           ???  
-2FDD: 81 78        STA  ($78,X)
-2FDF: 77           ???  
-2FE0: E4 9D        CPX  $9D
-2FE2: 07           ???  
-2FE3: 4C EA 7F     JMP  $7FEA
-2FE6: C7           ???  
-2FE7: A3           ???  
-2FE8: E2           ???  
-2FE9: 83           ???  
-2FEA: AB           ???  
-2FEB: 00           BRK  
-2FEC: 97           ???  
-2FED: 3F           ???  
+2FDC: 8B 81        ANE  #$81
+2FDE: 78           SEI  
+2FDF: 77 E4        RRA  $E4,X
+2FE1: 9D 07 4C     STA  $4C07,X
+2FE4: EA           NOP  
+2FE5: 7F C7 A3     RRA  $A3C7,X
+2FE8: E2 83        NOP  #$83
+2FEA: AB 00        LAX  #$00
+2FEC: 97 3F        SAX  $3F,Y
 2FEE: 18           CLC  
 2FEF: 01 FA        ORA  ($FA,X)
 2FF1: 15 3F        ORA  $3F,X
-2FF3: 7A           ???  
+2FF3: 7A           NOP  
 2FF4: C6 00        DEC  $00
 2FF6: 51 61        EOR  ($61),Y
 2FF8: 78           SEI  
 2FF9: 9D E3 99     STA  $99E3,X
-2FFC: E3           ???  
-2FFD: 9D 78 61     STA  $6178,X
-3000: 51 46        EOR  ($46),Y
-3002: 3E 37 31     ROL  $3137,X
+2FFC: E3 9D        ISB  ($9D,X)
+2FFE: 78           SEI  
+2FFF: 61 51        ADC  ($51,X)
+3001: 46 3E        LSR  $3E
+3003: 37 31        RLA  $31,X
 3005: 2D 29 26     AND  $2629
-3008: 23           ???  
-3009: 21 1D        AND  ($1D,X)
-300B: 1C           ???  
-300C: 1A           ???  
+3008: 23 21        RLA  ($21,X)
+300A: 1D 1C 1A     ORA  $1A1C,X
 300D: 19 18 17     ORA  $1718,Y
 3010: 15 15        ORA  $15,X
-3012: 14           ???  
-3013: 13           ???  
-3014: 12           ???  
-3015: 80           ???  
-3016: 81 81        STA  ($81,X)
-3018: 81 82        STA  ($82,X)
-301A: 82           ???  
-301B: 82           ???  
-301C: 83           ???  
-301D: 83           ???  
-301E: 83           ???  
+3012: 14 13        NOP  $13,X
+3014: 12           JAM  
+3015: 80 81        NOP  #$81
+3017: 81 81        STA  ($81,X)
+3019: 82 82        NOP  #$82
+301B: 82 83        NOP  #$83
+301D: 83 83        SAX  ($83,X)
 301F: 84 84        STY  $84
 3021: 84 85        STY  $85
 3023: 85 85        STA  $85
 3025: 86 86        STX  $86
 3027: 86 87        STX  $87
-3029: 87           ???  
-302A: 87           ???  
-302B: B7           ???  
-302C: 0A           ASL  
+3029: 87 87        SAX  $87
+302B: B7 0A        LAX  $0A,Y
 302D: 88           DEY  
-302E: B7           ???  
-302F: 30 00        BMI  $3031
-3031: B7           ???  
-3032: 08           PHP  
+302E: B7 30        LAX  $30,Y
+3030: 00           BRK  
+3031: B7 08        LAX  $08,Y
 3033: 01 B7        ORA  ($B7,X)
 3035: 08           PHP  
-3036: 02           ???  
-3037: B7           ???  
-3038: 04           ???  
-3039: 03           ???  
-303A: B7           ???  
-303B: 04           ???  
-303C: 04           ???  
+3036: 02           JAM  
+3037: B7 04        LAX  $04,Y
+3039: 03 B7        SLO  ($B7,X)
+303B: 04 04        NOP  $04
 303D: 00           BRK  
 303E: 10 20        BPL  $3060
 3040: 30 40        BMI  $3082
@@ -6911,48 +5746,38 @@
 304A: D0 E0        BNE  $302C
 304C: F0 00        BEQ  $304E
 304E: 20 40 60     JSR  $6040
-3051: 80           ???  
-3052: A0 C0        LDY  #$C0
-3054: E0 00        CPX  #$00
+3051: 80 A0        NOP  #$A0
+3053: C0 E0        CPY  #$E0
+3055: 00           BRK  
 3056: 20 40 60     JSR  $6040
-3059: 80           ???  
-305A: A0 C0        LDY  #$C0
-305C: E0 00        CPX  #$00
+3059: 80 A0        NOP  #$A0
+305B: C0 E0        CPY  #$E0
+305D: 00           BRK  
 305E: 40           RTI  
-305F: 80           ???  
-3060: C0 00        CPY  #$00
+305F: 80 C0        NOP  #$C0
+3061: 00           BRK  
 3062: 40           RTI  
-3063: 80           ???  
-3064: C0 80        CPY  #$80
-3066: 81 81        STA  ($81,X)
-3068: 82           ???  
-3069: 82           ???  
-306A: 83           ???  
-306B: 83           ???  
-306C: 84 84        STY  $84
-306E: 85 85        STA  $85
-3070: 86 86        STX  $86
-3072: 87           ???  
-3073: 87           ???  
-3074: 88           DEY  
+3063: 80 C0        NOP  #$C0
+3065: 80 81        NOP  #$81
+3067: 81 82        STA  ($82,X)
+3069: 82 83        NOP  #$83
+306B: 83 84        SAX  ($84,X)
+306D: 84 85        STY  $85
+306F: 85 86        STA  $86
+3071: 86 87        STX  $87
+3073: 87 88        SAX  $88
 3075: 88           DEY  
-3076: 89           ???  
-3077: 89           ???  
+3076: 89 89        NOP  #$89
 3078: 8A           TXA  
 3079: 8A           TXA  
-307A: 8B           ???  
-307B: 8B           ???  
+307A: 8B 8B        ANE  #$8B
 307C: 8C 8C 8D     STY  $8D8C
 307F: 8D 8E 8E     STA  $8E8E
-3082: B7           ???  
-3083: 0B           ???  
-3084: 8F           ???  
-3085: B7           ???  
-3086: 18           CLC  
+3082: B7 0B        LAX  $0B,Y
+3084: 8F B7 18     SAX  $18B7
 3087: 00           BRK  
-3088: B7           ???  
-3089: 10 01        BPL  $308C
-308B: 00           BRK  
+3088: B7 10        LAX  $10,Y
+308A: 01 00        ORA  ($00,X)
 308C: 10 18        BPL  $30A6
 308E: 20 28 30     JSR  $3028
 3091: 38           SEC  
@@ -6962,8 +5787,7 @@
 3096: 60           RTS  
 3097: 68           PLA  
 3098: 70 78        BVS  $3112
-309A: 80           ???  
-309B: 88           DEY  
+309A: 80 88        NOP  #$88
 309C: 90 98        BCC  $3036
 309E: A0 A8        LDY  #$A8
 30A0: B0 B8        BCS  $305A
@@ -6978,52 +5802,40 @@
 30B2: F0 B7        BEQ  $306B
 30B4: 00           BRK  
 30B5: EA           NOP  
-30B6: B7           ???  
-30B7: 00           BRK  
+30B6: B7 00        LAX  $00,Y
 30B8: EA           NOP  
-30B9: B7           ???  
-30BA: 00           BRK  
+30B9: B7 00        LAX  $00,Y
 30BB: EA           NOP  
-30BC: B7           ???  
-30BD: FB           ???  
+30BC: B7 FB        LAX  $FB,Y
 30BE: EA           NOP  
-30BF: B7           ???  
-30C0: 08           PHP  
+30BF: B7 08        LAX  $08,Y
 30C1: 00           BRK  
-30C2: 0C           ???  
-30C3: 3E 36 66     ROL  $6636,X
-30C6: 7E C6 C6     ROR  $C6C6,X
+30C2: 0C 3E 36     NOP  $363E
+30C5: 66 7E        ROR  $7E
+30C7: C6 C6        DEC  $C6
 30C9: 00           BRK  
-30CA: FC           ???  
-30CB: FE 06 FC     INC  $FC06,X
-30CE: C6 FE        DEC  $FE
-30D0: FC           ???  
-30D1: 00           BRK  
-30D2: 7C           ???  
+30CA: FC FE 06     NOP  $06FE,X
+30CD: FC C6 FE     NOP  $FEC6,X
+30D0: FC 00 7C     NOP  $7C00,X
 30D3: FE C6 C0     INC  $C0C6,X
 30D6: C6 FE        DEC  $FE
-30D8: 7C           ???  
-30D9: 00           BRK  
-30DA: FC           ???  
+30D8: 7C 00 FC     NOP  $FC00,X
 30DB: FE 06 C6     INC  $C606,X
 30DE: C6 FE        DEC  $FE
-30E0: FC           ???  
-30E1: 00           BRK  
-30E2: 7E FE C0     ROR  $C0FE,X
-30E5: FE C0 FE     INC  $FEC0,X
+30E0: FC 00 7E     NOP  $7E00,X
+30E3: FE C0 FE     INC  $FEC0,X
+30E6: C0 FE        CPY  #$FE
 30E8: 7E 00 FE     ROR  $FE00,X
 30EB: FE 00 FC     INC  $FC00,X
 30EE: C0 C0        CPY  #$C0
 30F0: C0 00        CPY  #$00
-30F2: 7C           ???  
-30F3: FE C0 CE     INC  $CEC0,X
-30F6: C6 FE        DEC  $FE
-30F8: 7C           ???  
-30F9: 00           BRK  
-30FA: C6 C6        DEC  $C6
-30FC: C6 F6        DEC  $F6
-30FE: C6 C6        DEC  $C6
-3100: C6 00        DEC  $00
+30F2: 7C FE C0     NOP  $C0FE,X
+30F5: CE C6 FE     DEC  $FEC6
+30F8: 7C 00 C6     NOP  $C600,X
+30FB: C6 C6        DEC  $C6
+30FD: F6 C6        DEC  $C6,X
+30FF: C6 C6        DEC  $C6
+3101: 00           BRK  
 3102: 7E 7E 18     ROR  $187E,X
 3105: 18           CLC  
 3106: 18           CLC  
@@ -7035,62 +5847,44 @@
 3112: CC D8 F0     CPY  $F0D8
 3115: F0 D8        BEQ  $30EF
 3117: CC C6 00     CPY  $00C6
-311A: B7           ???  
-311B: 05 C0        ORA  $C0
-311D: FE 7E 00     INC  $007E,X
-3120: C6 EE        DEC  $EE
-3122: FE FE D6     INC  $D6FE,X
-3125: C6 C6        DEC  $C6
-3127: 00           BRK  
+311A: B7 05        LAX  $05,Y
+311C: C0 FE        CPY  #$FE
+311E: 7E 00 C6     ROR  $C600,X
+3121: EE FE FE     INC  $FEFE
+3124: D6 C6        DEC  $C6,X
+3126: C6 00        DEC  $00
 3128: CC EC FC     CPY  $FCEC
-312B: FC           ???  
-312C: DC           ???  
-312D: CC CC 00     CPY  $00CC
-3130: 7C           ???  
+312B: FC DC CC     NOP  $CCDC,X
+312E: CC 00 7C     CPY  $7C00
 3131: FE C6 C6     INC  $C6C6,X
 3134: C6 FE        DEC  $FE
-3136: 7C           ???  
-3137: 00           BRK  
-3138: FC           ???  
+3136: 7C 00 FC     NOP  $FC00,X
 3139: FE 06 FC     INC  $FC06,X
 313C: C0 C0        CPY  #$C0
 313E: C0 00        CPY  #$00
-3140: 7C           ???  
-3141: FE C6 C6     INC  $C6C6,X
-3144: C6 FE        DEC  $FE
-3146: 7B           ???  
-3147: 00           BRK  
+3140: 7C FE C6     NOP  $C6FE,X
+3143: C6 C6        DEC  $C6
+3145: FE 7B 00     INC  $007B,X
 3148: F8           SED  
 3149: FE 06 FC     INC  $FC06,X
 314C: C6 C6        DEC  $C6
 314E: C6 00        DEC  $00
 3150: 7E FE C0     ROR  $C0FE,X
-3153: 7C           ???  
-3154: 06 FE        ASL  $FE
-3156: FC           ???  
-3157: 00           BRK  
-3158: F8           SED  
-3159: FC           ???  
-315A: B7           ???  
-315B: 05 0C        ORA  $0C
-315D: 00           BRK  
-315E: B7           ???  
+3153: 7C 06 FE     NOP  $FE06,X
+3156: FC 00 F8     NOP  $F800,X
+3159: FC B7 05     NOP  $05B7,X
+315C: 0C 00 B7     NOP  $B700
 315F: 05 C6        ORA  $C6
 3161: FE 7C 00     INC  $007C,X
-3164: B7           ???  
-3165: 04           ???  
+3164: B7 04        LAX  $04,Y
 3166: C6 EE        DEC  $EE
-3168: 7C           ???  
-3169: 38           SEC  
-316A: 00           BRK  
+3168: 7C 38 00     NOP  $0038,X
 316B: C6 C6        DEC  $C6
 316D: D6 FE        DEC  $FE,X
 316F: FE EE C6     INC  $C6EE,X
 3172: 00           BRK  
 3173: C6 EE        DEC  $EE
-3175: 7C           ???  
-3176: 38           SEC  
-3177: 7C           ???  
+3175: 7C 38 7C     NOP  $7C38,X
 3178: EE C6 00     INC  $00C6
 317B: 66 66        ROR  $66
 317D: 66 3C        ROR  $3C
@@ -7107,21 +5901,15 @@
 318E: FE 18 06     INC  $0618,X
 3191: 1E B7 09     ASL  $09B7,X
 3194: 00           BRK  
-3195: 5A           ???  
-3196: B7           ???  
-3197: 07           ???  
+3195: 5A           NOP  
+3196: B7 07        LAX  $07,Y
 3198: 00           BRK  
 3199: AA           TAX  
-319A: B7           ???  
-319B: 07           ???  
+319A: B7 07        LAX  $07,Y
 319C: 00           BRK  
-319D: 54           ???  
-319E: B7           ???  
-319F: 0F           ???  
-31A0: 00           BRK  
-31A1: B7           ???  
-31A2: 04           ???  
-31A3: 18           CLC  
+319D: 54 B7        NOP  $B7,X
+319F: 0F 00 B7     SLO  $B700
+31A2: 04 18        NOP  $18
 31A4: 00           BRK  
 31A5: 18           CLC  
 31A6: 18           CLC  
@@ -7135,21 +5923,19 @@
 31B5: D0 7C        BNE  $3233
 31B7: 16 FC        ASL  $FC,X
 31B9: 10 00        BPL  $31BB
-31BB: 62           ???  
+31BB: 62           JAM  
 31BC: D6 DC        DEC  $DC,X
-31BE: 7C           ???  
-31BF: 76 D6        ROR  $D6,X
+31BE: 7C 76 D6     NOP  $D676,X
 31C1: 8C 00 70     STY  $7000
 31C4: D8           CLD  
-31C5: 73           ???  
-31C6: FE CC FE     INC  $FECC,X
-31C9: 7B           ???  
+31C5: 73 FE        RRA  ($FE),Y
+31C7: CC FE 7B     CPY  $7BFE
 31CA: 00           BRK  
 31CB: 18           CLC  
 31CC: 18           CLC  
 31CD: 18           CLC  
-31CE: B7           ???  
-31CF: 05 00        ORA  $00
+31CE: B7 05        LAX  $05,Y
+31D0: 00           BRK  
 31D1: 18           CLC  
 31D2: 30 60        BMI  $3234
 31D4: 60           RTS  
@@ -7157,88 +5943,65 @@
 31D6: 30 18        BMI  $31F0
 31D8: 00           BRK  
 31D9: 30 18        BMI  $31F3
-31DB: 0C           ???  
-31DC: 0C           ???  
-31DD: 0C           ???  
+31DB: 0C 0C 0C     NOP  $0C0C
 31DE: 18           CLC  
 31DF: 30 00        BMI  $31E1
 31E1: 00           BRK  
-31E2: 54           ???  
-31E3: 38           SEC  
-31E4: 7C           ???  
-31E5: 38           SEC  
-31E6: 54           ???  
+31E2: 54 38        NOP  $38,X
+31E4: 7C 38 54     NOP  $5438,X
 31E7: 00           BRK  
 31E8: 00           BRK  
 31E9: 00           BRK  
 31EA: 30 30        BMI  $321C
-31EC: FC           ???  
-31ED: 30 30        BMI  $321F
-31EF: B7           ???  
-31F0: 07           ???  
+31EC: FC 30 30     NOP  $3030,X
+31EF: B7 07        LAX  $07,Y
 31F1: 00           BRK  
 31F2: 30 30        BMI  $3224
 31F4: 60           RTS  
 31F5: 00           BRK  
 31F6: 00           BRK  
 31F7: 00           BRK  
-31F8: FC           ???  
-31F9: B7           ???  
-31FA: 09 00        ORA  #$00
+31F8: FC B7 09     NOP  $09B7,X
+31FB: 00           BRK  
 31FC: 30 30        BMI  $322E
 31FE: 00           BRK  
 31FF: 06 0E        ASL  $0E
-3201: 1C           ???  
-3202: 38           SEC  
-3203: 70 E0        BVS  $31E5
-3205: C0 00        CPY  #$00
-3207: 7C           ???  
-3208: FE CE D6     INC  $D6CE,X
-320B: E6 FE        INC  $FE
-320D: 7C           ???  
-320E: 00           BRK  
+3201: 1C 38 70     NOP  $7038,X
+3204: E0 C0        CPX  #$C0
+3206: 00           BRK  
+3207: 7C FE CE     NOP  $CEFE,X
+320A: D6 E6        DEC  $E6,X
+320C: FE 7C 00     INC  $007C,X
 320F: 30 70        BMI  $3281
 3211: 30 30        BMI  $3243
 3213: 30 FC        BMI  $3211
-3215: FC           ???  
-3216: 00           BRK  
-3217: FC           ???  
+3215: FC 00 FC     NOP  $FC00,X
 3218: FE 0E 3C     INC  $3C0E,X
 321B: F0 FE        BEQ  $321B
 321D: FE 00 FC     INC  $FC00,X
 3220: FE 06 7C     INC  $7C06,X
 3223: 06 FE        ASL  $FE
-3225: FC           ???  
-3226: 00           BRK  
-3227: C0 C0        CPY  #$C0
-3229: CC CC FE     CPY  $FECC
-322C: FE 0C 00     INC  $000C,X
-322F: FE FE C0     INC  $C0FE,X
-3232: FC           ???  
+3225: FC 00 C0     NOP  $C000,X
+3228: C0 CC        CPY  #$CC
+322A: CC FE FE     CPY  $FEFE
+322D: 0C 00 FE     NOP  $FE00
+3230: FE C0 FC     INC  $FCC0,X
 3233: 0E FE FC     ASL  $FCFE
 3236: 00           BRK  
 3237: 7E FE C0     ROR  $C0FE,X
-323A: FC           ???  
-323B: C6 FE        DEC  $FE
-323D: 7C           ???  
-323E: 00           BRK  
-323F: FE FE 0E     INC  $0EFE,X
-3242: 1C           ???  
+323A: FC C6 FE     NOP  $FEC6,X
+323D: 7C 00 FE     NOP  $FE00,X
+3240: FE 0E 1C     INC  $1C0E,X
 3243: 38           SEC  
 3244: 38           SEC  
 3245: 38           SEC  
 3246: 00           BRK  
-3247: 7C           ???  
-3248: FE C6 7C     INC  $7CC6,X
-324B: C6 FE        DEC  $FE
-324D: 7C           ???  
-324E: 00           BRK  
-324F: 7C           ???  
+3247: 7C FE C6     NOP  $C6FE,X
+324A: 7C C6 FE     NOP  $FEC6,X
+324D: 7C 00 7C     NOP  $7C00,X
 3250: FE C6 7E     INC  $7EC6,X
 3253: 06 FE        ASL  $FE
-3255: FC           ???  
-3256: 00           BRK  
-3257: 00           BRK  
+3255: FC 00 00     NOP  $0000,X
 3258: 30 30        BMI  $328A
 325A: 00           BRK  
 325B: 30 30        BMI  $328D
@@ -7251,58 +6014,48 @@
 3263: 18           CLC  
 3264: 18           CLC  
 3265: 30 00        BMI  $3267
-3267: 03           ???  
-3268: 06 0C        ASL  $0C
-326A: 18           CLC  
-326B: 30 60        BMI  $32CD
-326D: FF           ???  
-326E: 00           BRK  
-326F: C0 60        CPY  #$60
+3267: 03 06        SLO  ($06,X)
+3269: 0C 18 30     NOP  $3018
+326C: 60           RTS  
+326D: FF 00 C0     ISB  $C000,X
+3270: 60           RTS  
 3271: 30 18        BMI  $328B
-3273: 0C           ???  
-3274: 06 FF        ASL  $FF
+3273: 0C 06 FF     NOP  $FF06
 3276: 00           BRK  
 3277: 70 18        BVS  $3291
-3279: 0C           ???  
-327A: 06 0C        ASL  $0C
+3279: 0C 06 0C     NOP  $0C06
 327C: 18           CLC  
 327D: 70 00        BVS  $327F
-327F: 3C           ???  
-3280: 66 06        ROR  $06
-3282: 0C           ???  
-3283: 18           CLC  
-3284: 00           BRK  
+327F: 3C 66 06     NOP  $0666,X
+3282: 0C 18 00     NOP  $0018
 3285: 18           CLC  
 3286: 00           BRK  
 3287: 10 D6        BPL  $325F
 3289: BA           TSX  
-328A: 44           ???  
-328B: 7A           ???  
+328A: 44 7A        NOP  $7A
 328C: 05 02        ORA  $02
-328E: 03           ???  
-328F: 04           ???  
+328E: 03 04        SLO  ($04,X)
 3290: 35 2E        AND  $2E,X
 3292: 91 AF        STA  ($AF),Y
 3294: D0 20        BNE  $32B6
 3296: E0 1E        CPX  #$1E
-3298: B3           ???  
-3299: BE B7 04     LDX  $04B7,Y
-329C: 33           ???  
-329D: 3E 00 00     ROL  $0000,X
+3298: B3 BE        LAX  ($BE),Y
+329A: B7 04        LAX  $04,Y
+329C: 33 3E        RLA  ($3E),Y
+329E: 00           BRK  
+329F: 00           BRK  
 32A0: 39 63 63     AND  $6363,Y
-32A3: 63           ???  
-32A4: 62           ???  
+32A3: 63 62        RRA  ($62,X)
 32A5: 61 00        ADC  ($00,X)
 32A7: 00           BRK  
-32A8: E3           ???  
-32A9: 16 36        ASL  $36,X
-32AB: 36 36        ROL  $36,X
-32AD: E3           ???  
+32A8: E3 16        ISB  ($16,X)
+32AA: 36 36        ROL  $36,X
+32AC: 36 E3        ROL  $E3,X
 32AE: 60           RTS  
 32AF: 60           RTS  
-32B0: E7           ???  
-32B1: 6C 6F 6C     JMP  ($6C6F)
-32B4: 6C C7 00     JMP  ($00C7)
+32B0: E7 6C        ISB  $6C
+32B2: 6F 6C 6C     RRA  $6C6C
+32B5: C7 00        DCP  $00
 32B7: 00           BRK  
 32B8: 8E D8 98     STX  $98D8
 32BB: 18           CLC  
@@ -7310,294 +6063,202 @@
 32BD: 98           TYA  
 32BE: C0 C0        CPY  #$C0
 32C0: F1 B7        SBC  ($B7),Y
-32C2: 04           ???  
-32C3: CD 78 00     CMP  $0078
+32C2: 04 CD        NOP  $CD
+32C4: 78           SEI  
+32C5: 00           BRK  
 32C6: 00           BRK  
 32C7: 99 B7 04     STA  $04B7,Y
-32CA: 9B           ???  
-32CB: F3           ???  
-32CC: 00           BRK  
+32CA: 9B F3 00     SHS  $00F3,Y
 32CD: 00           BRK  
-32CE: E3           ???  
-32CF: B7           ???  
-32D0: 04           ???  
-32D1: 36 33        ROL  $33,X
-32D3: 60           RTS  
+32CE: E3 B7        ISB  ($B7,X)
+32D0: 04 36        NOP  $36
+32D2: 33 60        RLA  ($60),Y
 32D4: 60           RTS  
 32D5: E0 B7        CPX  #$B7
-32D7: 04           ???  
-32D8: 60           RTS  
+32D7: 04 60        NOP  $60
 32D9: C0 78        CPY  #$78
 32DB: C0 60        CPY  #$60
 32DD: 31 19        AND  ($19),Y
 32DF: 0D 0D F8     ORA  $F80D
 32E2: 00           BRK  
 32E3: 01 F3        ORA  ($F3,X)
-32E5: B7           ???  
-32E6: 04           ???  
+32E5: B7 04        LAX  $04,Y
 32E7: 99 F1 E6     STA  $E6F1,Y
 32EA: 86 EF        STX  $EF
-32EC: B7           ???  
-32ED: 04           ???  
+32EC: B7 04        LAX  $04,Y
 32EE: 86 83        STX  $83
 32F0: 00           BRK  
 32F1: 00           BRK  
 32F2: B6 B7        LDX  $B7,Y
-32F4: 04           ???  
-32F5: 36 9F        ROL  $9F,X
-32F7: 00           BRK  
-32F8: 00           BRK  
-32F9: CF           ???  
-32FA: C1 CF        CMP  ($CF,X)
+32F4: 04 36        NOP  $36
+32F6: 9F 00 00     SHA  $0000,Y
+32F9: CF C1 CF     DCP  $CFC1
 32FC: D9 D9 8F     CMP  $8FD9,Y
 32FF: 00           BRK  
 3300: 00           BRK  
-3301: 1C           ???  
-3302: B7           ???  
-3303: 04           ???  
+3301: 1C B7 04     NOP  $04B7,X
 3304: B1 30        LDA  ($30),Y
 3306: 00           BRK  
-3307: 03           ???  
-3308: F2           ???  
+3307: 03 F2        SLO  ($F2,X)
 3309: 99 F1 80     STA  $80F1,Y
 330C: 98           TYA  
 330D: F0 40        BEQ  $334F
 330F: 58           CLI  
 3310: E8           INX  
-3311: 12           ???  
+3311: 12           JAM  
 3312: EA           NOP  
-3313: 17           ???  
-3314: 08           PHP  
-3315: 0F           ???  
-3316: 10 D6        BPL  $32EE
+3313: 17 08        SLO  $08,X
+3315: 0F 10 D6     SLO  $D610
 3318: BA           TSX  
-3319: 44           ???  
-331A: BC 40 80     LDY  $8040,X
-331D: 80           ???  
+3319: 44 BC        NOP  $BC
+331B: 40           RTI  
+331C: 80 80        NOP  #$80
 331E: 00           BRK  
 331F: 78           SEI  
 3320: CD CD CD     CMP  $CDCD
 3323: F9 C1 C0     SBC  $C0C1,Y
 3326: 00           BRK  
-3327: E7           ???  
-3328: 8C 8F 8C     STY  $8C8F
-332B: 8C 87 00     STY  $0087
+3327: E7 8C        ISB  $8C
+3329: 8F 8C 8C     SAX  $8C8C
+332C: 87 00        SAX  $00
 332E: 00           BRK  
-332F: 8F           ???  
-3330: D8           CLD  
-3331: 8F           ???  
+332F: 8F D8 8F     SAX  $8FD8
 3332: 01 C1        ORA  ($C1,X)
-3334: 9F           ???  
-3335: 00           BRK  
-3336: 00           BRK  
+3334: 9F 00 00     SHA  $0000,Y
 3337: 1E 33 3E     ASL  $3E33,X
 333A: B0 B3        BCS  $32EF
 333C: 1E 00 00     ASL  $0000,X
 333F: 38           SEC  
-3340: B7           ???  
-3341: 05 66        ORA  $66
-3343: 00           BRK  
+3340: B7 05        LAX  $05,Y
+3342: 66 00        ROR  $00
 3344: 60           RTS  
 3345: F9 63 61     SBC  $6163,Y
 3348: 60           RTS  
 3349: 60           RTS  
-334A: 3B           ???  
-334B: 00           BRK  
-334C: 00           BRK  
+334A: 3B 00 00     RLA  $0000,Y
 334D: E0 00        CPX  #$00
 334F: E0 30        CPX  #$30
 3351: 30 E0        BMI  $3333
 3353: 00           BRK  
 3354: 00           BRK  
-3355: 7F           ???  
-3356: FF           ???  
-3357: FF           ???  
+3355: 7F FF FF     RRA  $FFFF,X
 3358: F8           SED  
 3359: F8           SED  
-335A: FF           ???  
-335B: FF           ???  
-335C: 00           BRK  
-335D: F7           ???  
-335E: F7           ???  
-335F: F7           ???  
-3360: 00           BRK  
+335A: FF FF 00     ISB  $00FF,X
+335D: F7 F7        ISB  $F7,X
+335F: F7 00        ISB  $00,X
 3361: 00           BRK  
 3362: FE FF 00     INC  $00FF,X
-3365: FC           ???  
-3366: FE FE B7     INC  $B7FE,X
-3369: 04           ???  
+3365: FC FE FE     NOP  $FEFE,X
+3368: B7 04        LAX  $04,Y
 336A: 1E 00 3F     ASL  $3F00,X
-336D: 7F           ???  
-336E: 7F           ???  
-336F: 78           SEI  
+336D: 7F 7F 78     RRA  $787F,X
 3370: 78           SEI  
-3371: 7F           ???  
-3372: 7F           ???  
-3373: 00           BRK  
-3374: FF           ???  
-3375: FF           ???  
-3376: FF           ???  
+3371: 7F 7F 00     RRA  $007F,X
+3374: FF FF FF     ISB  $FFFF,X
 3377: 00           BRK  
 3378: 00           BRK  
-3379: FF           ???  
-337A: FF           ???  
-337B: 00           BRK  
-337C: 80           ???  
-337D: 80           ???  
-337E: 80           ???  
-337F: 00           BRK  
+3379: FF FF 00     ISB  $00FF,X
+337C: 80 80        NOP  #$80
+337E: 80 00        NOP  #$00
 3380: 00           BRK  
-3381: 80           ???  
-3382: 80           ???  
+3381: 80 80        NOP  #$80
 3383: 00           BRK  
 3384: 00           BRK  
-3385: 03           ???  
-3386: 07           ???  
-3387: 0F           ???  
-3388: 1F           ???  
-3389: 3E 7C 00     ROL  $007C,X
-338C: E3           ???  
-338D: B7           ???  
-338E: 06 F3        ASL  $F3
-3390: 00           BRK  
-3391: B7           ???  
-3392: 07           ???  
+3385: 03 07        SLO  ($07,X)
+3387: 0F 1F 3E     SLO  $3E1F
+338A: 7C 00 E3     NOP  $E300,X
+338D: B7 06        LAX  $06,Y
+338F: F3 00        ISB  ($00),Y
+3391: B7 07        LAX  $07,Y
 3393: C0 00        CPY  #$00
-3395: 3F           ???  
-3396: 3F           ???  
-3397: 3F           ???  
-3398: B7           ???  
-3399: 05 00        ORA  $00
-339B: E3           ???  
-339C: B7           ???  
+3395: 3F 3F 3F     RLA  $3F3F,X
+3398: B7 05        LAX  $05,Y
+339A: 00           BRK  
+339B: E3 B7        ISB  ($B7,X)
 339D: 06 F3        ASL  $F3
 339F: 00           BRK  
-33A0: B7           ???  
-33A1: 05 C0        ORA  $C0
-33A3: FF           ???  
-33A4: FF           ???  
-33A5: 00           BRK  
-33A6: B7           ???  
-33A7: 07           ???  
-33A8: 3C           ???  
-33A9: 7F           ???  
-33AA: 00           BRK  
-33AB: 00           BRK  
-33AC: FF           ???  
-33AD: FF           ???  
-33AE: FF           ???  
+33A0: B7 05        LAX  $05,Y
+33A2: C0 FF        CPY  #$FF
+33A4: FF 00 B7     ISB  $B700,X
+33A7: 07 3C        SLO  $3C
+33A9: 7F 00 00     RRA  $0000,X
+33AC: FF FF FF     ISB  $FFFF,X
 33AF: 00           BRK  
 33B0: 00           BRK  
-33B1: FF           ???  
-33B2: 1F           ???  
-33B3: 1F           ???  
-33B4: FF           ???  
-33B5: FF           ???  
-33B6: FE 00 00     INC  $0000,X
-33B9: B7           ???  
-33BA: 06 1E        ASL  $1E
-33BC: 00           BRK  
-33BD: 00           BRK  
-33BE: 7F           ???  
-33BF: 78           SEI  
-33C0: 78           SEI  
-33C1: 7F           ???  
-33C2: 7F           ???  
-33C3: 3F           ???  
+33B1: FF 1F 1F     ISB  $1F1F,X
+33B4: FF FF FE     ISB  $FEFF,X
+33B7: 00           BRK  
+33B8: 00           BRK  
+33B9: B7 06        LAX  $06,Y
+33BB: 1E 00 00     ASL  $0000,X
+33BE: 7F 78 78     RRA  $7878,X
+33C1: 7F 7F 3F     RRA  $3F7F,X
 33C4: 00           BRK  
 33C5: 00           BRK  
-33C6: FF           ???  
-33C7: 00           BRK  
-33C8: 00           BRK  
-33C9: FF           ???  
-33CA: FF           ???  
-33CB: FF           ???  
+33C6: FF 00 00     ISB  $0000,X
+33C9: FF FF FF     ISB  $FFFF,X
 33CC: 00           BRK  
 33CD: 00           BRK  
-33CE: 80           ???  
-33CF: 01 03        ORA  ($03,X)
-33D1: 87           ???  
-33D2: 8F           ???  
-33D3: 9E           ???  
-33D4: 00           BRK  
+33CE: 80 01        NOP  #$01
+33D0: 03 87        SLO  ($87,X)
+33D2: 8F 9E 00     SAX  $009E
 33D5: 00           BRK  
 33D6: F8           SED  
-33D7: FF           ???  
-33D8: FF           ???  
-33D9: 80           ???  
-33DA: B7           ???  
-33DB: 04           ???  
+33D7: FF FF 80     ISB  $80FF,X
+33DA: B7 04        LAX  $04,Y
 33DC: 00           BRK  
-33DD: B7           ???  
-33DE: 05 F3        ORA  $F3
-33E0: F1 00        SBC  ($00),Y
+33DD: B7 05        LAX  $05,Y
+33DF: F3 F1        ISB  ($F1),Y
+33E1: 00           BRK  
 33E2: 00           BRK  
 33E3: C0 C0        CPY  #$C0
 33E5: C0 FF        CPY  #$FF
-33E7: FF           ???  
-33E8: FF           ???  
-33E9: B7           ???  
+33E7: FF FF B7     ISB  $B7FF,X
 33EA: 05 00        ORA  $00
-33EC: FC           ???  
-33ED: FC           ???  
-33EE: FC           ???  
+33EC: FC FC FC     NOP  $FCFC,X
 33EF: 00           BRK  
 33F0: 00           BRK  
-33F1: B7           ???  
-33F2: 06 F3        ASL  $F3
-33F4: 00           BRK  
+33F1: B7 06        LAX  $06,Y
+33F3: F3 00        ISB  ($00),Y
 33F5: 00           BRK  
-33F6: FF           ???  
-33F7: B7           ???  
-33F8: 05 C0        ORA  $C0
-33FA: 00           BRK  
+33F6: FF B7 05     ISB  $05B7,X
+33F9: C0 00        CPY  #$00
 33FB: 00           BRK  
-33FC: B7           ???  
-33FD: 06 3C        ASL  $3C
-33FF: 00           BRK  
-3400: 00           BRK  
+33FC: B7 06        LAX  $06,Y
+33FE: 3C 00 00     NOP  $0000,X
 3401: 00           BRK  
 3402: 78           SEI  
-3403: B7           ???  
-3404: 04           ???  
+3403: B7 04        LAX  $04,Y
 3405: CD CC 00     CMP  $00CC
 3408: 00           BRK  
-3409: F3           ???  
-340A: B7           ???  
-340B: 04           ???  
-340C: 9B           ???  
+3409: F3 B7        ISB  ($B7),Y
+340B: 04 9B        NOP  $9B
 340D: F1 00        SBC  ($00),Y
 340F: 00           BRK  
-3410: B7           ???  
-3411: 05 6C        ORA  $6C
-3413: F8           SED  
-3414: 00           BRK  
+3410: B7 05        LAX  $05,Y
+3412: 6C F8 00     JMP  ($00F8)
 3415: 30 31        BMI  $3448
-3417: B7           ???  
-3418: 04           ???  
-3419: 33           ???  
-341A: 19 00 00     ORA  $0000,Y
-341D: E3           ???  
-341E: 30 33        BMI  $3453
-3420: 36 36        ROL  $36,X
-3422: E3           ???  
+3417: B7 04        LAX  $04,Y
+3419: 33 19        RLA  ($19),Y
+341B: 00           BRK  
+341C: 00           BRK  
+341D: E3 30        ISB  ($30,X)
+341F: 33 36        RLA  ($36),Y
+3421: 36 E3        ROL  $E3,X
 3423: 00           BRK  
 3424: 00           BRK  
-3425: C7           ???  
-3426: 6C EC 6C     JMP  ($6CEC)
-3429: 6C C7 00     JMP  ($00C7)
+3425: C7 6C        DCP  $6C
+3427: EC 6C 6C     CPX  $6C6C
+342A: C7 00        DCP  $00
 342C: D8           CLD  
 342D: C1 B7        CMP  ($B7,X)
-342F: 04           ???  
-3430: DB           ???  
-3431: 9B           ???  
-3432: 00           BRK  
-3433: 00           BRK  
-3434: E3           ???  
-3435: 36 36        ROL  $36,X
-3437: 36 33        ROL  $33,X
-3439: 30 03        BMI  $343E
-343B: 00           BRK  
+342F: 04 DB        NOP  $DB
+3431: 9B 00 00     SHS  $0000,Y
+3434: E3 36        ISB  ($36,X)
+3436: 36 36        ROL  $36,X
+3438: 33 30        RLA  ($30),Y
+343A: 03 00        SLO  ($00,X)
 343C: C0 60        CPY  #$60
 343E: 60           RTS  
 343F: 60           RTS  
@@ -7605,8 +6266,7 @@
 3442: C0 B7        CPY  #$B7
 3444: 05 00        ORA  $00
 3446: 66 66        ROR  $66
-3448: B7           ???  
-3449: 0C           ???  
+3448: B7 0C        LAX  $0C,Y
 344A: 00           BRK  
 344B: 7E 1F 40     ROR  $401F,X
 344E: 01 54        ORA  ($54,X)
@@ -7615,194 +6275,158 @@
 3452: 00           BRK  
 3453: 95 2A        STA  $2A,X
 3455: 00           BRK  
-3456: FF           ???  
-3457: 00           BRK  
-3458: 00           BRK  
+3456: FF 00 00     ISB  $0000,X
 3459: 00           BRK  
 345A: 09 F0        ORA  #$F0
-345C: 5F           ???  
-345D: 00           BRK  
-345E: A9 00        LDA  #$00
+345C: 5F 00 A9     SRE  $A900,X
+345F: 00           BRK  
 3460: 00           BRK  
 3461: 00           BRK  
 3462: 7E A5 00     ROR  $00A5,X
-3465: 1F           ???  
-3466: 40           RTI  
-3467: 00           BRK  
+3465: 1F 40 00     SLO  $0040,X
 3468: 00           BRK  
 3469: 00           BRK  
-346A: 9E           ???  
-346B: 7A           ???  
-346C: 00           BRK  
+346A: 9E 7A 00     SHX  $007A,Y
 346D: E9 00        SBC  #$00
 346F: 00           BRK  
 3470: 00           BRK  
-3471: 02           ???  
-3472: 9E           ???  
-3473: 5C           ???  
-3474: 3E 40 00     ROL  $0040,X
+3471: 02           JAM  
+3472: 9E 5C 3E     SHX  $3E5C,Y
+3475: 40           RTI  
+3476: 00           BRK  
 3477: 0E 00 9E     ASL  $9E00
-347A: 9F           ???  
-347B: 00           BRK  
-347C: 97           ???  
+347A: 9F 00 97     SHA  $9700,Y
 347D: 00           BRK  
 347E: 00           BRK  
 347F: A5 00        LDA  $00
 3481: 78           SEI  
-3482: 9E           ???  
-3483: 29 C0        AND  #$C0
+3482: 9E 29 C0     SHX  $C029,Y
 3485: 00           BRK  
 3486: 7E 00 00     ROR  $0000,X
-3489: 02           ???  
-348A: 5C           ???  
-348B: F9 00 00     SBC  $0000,Y
+3489: 02           JAM  
+348A: 5C F9 00     NOP  $00F9,X
+348D: 00           BRK  
 348E: A5 00        LDA  $00
 3490: 00           BRK  
-3491: E7           ???  
-3492: 25 C0        AND  $C0
-3494: 00           BRK  
+3491: E7 25        ISB  $25
+3493: C0 00        CPY  #$00
 3495: F9 00 00     SBC  $0000,Y
 3498: 00           BRK  
-3499: 80           ???  
-349A: EE 00 3A     INC  $3A00
+3499: 80 EE        NOP  #$EE
+349B: 00           BRK  
+349C: 3A           NOP  
 349D: 40           RTI  
 349E: 00           BRK  
 349F: 00           BRK  
 34A0: 00           BRK  
-34A1: 07           ???  
-34A2: 70 09        BVS  $34AD
-34A4: 70 B7        BVS  $345D
-34A6: 04           ???  
+34A1: 07 70        SLO  $70
+34A3: 09 70        ORA  #$70
+34A5: B7 04        LAX  $04,Y
 34A7: 00           BRK  
 34A8: 78           SEI  
-34A9: 03           ???  
-34AA: E4 B7        CPX  $B7
-34AC: 06 00        ASL  $00
-34AE: 9E           ???  
-34AF: B7           ???  
-34B0: 06 00        ASL  $00
+34A9: 03 E4        SLO  ($E4,X)
+34AB: B7 06        LAX  $06,Y
+34AD: 00           BRK  
+34AE: 9E B7 06     SHX  $06B7,Y
+34B1: 00           BRK  
 34B2: 39 40 B7     AND  $B740,Y
 34B5: 08           PHP  
 34B6: 00           BRK  
 34B7: 25 80        AND  $80
-34B9: B7           ???  
-34BA: 05 00        ORA  $00
+34B9: B7 05        LAX  $05,Y
+34BB: 00           BRK  
 34BC: 05 50        ORA  $50
-34BE: B7           ???  
-34BF: 05 00        ORA  $00
-34C1: 03           ???  
-34C2: FC           ???  
-34C3: B7           ???  
-34C4: 06 00        ASL  $00
+34BE: B7 05        LAX  $05,Y
+34C0: 00           BRK  
+34C1: 03 FC        SLO  ($FC,X)
+34C3: B7 06        LAX  $06,Y
+34C5: 00           BRK  
 34C6: AA           TAX  
-34C7: B7           ???  
-34C8: 06 00        ASL  $00
+34C7: B7 06        LAX  $06,Y
+34C9: 00           BRK  
 34CA: 01 94        ORA  ($94,X)
-34CC: B7           ???  
-34CD: 07           ???  
+34CC: B7 07        LAX  $07,Y
 34CE: 00           BRK  
 34CF: 6C 01 B7     JMP  ($B701)
-34D2: 07           ???  
-34D3: 00           BRK  
+34D2: 07 00        SLO  $00
 34D4: B6 B7        LDX  $B7,Y
 34D6: 06 00        ASL  $00
 34D8: 2D C0 1B     AND  $1BC0
-34DB: B7           ???  
-34DC: 05 00        ORA  $00
+34DB: B7 05        LAX  $05,Y
+34DD: 00           BRK  
 34DE: D0 0D        BNE  $34ED
 34E0: 60           RTS  
 34E1: 0D B7 04     ORA  $04B7
 34E4: 00           BRK  
-34E5: 02           ???  
-34E6: BB           ???  
-34E7: 00           BRK  
-34E8: AC 01 00     LDY  $0001
+34E5: 02           JAM  
+34E6: BB 00 AC     LAS  $AC00,Y
+34E9: 01 00        ORA  ($00,X)
 34EB: 00           BRK  
 34EC: 00           BRK  
-34ED: DB           ???  
-34EE: 58           CLI  
-34EF: 03           ???  
+34ED: DB 58 03     DCP  $0358,Y
 34F0: 00           BRK  
-34F1: 6F           ???  
-34F2: 00           BRK  
-34F3: 00           BRK  
+34F1: 6F 00 00     RRA  $0000
 34F4: 00           BRK  
-34F5: 80           ???  
-34F6: 35 6F        AND  $6F,X
-34F8: 00           BRK  
-34F9: 00           BRK  
-34FA: 5A           ???  
+34F5: 80 35        NOP  #$35
+34F7: 6F 00 00     RRA  $0000
+34FA: 5A           NOP  
 34FB: 00           BRK  
 34FC: 00           BRK  
 34FD: 2D B6 68     AND  $68B6
-3500: 03           ???  
-3501: 00           BRK  
+3500: 03 00        SLO  ($00,X)
 3502: BD 00 00     LDA  $0000,X
 3505: B6 F6        LDX  $F6,Y
 3507: 00           BRK  
 3508: D6 00        DEC  $00,X
 350A: 00           BRK  
-350B: 5A           ???  
+350B: 5A           NOP  
 350C: 00           BRK  
-350D: 80           ???  
-350E: B6 35        LDX  $35,Y
-3510: BC 01 00     LDY  $0001,X
+350D: 80 B6        NOP  #$B6
+350F: 35 BC        AND  $BC,X
+3511: 01 00        ORA  ($00,X)
 3513: B0 00        BCS  $3515
 3515: 00           BRK  
 3516: B6 AD        LDX  $AD,Y
 3518: 00           BRK  
-3519: 6B           ???  
-351A: B7           ???  
-351B: 04           ???  
-351C: 00           BRK  
+3519: 6B B7        ARR  #$B7
+351B: 04 00        NOP  $00
 351D: BD 5A 00     LDA  $005A,X
-3520: F4           ???  
-3521: 01 00        ORA  ($00,X)
+3520: F4 01        NOP  $01,X
+3522: 00           BRK  
 3523: 00           BRK  
 3524: 00           BRK  
 3525: 60           RTS  
-3526: 0F           ???  
-3527: F5 00        SBC  $00,X
-3529: 6A           ROR  
-352A: B7           ???  
-352B: 04           ???  
+3526: 0F F5 00     SLO  $00F5
+3529: 6A           ROR  A
+352A: B7 04        LAX  $04,Y
 352C: 00           BRK  
 352D: 56 AB        LSR  $AB,X
 352F: 00           BRK  
-3530: FF           ???  
-3531: B7           ???  
-3532: 04           ???  
+3530: FF B7 04     ISB  $04B7,X
 3533: 00           BRK  
 3534: BD F4 01     LDA  $01F4,X
 3537: 40           RTI  
 3538: 15 40        ORA  $40,X
 353A: 16 B7        ASL  $B7,X
-353C: 07           ???  
-353D: 00           BRK  
+353C: 07 00        SLO  $00
 353E: AA           TAX  
-353F: B7           ???  
-3540: 07           ???  
+353F: B7 07        LAX  $07,Y
 3541: 00           BRK  
 3542: C0 3F        CPY  #$3F
-3544: B7           ???  
-3545: 08           PHP  
+3544: B7 08        LAX  $08,Y
 3546: 00           BRK  
 3547: 50 05        BVC  $354E
-3549: B7           ???  
-354A: 07           ???  
+3549: B7 07        LAX  $07,Y
 354B: 00           BRK  
 354C: 58           CLI  
-354D: 02           ???  
+354D: 02           JAM  
 354E: 00           BRK  
 354F: 00           BRK  
 3550: 00           BRK  
-3551: B7           ???  
-3552: 01 B7        ORA  ($B7,X)
-3554: 00           BRK  
-3555: E7           ???  
-3556: 00           BRK  
-3557: 0F           ???  
-3558: 50 00        BVC  $355A
+3551: B7 01        LAX  $01,Y
+3553: B7 00        LAX  $00,Y
+3555: E7 00        ISB  $00
+3557: 0F 50 00     SLO  $0050
 355A: 00           BRK  
 355B: 96 64        STX  $64,Y
 355D: 00           BRK  
@@ -7810,26 +6434,19 @@
 355F: A5 00        LDA  $00
 3561: 00           BRK  
 3562: 00           BRK  
-3563: DB           ???  
-3564: 00           BRK  
-3565: 00           BRK  
-3566: FA           ???  
-3567: B7           ???  
-3568: 04           ???  
+3563: DB 00 00     DCP  $0000,Y
+3566: FA           NOP  
+3567: B7 04        LAX  $04,Y
 3569: 00           BRK  
 356A: 6D 00 09     ADC  $0900
 356D: 70 B7        BVS  $3526
-356F: 04           ???  
-3570: 00           BRK  
+356F: 04 00        NOP  $00
 3571: B6 1C        LDX  $1C,Y
 3573: B0 00        BCS  $3575
 3575: 00           BRK  
-3576: 03           ???  
-3577: 7C           ???  
+3576: 03 7C        SLO  ($7C,X)
 3578: 00           BRK  
-3579: DB           ???  
-357A: B7           ???  
-357B: 04           ???  
+3579: DB B7 04     DCP  $04B7,Y
 357C: 00           BRK  
 357D: A5 00        LDA  $00
 357F: 00           BRK  
@@ -7838,140 +6455,108 @@
 3584: E9 00        SBC  #$00
 3586: 00           BRK  
 3587: 00           BRK  
-3588: DB           ???  
-3589: 65 0B        ADC  $0B
-358B: DC           ???  
-358C: B7           ???  
-358D: 05 00        ORA  $00
+3588: DB 65 0B     DCP  $0B65,Y
+358B: DC B7 05     NOP  $05B7,X
+358E: 00           BRK  
 358F: 55 B7        EOR  $B7,X
 3591: 06 00        ASL  $00
-3593: 5F           ???  
-3594: B7           ???  
-3595: 06 00        ASL  $00
+3593: 5F B7 06     SRE  $06B7,X
+3596: 00           BRK  
 3597: 3E C0 B7     ROL  $B7C0,X
-359A: 07           ???  
-359B: 00           BRK  
-359C: DB           ???  
-359D: 02           ???  
-359E: B7           ???  
+359A: 07 00        SLO  $00
+359C: DB 02 B7     DCP  $B702,Y
 359F: 06 00        ASL  $00
-35A1: DB           ???  
-35A2: DB           ???  
-35A3: B7           ???  
+35A1: DB DB B7     DCP  $B7DB,Y
 35A4: 06 00        ASL  $00
-35A6: 5B           ???  
-35A7: DB           ???  
-35A8: B7           ???  
+35A6: 5B DB B7     SRE  $B7DB,Y
 35A9: 06 00        ASL  $00
 35AB: AD DB B7     LDA  $B7DB
 35AE: 06 00        ASL  $00
 35B0: AD 5B DA     LDA  $DA5B
-35B3: B7           ???  
-35B4: 05 00        ORA  $00
+35B3: B7 05        LAX  $05,Y
+35B5: 00           BRK  
 35B6: AE DA F6     LDX  $F6DA
-35B9: B7           ???  
-35BA: 05 00        ORA  $00
+35B9: B7 05        LAX  $05,Y
+35BB: 00           BRK  
 35BC: D6 F6        DEC  $F6,X
-35BE: 80           ???  
-35BF: 3D B7 04     AND  $04B7,X
+35BE: 80 3D        NOP  #$3D
+35C0: B7 04        LAX  $04,Y
 35C2: 00           BRK  
-35C3: F6 9B        INC  $9B,X
+35C3: F6 9B        DEC  $9B,X
 35C5: 3D 6B B7     AND  $B76B,X
-35C8: 04           ???  
-35C9: 00           BRK  
+35C8: 04 00        NOP  $00
 35CA: BC 16 6B     LDY  $6B16,X
 35CD: F0 05        BEQ  $35D4
-35CF: B7           ???  
-35D0: 04           ???  
+35CF: B7 04        LAX  $04,Y
 35D1: 00           BRK  
 35D2: BD D6 00     LDA  $00D6,X
-35D5: AB           ???  
-35D6: B7           ???  
-35D7: 04           ???  
-35D8: 00           BRK  
-35D9: 6B           ???  
-35DA: A3           ???  
-35DB: 0F           ???  
-35DC: F4           ???  
-35DD: 01 00        ORA  ($00,X)
+35D5: AB B7        LAX  #$B7
+35D7: 04 00        NOP  $00
+35D9: 6B A3        ARR  #$A3
+35DB: 0F F4 01     SLO  $01F4
+35DE: 00           BRK  
 35DF: 00           BRK  
 35E0: 00           BRK  
 35E1: D6 D6        DEC  $D6,X
 35E3: 56 00        LSR  $00,X
-35E5: 6A           ROR  
+35E5: 6A           ROR  A
 35E6: 00           BRK  
 35E7: 00           BRK  
 35E8: 00           BRK  
-35E9: AF           ???  
-35EA: AF           ???  
-35EB: AF           ???  
+35E9: AF AF AF     LAX  $AFAF
 35EC: 00           BRK  
 35ED: C0 3F        CPY  #$3F
 35EF: 00           BRK  
 35F0: 00           BRK  
-35F1: 5A           ???  
+35F1: 5A           NOP  
 35F2: 56 D0        LSR  $D0,X
 35F4: 05 00        ORA  $00
 35F6: 40           RTI  
 35F7: 00           BRK  
 35F8: 00           BRK  
-35F9: 80           ???  
-35FA: AD 03 AA     LDA  $AA03
-35FD: B7           ???  
-35FE: 05 00        ORA  $00
-3600: 5A           ???  
+35F9: 80 AD        NOP  #$AD
+35FB: 03 AA        SLO  ($AA,X)
+35FD: B7 05        LAX  $05,Y
+35FF: 00           BRK  
+3600: 5A           NOP  
 3601: D5 FF        CMP  $FF,X
-3603: B7           ???  
-3604: 05 00        ORA  $00
-3606: BF           ???  
-3607: 6A           ROR  
-3608: 40           RTI  
+3603: B7 05        LAX  $05,Y
+3605: 00           BRK  
+3606: BF 6A 40     LAX  $406A,Y
 3609: 15 B7        ORA  $B7,X
-360B: 04           ???  
-360C: 00           BRK  
+360B: 04 00        NOP  $00
 360D: 56 FF        LSR  $FF,X
 360F: 00           BRK  
 3610: AA           TAX  
-3611: B7           ???  
-3612: 04           ???  
+3611: B7 04        LAX  $04,Y
 3613: 00           BRK  
-3614: AB           ???  
-3615: 40           RTI  
+3614: AB 40        LAX  #$40
 3616: 15 BC        ORA  $BC,X
-3618: 03           ???  
-3619: B7           ???  
-361A: 04           ???  
-361B: 00           BRK  
+3618: 03 B7        SLO  ($B7,X)
+361A: 04 00        NOP  $00
 361C: F5 AA        SBC  $AA,X
 361E: 00           BRK  
 361F: FD B7 04     SBC  $04B7,X
 3622: 00           BRK  
-3623: 5A           ???  
-3624: BF           ???  
-3625: 00           BRK  
-3626: 40           RTI  
-3627: B7           ???  
-3628: 04           ???  
+3623: 5A           NOP  
+3624: BF 00 40     LAX  $4000,Y
+3627: B7 04        LAX  $04,Y
 3629: 00           BRK  
-362A: AB           ???  
-362B: F0 05        BEQ  $3632
-362D: 00           BRK  
+362A: AB F0        LAX  #$F0
+362C: 05 00        ORA  $00
 362E: BC 03 B7     LDY  $B703,X
-3631: 07           ???  
-3632: 00           BRK  
+3631: 07 00        SLO  $00
 3633: FD B7 07     SBC  $07B7,X
 3636: 00           BRK  
 3637: 50 05        BVC  $363E
-3639: B7           ???  
-363A: 07           ???  
+3639: B7 07        LAX  $07,Y
 363B: 00           BRK  
 363C: 58           CLI  
-363D: 02           ???  
-363E: B7           ???  
-363F: 07           ???  
+363D: 02           JAM  
+363E: B7 07        LAX  $07,Y
 3640: 00           BRK  
 3641: A8           TAY  
-3642: 02           ???  
+3642: 02           JAM  
 3643: 00           BRK  
 3644: 00           BRK  
 3645: 00           BRK  
@@ -7982,7 +6567,7 @@
 364C: 00           BRK  
 364D: 00           BRK  
 364E: 60           RTS  
-364F: 0A           ASL  
+364F: 0A           ASL  A
 3650: 00           BRK  
 3651: 00           BRK  
 3652: 00           BRK  
@@ -7992,27 +6577,18 @@
 3657: 6D B7 07     ADC  $07B7
 365A: 00           BRK  
 365B: B6 B7        LDX  $B7,Y
-365D: 07           ???  
-365E: 00           BRK  
-365F: DB           ???  
-3660: B7           ???  
-3661: 0A           ASL  
+365D: 07 00        SLO  $00
+365F: DB B7 0A     DCP  $0AB7,Y
 3662: 00           BRK  
 3663: EA           NOP  
-3664: 0F           ???  
-3665: 50 B7        BVC  $361E
+3664: 0F 50 B7     SLO  $B750
 3667: 05 00        ORA  $00
 3669: A5 FE        LDA  $FE
 366B: 00           BRK  
 366C: 01 B7        ORA  ($B7,X)
-366E: 04           ???  
-366F: 00           BRK  
-3670: 5F           ???  
-3671: AA           TAX  
-3672: 00           BRK  
-3673: 7F           ???  
-3674: 00           BRK  
-3675: 00           BRK  
+366E: 04 00        NOP  $00
+3670: 5F AA 00     SRE  $00AA,X
+3673: 7F 00 00     RRA  $0000,X
 3676: 00           BRK  
 3677: EA           NOP  
 3678: 01 54        ORA  ($54,X)
@@ -8022,40 +6598,32 @@
 367F: 95 FF        STA  $FF,X
 3681: 00           BRK  
 3682: AA           TAX  
-3683: B7           ???  
-3684: 04           ???  
+3683: B7 04        LAX  $04,Y
 3685: 00           BRK  
 3686: FE A9 01     INC  $01A9,X
-3689: 54           ???  
-368A: B7           ???  
-368B: 04           ???  
-368C: 00           BRK  
+3689: 54 B7        NOP  $B7,X
+368B: 04 00        NOP  $00
 368D: A5 57        LDA  $57
-368F: FF           ???  
-3690: B7           ???  
-3691: 04           ???  
+368F: FF B7 04     ISB  $04B7,X
 3692: 00           BRK  
-3693: 02           ???  
-3694: 7A           ???  
+3693: 02           JAM  
+3694: 7A           NOP  
 3695: C0 AA        CPY  #$AA
-3697: B7           ???  
-3698: 04           ???  
+3697: B7 04        LAX  $04,Y
 3699: 00           BRK  
 369A: A5 95        LDA  $95
-369C: 07           ???  
-369D: 50 00        BVC  $369F
+369C: 07 50        SLO  $50
+369E: 00           BRK  
 369F: 01 00        ORA  ($00,X)
 36A1: 00           BRK  
-36A2: FA           ???  
-36A3: FA           ???  
-36A4: FA           ???  
+36A2: FA           NOP  
+36A3: FA           NOP  
+36A4: FA           NOP  
 36A5: 00           BRK  
-36A6: 03           ???  
-36A7: FC           ???  
+36A6: 03 FC        SLO  ($FC,X)
 36A8: 00           BRK  
 36A9: 00           BRK  
-36AA: 97           ???  
-36AB: 97           ???  
+36AA: 97 97        SAX  $97,Y
 36AC: 95 00        STA  $00,X
 36AE: A9 00        LDA  #$00
 36B0: 00           BRK  
@@ -8072,120 +6640,95 @@
 36BF: 00           BRK  
 36C0: 00           BRK  
 36C1: 3E 97 E9     ROL  $E997,X
-36C4: 0F           ???  
-36C5: 50 00        BVC  $36C7
+36C4: 0F 50 00     SLO  $0050
 36C7: 00           BRK  
 36C8: 00           BRK  
-36C9: 9F           ???  
-36CA: E6 7C        INC  $7C
+36C9: 9F E6 7C     SHA  $7CE6,Y
 36CC: E9 B7        SBC  #$B7
-36CE: 04           ???  
-36CF: 00           BRK  
-36D0: 97           ???  
-36D1: 9F           ???  
-36D2: 02           ???  
-36D3: 7C           ???  
-36D4: B7           ???  
-36D5: 04           ???  
+36CE: 04 00        NOP  $00
+36D0: 97 9F        SAX  $9F,Y
+36D2: 02           JAM  
+36D3: 7C B7 04     NOP  $04B7,X
 36D6: 00           BRK  
 36D7: BA           TSX  
-36D8: A7           ???  
-36D9: 9F           ???  
-36DA: B7           ???  
-36DB: 05 00        ORA  $00
-36DD: 7A           ???  
+36D8: A7 9F        LAX  $9F
+36DA: B7 05        LAX  $05,Y
+36DC: 00           BRK  
+36DD: 7A           NOP  
 36DE: E5 A7        SBC  $A7
-36E0: B7           ???  
-36E1: 05 00        ORA  $00
-36E3: 7A           ???  
-36E4: E7           ???  
-36E5: C0 B7        CPY  #$B7
-36E7: 05 00        ORA  $00
+36E0: B7 05        LAX  $05,Y
+36E2: 00           BRK  
+36E3: 7A           NOP  
+36E4: E7 C0        ISB  $C0
+36E6: B7 05        LAX  $05,Y
+36E8: 00           BRK  
 36E9: E5 E7        SBC  $E7
-36EB: B7           ???  
-36EC: 06 00        ASL  $00
-36EE: E7           ???  
-36EF: E7           ???  
-36F0: B7           ???  
-36F1: 06 00        ASL  $00
-36F3: E7           ???  
-36F4: 80           ???  
-36F5: B7           ???  
-36F6: 05 00        ORA  $00
+36EB: B7 06        LAX  $06,Y
+36ED: 00           BRK  
+36EE: E7 E7        ISB  $E7
+36F0: B7 06        LAX  $06,Y
+36F2: 00           BRK  
+36F3: E7 80        ISB  $80
+36F5: B7 05        LAX  $05,Y
+36F7: 00           BRK  
 36F8: 09 A0        ORA  #$A0
 36FA: 00           BRK  
 36FB: 00           BRK  
 36FC: 00           BRK  
-36FD: 03           ???  
-36FE: FC           ???  
+36FD: 03 FC        SLO  ($FC,X)
 36FF: 00           BRK  
-3700: 54           ???  
-3701: 00           BRK  
+3700: 54 00        NOP  $00,X
 3702: 00           BRK  
 3703: 00           BRK  
 3704: 0E F0 B7     ASL  $B7F0
 3707: 05 00        ORA  $00
-3709: 2A           ROL  
-370A: 80           ???  
-370B: B7           ???  
+3709: 2A           ROL  A
+370A: 80 B7        NOP  #$B7
 370C: 05 00        ORA  $00
 370E: 25 80        AND  $80
-3710: B7           ???  
-3711: 05 00        ORA  $00
+3710: B7 05        LAX  $05,Y
+3712: 00           BRK  
 3713: 05 50        ORA  $50
-3715: B7           ???  
-3716: 06 00        ASL  $00
-3718: 7F           ???  
-3719: B7           ???  
-371A: 07           ???  
+3715: B7 06        LAX  $06,Y
+3717: 00           BRK  
+3718: 7F B7 07     RRA  $07B7,X
 371B: 00           BRK  
-371C: E7           ???  
-371D: B7           ???  
-371E: 07           ???  
-371F: 00           BRK  
-3720: 9E           ???  
-3721: B7           ???  
-3722: 07           ???  
+371C: E7 B7        ISB  $B7
+371E: 07 00        SLO  $00
+3720: 9E B7 07     SHX  $07B7,Y
 3723: 00           BRK  
 3724: 79 B7 07     ADC  $07B7,Y
 3727: 00           BRK  
-3728: E7           ???  
-3729: 59 E0 37     EOR  $37E0,Y
-372C: B7           ???  
-372D: 04           ???  
+3728: E7 59        ISB  $59
+372A: E0 37        CPX  #$37
+372C: B7 04        LAX  $04,Y
 372E: 00           BRK  
 372F: 79 00 00     ADC  $0000,Y
 3732: 00           BRK  
-3733: 6B           ???  
-3734: 00           BRK  
+3733: 6B 00        ARR  #$00
 3735: 00           BRK  
 3736: 00           BRK  
-3737: E7           ???  
-3738: B7           ???  
-3739: 04           ???  
-373A: 00           BRK  
-373B: 5A           ???  
+3737: E7 B7        ISB  $B7
+3739: 04 00        NOP  $00
+373B: 5A           NOP  
 373C: 00           BRK  
 373D: 00           BRK  
-373E: 9E           ???  
-373F: 34           ???  
-3740: 0E 00 00     ASL  $0000
+373E: 9E 34 0E     SHX  $0E34,Y
+3741: 00           BRK  
+3742: 00           BRK  
 3743: C0 3D        CPY  #$3D
 3745: 00           BRK  
 3746: 79 00 60     ADC  $6000,Y
 3749: 0D B7 04     ORA  $04B7
 374C: 00           BRK  
-374D: E7           ???  
-374E: 00           BRK  
+374D: E7 00        ISB  $00
 374F: 00           BRK  
-3750: AF           ???  
-3751: B7           ???  
-3752: 04           ???  
+3750: AF B7 04     LAX  $04B7
 3753: 00           BRK  
 3754: 96 19        STX  $19,Y
 3756: 00           BRK  
 3757: 00           BRK  
-3758: 5A           ???  
+3758: 5A           NOP  
 3759: 00           BRK  
 375A: 00           BRK  
 375B: 00           BRK  
@@ -8197,51 +6740,43 @@
 3764: F5 B7        SBC  $B7,X
 3766: 08           PHP  
 3767: 00           BRK  
-3768: 54           ???  
-3769: B7           ???  
+3768: 54 B7        NOP  $B7,X
 376A: 05 00        ORA  $00
 376C: F0 B7        BEQ  $3725
-376E: 07           ???  
-376F: 00           BRK  
-3770: 0F           ???  
-3771: B7           ???  
-3772: 07           ???  
+376E: 07 00        SLO  $00
+3770: 0F B7 07     SLO  $07B7
 3773: 00           BRK  
 3774: A5 B7        LDA  $B7
-3776: 07           ???  
-3777: 00           BRK  
+3776: 07 00        SLO  $00
 3778: 15 B7        ORA  $B7,X
 377A: 06 00        ASL  $00
 377C: EA           NOP  
-377D: B7           ???  
-377E: 0C           ???  
+377D: B7 0C        LAX  $0C,Y
 377F: 00           BRK  
-3780: 0A           ASL  
-3781: B7           ???  
-3782: 06 00        ASL  $00
+3780: 0A           ASL  A
+3781: B7 06        LAX  $06,Y
+3783: 00           BRK  
 3784: AA           TAX  
 3785: AA           TAX  
 3786: AA           TAX  
-3787: B7           ???  
-3788: 04           ???  
+3787: B7 04        LAX  $04,Y
 3789: 00           BRK  
-378A: 2A           ROL  
+378A: 2A           ROL  A
 378B: AA           TAX  
 378C: AA           TAX  
 378D: AA           TAX  
-378E: 02           ???  
+378E: 02           JAM  
 378F: 00           BRK  
 3790: 00           BRK  
-3791: 0A           ASL  
-3792: B7           ???  
-3793: 05 AA        ORA  $AA
+3791: 0A           ASL  A
+3792: B7 05        LAX  $05,Y
+3794: AA           TAX  
 3795: 00           BRK  
-3796: 02           ???  
-3797: B7           ???  
-3798: 06 AA        ASL  $AA
+3796: 02           JAM  
+3797: B7 06        LAX  $06,Y
+3799: AA           TAX  
 379A: 00           BRK  
-379B: 80           ???  
-379C: B7           ???  
+379B: 80 B7        NOP  #$B7
 379D: 06 AA        ASL  $AA
 379F: 00           BRK  
 37A0: 00           BRK  
@@ -8254,210 +6789,162 @@
 37A9: AA           TAX  
 37AA: AA           TAX  
 37AB: AA           TAX  
-37AC: 80           ???  
-37AD: B7           ???  
-37AE: 04           ???  
-37AF: 00           BRK  
+37AC: 80 B7        NOP  #$B7
+37AE: 04 00        NOP  $00
 37B0: AA           TAX  
 37B1: AA           TAX  
 37B2: AA           TAX  
-37B3: B7           ???  
-37B4: 06 00        ASL  $00
+37B3: B7 06        LAX  $06,Y
+37B5: 00           BRK  
 37B6: A0 B7        LDY  #$B7
 37B8: 05 00        ORA  $00
-37BA: 0A           ASL  
-37BB: 02           ???  
-37BC: B7           ???  
-37BD: 06 00        ASL  $00
+37BA: 0A           ASL  A
+37BB: 02           JAM  
+37BC: B7 06        LAX  $06,Y
+37BE: 00           BRK  
 37BF: AA           TAX  
 37C0: AA           TAX  
-37C1: 2A           ROL  
-37C2: B7           ???  
-37C3: 04           ???  
+37C1: 2A           ROL  A
+37C2: B7 04        LAX  $04,Y
 37C4: 00           BRK  
-37C5: 0A           ASL  
-37C6: B7           ???  
-37C7: 04           ???  
+37C5: 0A           ASL  A
+37C6: B7 04        LAX  $04,Y
 37C8: AA           TAX  
-37C9: 02           ???  
+37C9: 02           JAM  
 37CA: 00           BRK  
 37CB: 00           BRK  
-37CC: B7           ???  
-37CD: 06 AA        ASL  $AA
-37CF: 02           ???  
-37D0: 2A           ROL  
-37D1: B7           ???  
-37D2: 07           ???  
+37CC: B7 06        LAX  $06,Y
+37CE: AA           TAX  
+37CF: 02           JAM  
+37D0: 2A           ROL  A
+37D1: B7 07        LAX  $07,Y
 37D3: AA           TAX  
-37D4: 80           ???  
-37D5: B7           ???  
-37D6: 07           ???  
-37D7: AA           TAX  
+37D4: 80 B7        NOP  #$B7
+37D6: 07 AA        SLO  $AA
 37D8: 00           BRK  
 37D9: 00           BRK  
-37DA: B7           ???  
-37DB: 06 AA        ASL  $AA
+37DA: B7 06        LAX  $06,Y
+37DC: AA           TAX  
 37DD: 00           BRK  
 37DE: 00           BRK  
 37DF: 00           BRK  
-37E0: B7           ???  
-37E1: 04           ???  
+37E0: B7 04        LAX  $04,Y
 37E2: AA           TAX  
-37E3: 80           ???  
-37E4: 00           BRK  
+37E3: 80 00        NOP  #$00
 37E5: 00           BRK  
 37E6: 00           BRK  
-37E7: 80           ???  
-37E8: AA           TAX  
+37E7: 80 AA        NOP  #$AA
 37E9: AA           TAX  
 37EA: A0 B7        LDY  #$B7
 37EC: 06 00        ASL  $00
 37EE: A0 B7        LDY  #$B7
-37F0: 07           ???  
-37F1: 00           BRK  
-37F2: 0A           ASL  
-37F3: B7           ???  
-37F4: 05 00        ORA  $00
-37F6: 02           ???  
+37F0: 07 00        SLO  $00
+37F2: 0A           ASL  A
+37F3: B7 05        LAX  $05,Y
+37F5: 00           BRK  
+37F6: 02           JAM  
 37F7: AA           TAX  
 37F8: AA           TAX  
-37F9: 0A           ASL  
-37FA: B7           ???  
-37FB: 04           ???  
+37F9: 0A           ASL  A
+37FA: B7 04        LAX  $04,Y
 37FC: 00           BRK  
-37FD: B7           ???  
-37FE: 04           ???  
+37FD: B7 04        LAX  $04,Y
 37FF: AA           TAX  
-3800: 02           ???  
+3800: 02           JAM  
 3801: 00           BRK  
 3802: 00           BRK  
-3803: B7           ???  
-3804: 06 AA        ASL  $AA
-3806: 02           ???  
-3807: B7           ???  
-3808: 07           ???  
+3803: B7 06        LAX  $06,Y
+3805: AA           TAX  
+3806: 02           JAM  
+3807: B7 07        LAX  $07,Y
 3809: AA           TAX  
 380A: A8           TAY  
-380B: B7           ???  
-380C: 07           ???  
+380B: B7 07        LAX  $07,Y
 380D: AA           TAX  
 380E: 00           BRK  
-380F: B7           ???  
-3810: 06 AA        ASL  $AA
-3812: 80           ???  
-3813: 00           BRK  
+380F: B7 06        LAX  $06,Y
+3811: AA           TAX  
+3812: 80 00        NOP  #$00
 3814: A0 B7        LDY  #$B7
-3816: 04           ???  
-3817: AA           TAX  
-3818: 80           ???  
-3819: 00           BRK  
+3816: 04 AA        NOP  $AA
+3818: 80 00        NOP  #$00
 381A: 00           BRK  
 381B: 00           BRK  
 381C: AA           TAX  
 381D: AA           TAX  
 381E: A8           TAY  
-381F: B7           ???  
-3820: 05 00        ORA  $00
+381F: B7 05        LAX  $05,Y
+3821: 00           BRK  
 3822: A0 80        LDY  #$80
-3824: B7           ???  
-3825: 27           ???  
+3824: B7 27        LAX  $27,Y
 3826: 00           BRK  
 3827: 28           PLP  
-3828: B7           ???  
-3829: 04           ???  
+3828: B7 04        LAX  $04,Y
 382A: 2E 00 00     ROL  $0000
 382D: 00           BRK  
-382E: 02           ???  
-382F: 0A           ASL  
-3830: 2A           ROL  
+382E: 02           JAM  
+382F: 0A           ASL  A
+3830: 2A           ROL  A
 3831: AA           TAX  
-3832: FA           ???  
+3832: FA           NOP  
 3833: 00           BRK  
 3834: 00           BRK  
 3835: 00           BRK  
-3836: 80           ???  
-3837: A0 A8        LDY  #$A8
+3836: 80 A0        NOP  #$A0
+3838: A8           TAY  
 3839: AA           TAX  
-383A: AF           ???  
-383B: 00           BRK  
-383C: 00           BRK  
+383A: AF 00 00     LAX  $0000
 383D: 00           BRK  
 383E: 28           PLP  
-383F: B7           ???  
-3840: 04           ???  
+383F: B7 04        LAX  $04,Y
 3841: B8           CLV  
-3842: B7           ???  
-3843: 1B           ???  
+3842: B7 1B        LAX  $1B,Y
 3844: 00           BRK  
-3845: 2A           ROL  
-3846: BF           ???  
-3847: AA           TAX  
-3848: 2A           ROL  
+3845: 2A           ROL  A
+3846: BF AA 2A     LAX  $2AAA,Y
 3849: 00           BRK  
 384A: 00           BRK  
 384B: 00           BRK  
 384C: AA           TAX  
-384D: FF           ???  
-384E: FF           ???  
-384F: AF           ???  
+384D: FF FF AF     ISB  $AFFF,X
 3850: AA           TAX  
-3851: 0A           ASL  
+3851: 0A           ASL  A
 3852: 00           BRK  
-3853: 02           ???  
-3854: AB           ???  
-3855: FF           ???  
+3853: 02           JAM  
+3854: AB FF        LAX  #$FF
 3856: AA           TAX  
-3857: FF           ???  
-3858: AF           ???  
-3859: AA           TAX  
-385A: AF           ???  
-385B: FF           ???  
-385C: FB           ???  
-385D: FB           ???  
-385E: FA           ???  
-385F: A9 E5        LDA  #$E5
-3861: E5 FE        SBC  $FE
-3863: FE FF FF     INC  $FFFF,X
-3866: AE 5A 56     LDX  $565A
-3869: 56 BF        LSR  $BF,X
-386B: BF           ???  
-386C: FF           ???  
-386D: FF           ???  
-386E: BA           TSX  
-386F: A5 95        LDA  $95
-3871: 95 FA        STA  $FA,X
-3873: FF           ???  
-3874: EF           ???  
-3875: EF           ???  
-3876: AF           ???  
-3877: 6A           ROR  
-3878: 5B           ???  
-3879: 5B           ???  
-387A: 00           BRK  
-387B: 80           ???  
+3857: FF AF AA     ISB  $AAAF,X
+385A: AF FF FB     LAX  $FBFF
+385D: FB FA A9     ISB  $A9FA,Y
+3860: E5 E5        SBC  $E5
+3862: FE FE FF     INC  $FFFE,X
+3865: FF AE 5A     ISB  $5AAE,X
+3868: 56 56        LSR  $56,X
+386A: BF BF FF     LAX  $FFBF,Y
+386D: FF BA A5     ISB  $A5BA,X
+3870: 95 95        STA  $95,X
+3872: FA           NOP  
+3873: FF EF EF     ISB  $EFEF,X
+3876: AF 6A 5B     LAX  $5B6A
+3879: 5B 00 80     SRE  $8000,Y
 387C: EA           NOP  
-387D: FF           ???  
-387E: AA           TAX  
-387F: FF           ???  
-3880: FA           ???  
+387D: FF AA FF     ISB  $FFAA,X
+3880: FA           NOP  
 3881: AA           TAX  
 3882: 00           BRK  
 3883: 00           BRK  
 3884: AA           TAX  
-3885: FF           ???  
-3886: FF           ???  
-3887: FA           ???  
+3885: FF FF FA     ISB  $FAFF,X
 3888: AA           TAX  
 3889: A0 00        LDY  #$00
 388B: 00           BRK  
 388C: 00           BRK  
 388D: A8           TAY  
 388E: FE AA A8     INC  $A8AA,X
-3891: B7           ???  
-3892: 11 00        ORA  ($00),Y
-3894: 0A           ASL  
-3895: B7           ???  
-3896: 07           ???  
+3891: B7 11        LAX  $11,Y
+3893: 00           BRK  
+3894: 0A           ASL  A
+3895: B7 07        LAX  $07,Y
 3897: 00           BRK  
 3898: B9 AE 2B     LDA  $2BAE,Y
 389B: 2E BA A8     ROL  $A8BA
@@ -8467,9 +6954,7 @@
 38A6: 00           BRK  
 38A7: 00           BRK  
 38A8: E5 BA        SBC  $BA
-38AA: AF           ???  
-38AB: 2A           ROL  
-38AC: 0A           ASL  
+38AA: AF 2A 0A     LAX  $0A2A
 38AD: 00           BRK  
 38AE: 00           BRK  
 38AF: 00           BRK  
@@ -8478,163 +6963,126 @@
 38B4: AE 2A 08     LDX  $082A
 38B7: 00           BRK  
 38B8: A0 B7        LDY  #$B7
-38BA: 43           ???  
-38BB: 00           BRK  
+38BA: 43 00        SRE  ($00,X)
 38BC: A0 B8        LDY  #$B8
 38BE: B8           CLV  
 38BF: 2E 00 00     ROL  $0000
 38C2: 00           BRK  
-38C3: 0A           ASL  
-38C4: 2A           ROL  
+38C3: 0A           ASL  A
+38C4: 2A           ROL  A
 38C5: AA           TAX  
 38C6: AA           TAX  
 38C7: AA           TAX  
 38C8: 00           BRK  
-38C9: 02           ???  
-38CA: 0B           ???  
-38CB: 0B           ???  
-38CC: 82           ???  
-38CD: AA           TAX  
+38C9: 02           JAM  
+38CA: 0B 0B        ANC  #$0B
+38CC: 82 AA        NOP  #$AA
 38CE: AE AF 00     LDX  $00AF
-38D1: 80           ???  
-38D2: 80           ???  
-38D3: 80           ???  
-38D4: E0 E0        CPX  #$E0
-38D6: EA           NOP  
-38D7: FF           ???  
-38D8: B7           ???  
-38D9: 06 00        ASL  $00
-38DB: 80           ???  
-38DC: EA           NOP  
-38DD: B7           ???  
-38DE: 06 00        ASL  $00
-38E0: 2A           ROL  
-38E1: BF           ???  
-38E2: B7           ???  
-38E3: 06 00        ASL  $00
+38D1: 80 80        NOP  #$80
+38D3: 80 E0        NOP  #$E0
+38D5: E0 EA        CPX  #$EA
+38D7: FF B7 06     ISB  $06B7,X
+38DA: 00           BRK  
+38DB: 80 EA        NOP  #$EA
+38DD: B7 06        LAX  $06,Y
+38DF: 00           BRK  
+38E0: 2A           ROL  A
+38E1: BF B7 06     LAX  $06B7,Y
+38E4: 00           BRK  
 38E5: A0 F8        LDY  #$F8
-38E7: B7           ???  
-38E8: 07           ???  
+38E7: B7 07        LAX  $07,Y
 38E9: 00           BRK  
-38EA: 02           ???  
-38EB: B7           ???  
-38EC: 05 00        ORA  $00
-38EE: 02           ???  
-38EF: 2B           ???  
-38F0: BF           ???  
+38EA: 02           JAM  
+38EB: B7 05        LAX  $05,Y
+38ED: 00           BRK  
+38EE: 02           JAM  
+38EF: 2B BF        ANC  #$BF
 38F1: 00           BRK  
 38F2: 00           BRK  
 38F3: 00           BRK  
-38F4: 02           ???  
-38F5: 2B           ???  
-38F6: BF           ???  
-38F7: FA           ???  
-38F8: AF           ???  
-38F9: 2E 2F BF     ROL  $BF2F
-38FC: FB           ???  
-38FD: FE FE AA     INC  $AAFE,X
-3900: F9 EA FE     SBC  $FEEA,Y
-3903: FF           ???  
-3904: FF           ???  
-3905: EB           ???  
-3906: 96 55        STX  $55,Y
-3908: 55 BF        EOR  $BF,X
-390A: BF           ???  
-390B: FF           ???  
+38F4: 02           JAM  
+38F5: 2B BF        ANC  #$BF
+38F7: FA           NOP  
+38F8: AF 2E 2F     LAX  $2F2E
+38FB: BF FB FE     LAX  $FEFB,Y
+38FE: FE AA F9     INC  $F9AA,X
+3901: EA           NOP  
+3902: FE FF FF     INC  $FFFF,X
+3905: EB 96        SBC  #$96
+3907: 55 55        EOR  $55,X
+3909: BF BF FF     LAX  $FFBF,Y
 390C: FE AE A9     INC  $A9AE,X
 390F: A5 A5        LDA  $A5
-3911: BF           ???  
-3912: EF           ???  
-3913: EF           ???  
+3911: BF EF EF     LAX  $EFEF,Y
 3914: AA           TAX  
-3915: 5B           ???  
-3916: 56 56        LSR  $56,X
-3918: 5B           ???  
-3919: FF           ???  
-391A: FA           ???  
-391B: AF           ???  
-391C: FE FA E8     INC  $E8FA,X
+3915: 5B 56 56     SRE  $5656,Y
+3918: 5B FF FA     SRE  $FAFF,Y
+391B: AF FE FA     LAX  $FAFE
+391E: E8           INX  
 391F: E0 A0        CPX  #$A0
-3921: FF           ???  
-3922: FE EA A8     INC  $A8EA,X
-3925: 80           ???  
-3926: 00           BRK  
+3921: FF FE EA     ISB  $EAFE,X
+3924: A8           TAY  
+3925: 80 00        NOP  #$00
 3927: 00           BRK  
 3928: 00           BRK  
 3929: E8           INX  
 392A: A0 80        LDY  #$80
-392C: B7           ???  
-392D: 05 00        ORA  $00
-392F: 0B           ???  
-3930: 2F           ???  
-3931: 2A           ROL  
-3932: 0A           ASL  
-3933: B7           ???  
-3934: 04           ???  
+392C: B7 05        LAX  $05,Y
+392E: 00           BRK  
+392F: 0B 2F        ANC  #$2F
+3931: 2A           ROL  A
+3932: 0A           ASL  A
+3933: B7 04        LAX  $04,Y
 3935: 00           BRK  
-3936: FF           ???  
-3937: FE AA A8     INC  $A8AA,X
-393A: B7           ???  
-393B: 04           ???  
+3936: FF FE AA     ISB  $AAFE,X
+3939: A8           TAY  
+393A: B7 04        LAX  $04,Y
 393C: 00           BRK  
-393D: FF           ???  
-393E: AA           TAX  
-393F: AA           TAX  
-3940: B7           ???  
-3941: 05 00        ORA  $00
+393D: FF AA AA     ISB  $AAAA,X
+3940: B7 05        LAX  $05,Y
+3942: 00           BRK  
 3943: F9 FE AE     SBC  $AEFE,Y
-3946: AB           ???  
-3947: 0A           ASL  
-3948: 02           ???  
-3949: 0B           ???  
-394A: 0A           ASL  
+3946: AB 0A        LAX  #$0A
+3948: 02           JAM  
+3949: 0B 0A        ANC  #$0A
 394B: 56 5A        LSR  $5A,X
-394D: AB           ???  
-394E: FE EA E8     INC  $E8EA,X
+394D: AB FE        LAX  #$FE
+394F: EA           NOP  
+3950: E8           INX  
 3951: A0 80        LDY  #$80
 3953: A9 FA        LDA  #$FA
-3955: AF           ???  
-3956: AA           TAX  
-3957: 0A           ASL  
+3955: AF AA 0A     LAX  $0AAA
 3958: 00           BRK  
 3959: 00           BRK  
 395A: 00           BRK  
 395B: 6E BF EA     ROR  $EABF
 395E: AA           TAX  
-395F: 80           ???  
-3960: 00           BRK  
+395F: 80 00        NOP  #$00
 3961: 00           BRK  
 3962: 00           BRK  
-3963: 80           ???  
-3964: 80           ???  
+3963: 80 80        NOP  #$80
 3965: E0 A0        CPX  #$A0
-3967: 80           ???  
-3968: B7           ???  
+3967: 80 B7        NOP  #$B7
 3969: 29 00        AND  #$00
-396B: 0A           ASL  
-396C: 2F           ???  
-396D: B7           ???  
-396E: 06 00        ASL  $00
+396B: 0A           ASL  A
+396C: 2F B7 06     RLA  $06B7
+396F: 00           BRK  
 3970: A8           TAY  
 3971: FE B7 06     INC  $06B7,X
 3974: 00           BRK  
-3975: 02           ???  
-3976: AB           ???  
-3977: 00           BRK  
-3978: 02           ???  
-3979: 02           ???  
-397A: 02           ???  
-397B: 0B           ???  
-397C: 0B           ???  
-397D: AB           ???  
-397E: FF           ???  
+3975: 02           JAM  
+3976: AB 00        LAX  #$00
+3978: 02           JAM  
+3979: 02           JAM  
+397A: 02           JAM  
+397B: 0B 0B        ANC  #$0B
+397D: AB FF        LAX  #$FF
 397F: 00           BRK  
-3980: 80           ???  
-3981: E0 E0        CPX  #$E0
-3983: 82           ???  
+3980: 80 E0        NOP  #$E0
+3982: E0 82        CPX  #$82
 3984: AA           TAX  
 3985: BA           TSX  
-3986: FA           ???  
+3986: FA           NOP  
 3987: 00           BRK  
 3988: 00           BRK  
 3989: 00           BRK  
@@ -8642,139 +7090,104 @@
 398C: AA           TAX  
 398D: AA           TAX  
 398E: AA           TAX  
-398F: B7           ???  
-3990: 04           ???  
+398F: B7 04        LAX  $04,Y
 3991: 00           BRK  
-3992: 0A           ASL  
+3992: 0A           ASL  A
 3993: 2E 2E B8     ROL  $B82E
-3996: B7           ???  
-3997: 18           CLC  
+3996: B7 18        LAX  $18,Y
 3998: 00           BRK  
-3999: 2B           ???  
-399A: 0A           ASL  
-399B: 02           ???  
-399C: B7           ???  
-399D: 05 00        ORA  $00
-399F: FF           ???  
-39A0: BF           ???  
-39A1: AB           ???  
-39A2: 2A           ROL  
-39A3: 02           ???  
+3999: 2B 0A        ANC  #$0A
+399B: 02           JAM  
+399C: B7 05        LAX  $05,Y
+399E: 00           BRK  
+399F: FF BF AB     ISB  $ABBF,X
+39A2: 2A           ROL  A
+39A3: 02           JAM  
 39A4: 00           BRK  
 39A5: 00           BRK  
 39A6: 00           BRK  
-39A7: FF           ???  
-39A8: AF           ???  
-39A9: FA           ???  
-39AA: BF           ???  
-39AB: AF           ???  
-39AC: 2B           ???  
-39AD: 0B           ???  
-39AE: 0A           ASL  
+39A7: FF AF FA     ISB  $FAAF,X
+39AA: BF AF 2B     LAX  $2BAF,Y
+39AD: 0B 0A        ANC  #$0A
 39AF: FE FB FB     INC  $FBFB,X
 39B2: AA           TAX  
 39B3: E5 95        SBC  $95
 39B5: 95 E5        STA  $E5,X
 39B7: FE FE FF     INC  $FFFE,X
-39BA: BF           ???  
-39BB: BA           TSX  
-39BC: 6A           ROR  
-39BD: 5A           ???  
-39BE: 5A           ???  
-39BF: AB           ???  
-39C0: BF           ???  
-39C1: FF           ???  
-39C2: FF           ???  
-39C3: EB           ???  
+39BA: BF BA 6A     LAX  $6ABA,Y
+39BD: 5A           NOP  
+39BE: 5A           NOP  
+39BF: AB BF        LAX  #$BF
+39C1: FF FF EB     ISB  $EBFF,X
 39C4: 96 55        STX  $55,Y
 39C6: 55 B8        EOR  $B8,X
 39C8: F8           SED  
 39C9: FE EF BF     INC  $BFEF,X
-39CC: BF           ???  
-39CD: AA           TAX  
-39CE: 6F           ???  
+39CC: BF AA 6F     LAX  $6FAA,Y
 39CF: 00           BRK  
 39D0: 00           BRK  
 39D1: 00           BRK  
-39D2: 80           ???  
-39D3: E8           INX  
+39D2: 80 E8        NOP  #$E8
 39D4: FE AF FA     INC  $FAAF,X
-39D7: B7           ???  
-39D8: 05 00        ORA  $00
-39DA: 80           ???  
-39DB: E8           INX  
+39D7: B7 05        LAX  $05,Y
+39D9: 00           BRK  
+39DA: 80 E8        NOP  #$E8
 39DC: FE B7 07     INC  $07B7,X
 39DF: 00           BRK  
-39E0: 80           ???  
-39E1: B7           ???  
+39E0: 80 B7        NOP  #$B7
 39E2: 10 00        BPL  $39E4
-39E4: 02           ???  
-39E5: 02           ???  
-39E6: 0B           ???  
-39E7: 0A           ASL  
-39E8: 02           ???  
+39E4: 02           JAM  
+39E5: 02           JAM  
+39E6: 0B 0A        ANC  #$0A
+39E8: 02           JAM  
 39E9: 00           BRK  
 39EA: 00           BRK  
 39EB: 00           BRK  
 39EC: B9 FE AB     LDA  $ABFE,Y
 39EF: AA           TAX  
-39F0: 02           ???  
+39F0: 02           JAM  
 39F1: 00           BRK  
 39F2: 00           BRK  
 39F3: 00           BRK  
-39F4: 6A           ROR  
-39F5: AF           ???  
-39F6: FA           ???  
-39F7: AA           TAX  
+39F4: 6A           ROR  A
+39F5: AF FA AA     LAX  $AAFA
 39F8: A0 00        LDY  #$00
 39FA: 00           BRK  
 39FB: 00           BRK  
 39FC: 95 A5        STA  $A5,X
 39FE: EA           NOP  
-39FF: BF           ???  
-3A00: AB           ???  
-3A01: 2B           ???  
-3A02: 0A           ASL  
-3A03: 02           ???  
-3A04: 6F           ???  
-3A05: BF           ???  
-3A06: BA           TSX  
+39FF: BF AB 2B     LAX  $2BAB,Y
+3A02: 0A           ASL  A
+3A03: 02           JAM  
+3A04: 6F BF BA     RRA  $BABF
 3A07: EA           NOP  
 3A08: A0 80        LDY  #$80
 3A0A: E0 A0        CPX  #$A0
-3A0C: FF           ???  
-3A0D: AA           TAX  
-3A0E: AA           TAX  
-3A0F: B7           ???  
-3A10: 05 00        ORA  $00
-3A12: FF           ???  
-3A13: BF           ???  
-3A14: AA           TAX  
-3A15: 2A           ROL  
-3A16: B7           ???  
-3A17: 04           ???  
+3A0C: FF AA AA     ISB  $AAAA,X
+3A0F: B7 05        LAX  $05,Y
+3A11: 00           BRK  
+3A12: FF BF AA     ISB  $AABF,X
+3A15: 2A           ROL  A
+3A16: B7 04        LAX  $04,Y
 3A18: 00           BRK  
 3A19: E0 F8        CPX  #$F8
 3A1B: A8           TAY  
 3A1C: A0 B7        LDY  #$B7
-3A1E: 1F           ???  
-3A1F: 00           BRK  
-3A20: 28           PLP  
+3A1E: 1F 00 28     SLO  $2800,X
 3A21: 2E 2E 2C     ROL  $2C2E
-3A24: 22           ???  
+3A24: 22           JAM  
 3A25: 00           BRK  
 3A26: 00           BRK  
 3A27: 00           BRK  
-3A28: 02           ???  
+3A28: 02           JAM  
 3A29: 08           PHP  
-3A2A: 2A           ROL  
+3A2A: 2A           ROL  A
 3A2B: AA           TAX  
 3A2C: F9 00 00     SBC  $0000,Y
 3A2F: 00           BRK  
-3A30: 80           ???  
-3A31: A0 00        LDY  #$00
-3A33: AB           ???  
-3A34: AF           ???  
+3A30: 80 A0        NOP  #$A0
+3A32: 00           BRK  
+3A33: AB AF        LAX  #$AF
 3A35: 00           BRK  
 3A36: 00           BRK  
 3A37: 00           BRK  
@@ -8782,60 +7195,44 @@
 3A39: B8           CLV  
 3A3A: B8           CLV  
 3A3B: 38           SEC  
-3A3C: 8B           ???  
-3A3D: 00           BRK  
+3A3C: 8B 00        ANE  #$00
 3A3E: 00           BRK  
 3A3F: 00           BRK  
-3A40: 2A           ROL  
-3A41: BF           ???  
-3A42: AA           TAX  
-3A43: 2A           ROL  
+3A40: 2A           ROL  A
+3A41: BF AA 2A     LAX  $2AAA,Y
 3A44: 00           BRK  
 3A45: 00           BRK  
 3A46: 00           BRK  
 3A47: AA           TAX  
-3A48: FF           ???  
-3A49: FF           ???  
-3A4A: AF           ???  
+3A48: FF FF AF     ISB  $AFFF,X
 3A4B: AA           TAX  
-3A4C: 0A           ASL  
-3A4D: 0C           ???  
-3A4E: 00           BRK  
-3A4F: A0 FC        LDY  #$FC
-3A51: A0 FC        LDY  #$FC
-3A53: A3           ???  
-3A54: A0 0F        LDY  #$0F
-3A56: FE FB FB     INC  $FBFB,X
-3A59: FA           ???  
-3A5A: A9 FA        LDA  #$FA
-3A5C: FB           ???  
-3A5D: A9 59        LDA  #$59
+3A4C: 0A           ASL  A
+3A4D: 0C 00 A0     NOP  $A000
+3A50: FC A0 FC     NOP  $FCA0,X
+3A53: A3 A0        LAX  ($A0,X)
+3A55: 0F FE FB     SLO  $FBFE
+3A58: FB FA A9     ISB  $A9FA,Y
+3A5B: FA           NOP  
+3A5C: FB A9 59     ISB  $59A9,Y
 3A5F: 95 E5        STA  $E5,X
 3A61: A5 55        LDA  $55
 3A63: A5 95        LDA  $95
 3A65: BA           TSX  
 3A66: 65 56        ADC  $56
-3A68: 5A           ???  
+3A68: 5A           NOP  
 3A69: 55 56        EOR  $56,X
 3A6B: 59 96 B0     EOR  $B096,Y
-3A6E: BF           ???  
-3A6F: EE EF AF     INC  $AFEF
-3A72: 5A           ???  
-3A73: AF           ???  
-3A74: FF           ???  
-3A75: 30 00        BMI  $3A77
-3A77: 0A           ASL  
-3A78: 3F           ???  
-3A79: 2A           ROL  
-3A7A: 0F           ???  
-3A7B: 2A           ROL  
-3A7C: 0A           ASL  
+3A6E: BF EE EF     LAX  $EFEE,Y
+3A71: AF 5A AF     LAX  $AF5A
+3A74: FF 30 00     ISB  $0030,X
+3A77: 0A           ASL  A
+3A78: 3F 2A 0F     RLA  $0F2A,X
+3A7B: 2A           ROL  A
+3A7C: 0A           ASL  A
 3A7D: 00           BRK  
 3A7E: 00           BRK  
 3A7F: AA           TAX  
-3A80: FF           ???  
-3A81: FF           ???  
-3A82: FA           ???  
+3A80: FF FF FA     ISB  $FAFF,X
 3A83: AA           TAX  
 3A84: A0 00        LDY  #$00
 3A86: 00           BRK  
@@ -8843,12 +7240,10 @@
 3A88: A8           TAY  
 3A89: FE AA A8     INC  $A8AA,X
 3A8C: 00           BRK  
-3A8D: 04           ???  
-3A8E: 00           BRK  
+3A8D: 04 00        NOP  $00
 3A8F: 00           BRK  
 3A90: 08           PHP  
-3A91: B7           ???  
-3A92: 04           ???  
+3A91: B7 04        LAX  $04,Y
 3A93: 00           BRK  
 3A94: BA           TSX  
 3A95: AE 2B 2E     LDX  $2E2B
@@ -8861,9 +7256,7 @@
 3AA2: 00           BRK  
 3AA3: 00           BRK  
 3AA4: A5 BA        LDA  $BA
-3AA6: AF           ???  
-3AA7: 2A           ROL  
-3AA8: 0A           ASL  
+3AA6: AF 2A 0A     LAX  $0A2A
 3AA9: 00           BRK  
 3AAA: 00           BRK  
 3AAB: 00           BRK  
@@ -8874,24 +7267,22 @@
 3AB4: 00           BRK  
 3AB5: 30 B0        BMI  $3A67
 3AB7: 00           BRK  
-3AB8: 80           ???  
-3AB9: B7           ???  
+3AB8: 80 B7        NOP  #$B7
 3ABA: 06 00        ASL  $00
 3ABC: 28           PLP  
 3ABD: 2E 2E 9A     ROL  $9A2E
 3AC0: 96 00        STX  $00,Y
 3AC2: 00           BRK  
 3AC3: 00           BRK  
-3AC4: 02           ???  
-3AC5: 0A           ASL  
+3AC4: 02           JAM  
+3AC5: 0A           ASL  A
 3AC6: 2E A9 A9     ROL  $A9A9
 3AC9: 00           BRK  
 3ACA: 00           BRK  
-3ACB: 80           ???  
-3ACC: 60           RTS  
+3ACB: 80 60        NOP  #$60
 3ACD: 60           RTS  
 3ACE: 68           PLA  
-3ACF: 6A           ROR  
+3ACF: 6A           ROR  A
 3AD0: 6E 00 00     ROR  $0000
 3AD3: 00           BRK  
 3AD4: 28           PLP  
@@ -8899,55 +7290,51 @@
 3AD6: A8           TAY  
 3AD7: 96 98        STX  $98,Y
 3AD9: A5 E5        LDA  $E5
-3ADB: FA           ???  
-3ADC: FA           ???  
-3ADD: FA           ???  
+3ADB: FA           NOP  
+3ADC: FA           NOP  
+3ADD: FA           NOP  
 3ADE: A9 E5        LDA  #$E5
 3AE0: E5 65        SBC  $65
 3AE2: 56 56        LSR  $56,X
-3AE4: 5A           ???  
+3AE4: 5A           NOP  
 3AE5: 56 5A        LSR  $5A,X
-3AE7: 6A           ROR  
+3AE7: 6A           ROR  A
 3AE8: 59 59 55     EOR  $5559,Y
 3AEB: 65 95        ADC  $95
 3AED: 95 AA        STA  $AA,X
 3AEF: 99 55 5A     STA  $5A55,Y
-3AF2: 6F           ???  
-3AF3: 6F           ???  
-3AF4: AB           ???  
+3AF2: 6F 6F AB     RRA  $AB6F
 3AF5: 56 55        LSR  $55,X
-3AF7: 5A           ???  
-3AF8: 5B           ???  
-3AF9: B9 AE 2A     LDA  $2AAE,Y
+3AF7: 5A           NOP  
+3AF8: 5B B9 AE     SRE  $AEB9,Y
+3AFB: 2A           ROL  A
 3AFC: 29 B9        AND  #$B9
 3AFE: A9 22        LDA  #$22
 3B00: 00           BRK  
 3B01: 55 56        EOR  $56,X
 3B03: 56 58        LSR  $58,X
 3B05: 60           RTS  
-3B06: 80           ???  
-3B07: 00           BRK  
+3B06: 80 00        NOP  #$00
 3B08: 00           BRK  
 3B09: 55 9A        EOR  $9A,X
-3B0B: 97           ???  
-3B0C: 26 09        ROL  $09
-3B0E: 09 02        ORA  #$02
+3B0B: 97 26        SAX  $26,Y
+3B0D: 09 09        ORA  #$09
+3B0F: 02           JAM  
 3B10: 00           BRK  
-3B11: 5A           ???  
+3B11: 5A           NOP  
 3B12: 56 A6        LSR  $A6,X
 3B14: A6 6A        LDX  $6A
 3B16: 8A           TXA  
 3B17: 08           PHP  
-3B18: B7           ???  
-3B19: 04           ???  
+3B18: B7 04        LAX  $04,Y
 3B1A: 00           BRK  
 3B1B: 28           PLP  
 3B1C: AA           TAX  
 3B1D: 66 95        ROR  $95
 3B1F: 99 00 00     STA  $0000,Y
 3B22: 00           BRK  
-3B23: 02           ???  
-3B24: 0A           ASL  
+3B23: 02           JAM  
+3B24: 0A           ASL  A
 3B25: AE 69 55     LDX  $5569
 3B28: 00           BRK  
 3B29: 20 98 56     JSR  $5698
@@ -8967,8 +7354,7 @@
 3B3E: E6 E5        INC  $E5
 3B40: 56 96        LSR  $96,X
 3B42: AA           TAX  
-3B43: 6B           ???  
-3B44: AA           TAX  
+3B43: 6B AA        ARR  #$AA
 3B45: 6E AA 5A     ROR  $5AAA
 3B48: 96 95        STX  $95,Y
 3B4A: AA           TAX  
@@ -8976,9 +7362,7 @@
 3B4D: 65 A9        ADC  $A9
 3B4F: BA           TSX  
 3B50: 56 9B        LSR  $9B,X
-3B52: 5B           ???  
-3B53: 6F           ???  
-3B54: 6A           ROR  
+3B52: 5B 6F 6A     SRE  $6A6F,Y
 3B55: 56 5A        LSR  $5A,X
 3B57: 59 A9 A6     EOR  $A6A9,Y
 3B5A: 25 9A        AND  $9A
@@ -8993,42 +7377,39 @@
 3B6A: 99 9A 9A     STA  $9A9A,Y
 3B6D: 58           CLI  
 3B6E: 60           RTS  
-3B6F: 80           ???  
-3B70: 9E           ???  
+3B6F: 80 9E        NOP  #$9E
 3B71: 9A           TXS  
 3B72: 58           CLI  
 3B73: 98           TYA  
 3B74: AA           TAX  
-3B75: 2A           ROL  
+3B75: 2A           ROL  A
 3B76: 08           PHP  
-3B77: B7           ???  
-3B78: 04           ???  
+3B77: B7 04        LAX  $04,Y
 3B79: 00           BRK  
-3B7A: 3A           ???  
+3B7A: 3A           NOP  
 3B7B: 25 95        AND  $95
 3B7D: 26 26        ROL  $26
-3B7F: 0A           ASL  
+3B7F: 0A           ASL  A
 3B80: 25 25        AND  $25
 3B82: 66 A5        ROR  $A5
 3B84: 65 55        ADC  $55
 3B86: 59 00 82     EOR  $8200,Y
 3B89: 69 99        ADC  #$99
 3B8B: A5 6A        LDA  $6A
-3B8D: 6A           ROR  
+3B8D: 6A           ROR  A
 3B8E: 65 80        ADC  $80
 3B90: 60           RTS  
 3B91: 58           CLI  
 3B92: 98           TYA  
 3B93: 98           TYA  
 3B94: 98           TYA  
-3B95: 9B           ???  
-3B96: 58           CLI  
-3B97: A6 96        LDX  $96
-3B99: 95 55        STA  $55,X
-3B9B: 66 5A        ROR  $5A
+3B95: 9B 58 A6     SHS  $A658,Y
+3B98: 96 95        STX  $95,Y
+3B9A: 55 66        EOR  $66,X
+3B9C: 5A           NOP  
 3B9D: 56 A5        LSR  $A5,X
-3B9F: 5A           ???  
-3BA0: 6A           ROR  
+3B9F: 5A           NOP  
+3BA0: 6A           ROR  A
 3BA1: AE 6B A2     LDX  $A26B
 3BA4: A8           TAY  
 3BA5: 48           PHA  
@@ -9056,10 +7437,9 @@
 3BD1: A4 A8        LDY  $A8
 3BD3: 66 9A        ROR  $9A
 3BD5: 08           PHP  
-3BD6: B7           ???  
-3BD7: 04           ???  
+3BD6: B7 04        LAX  $04,Y
 3BD8: 00           BRK  
-3BD9: 02           ???  
+3BD9: 02           JAM  
 3BDA: 00           BRK  
 3BDB: 00           BRK  
 3BDC: 00           BRK  
@@ -9068,74 +7448,65 @@
 3BE1: 16 95        ASL  $95,X
 3BE3: 09 C6        ORA  #$C6
 3BE5: A5 00        LDA  $00
-3BE7: 0C           ???  
-3BE8: 09 25        ORA  #$25
+3BE7: 0C 09 25     NOP  $2509
 3BEA: 56 76        LSR  $76,X
 3BEC: 55 9A        EOR  $9A,X
 3BEE: 00           BRK  
-3BEF: 80           ???  
-3BF0: 6C 58 55     JMP  ($5558)
-3BF3: 5D 95 AA     EOR  $AA95,X
+3BEF: 80 6C        NOP  #$6C
+3BF1: 58           CLI  
+3BF2: 55 5D        EOR  $5D,X
+3BF4: 95 AA        STA  $AA,X
 3BF6: 00           BRK  
 3BF7: 08           PHP  
-3BF8: 14           ???  
-3BF9: A6 55        LDX  $55
-3BFB: 66 80        ROR  $80
-3BFD: 42           ???  
-3BFE: B7           ???  
-3BFF: 04           ???  
+3BF8: 14 A6        NOP  $A6,X
+3BFA: 55 66        EOR  $66,X
+3BFC: 80 42        NOP  #$42
+3BFE: B7 04        LAX  $04,Y
 3C00: 00           BRK  
 3C01: 40           RTI  
 3C02: 00           BRK  
 3C03: 60           RTS  
-3C04: 9C           ???  
-3C05: 02           ???  
-3C06: 09 A5        ORA  #$A5
-3C08: 96 5A        STX  $5A,Y
+3C04: 9C 02 09     SHY  $0902,X
+3C07: A5 96        LDA  $96
+3C09: 5A           NOP  
 3C0A: 55 97        EOR  $97,X
 3C0C: A5 0A        LDA  $0A
-3C0E: D3           ???  
-3C0F: 76 AA        ROR  $AA,X
+3C0E: D3 76        DCP  ($76),Y
+3C10: AA           TAX  
 3C11: 96 6A        STX  $6A,Y
 3C13: 56 59        LSR  $59,X
 3C15: AA           TAX  
-3C16: AB           ???  
-3C17: B0 80        BCS  $3B99
-3C19: 80           ???  
-3C1A: C3           ???  
-3C1B: 80           ???  
+3C16: AB B0        LAX  #$B0
+3C18: 80 80        NOP  #$80
+3C1A: C3 80        DCP  ($80,X)
 3C1C: A0 AF        LDY  #$AF
 3C1E: 2E 0A 02     ROL  $020A
 3C21: 0E 02 02     ASL  $0202
-3C24: 22           ???  
-3C25: D2           ???  
+3C24: 22           JAM  
+3C25: D2           JAM  
 3C26: 56 5E        LSR  $5E,X
 3C28: D6 59        DEC  $59,X
 3C2A: AA           TAX  
 3C2B: 55 DD        EOR  $DD,X
 3C2D: 58           CLI  
 3C2E: 60           RTS  
-3C2F: 5A           ???  
+3C2F: 5A           NOP  
 3C30: D6 55        DEC  $55,X
 3C32: 76 5A        ROR  $5A,X
 3C34: AA           TAX  
 3C35: 09 31        ORA  #$31
-3C37: 02           ???  
-3C38: B7           ???  
-3C39: 04           ???  
+3C37: 02           JAM  
+3C38: B7 04        LAX  $04,Y
 3C3A: 00           BRK  
-3C3B: 03           ???  
-3C3C: 65 91        ADC  $91
-3C3E: A3           ???  
+3C3B: 03 65        SLO  ($65,X)
+3C3D: 91 A3        STA  ($A3),Y
 3C3F: 0D 09 95     ORA  $9509
-3C42: 23           ???  
-3C43: 00           BRK  
-3C44: A3           ???  
-3C45: AA           TAX  
+3C42: 23 00        RLA  ($00,X)
+3C44: A3 AA        LAX  ($AA,X)
 3C46: 56 69        LSR  $69,X
 3C48: 55 58        EOR  $58,X
 3C4A: A0 00        LDY  #$00
-3C4C: 3A           ???  
+3C4C: 3A           NOP  
 3C4D: A9 95        LDA  #$95
 3C4F: 5D 55 A8     EOR  $A855,X
 3C52: 00           BRK  
@@ -9146,58 +7517,51 @@
 3C5A: 09 02        ORA  #$02
 3C5C: E0 00        CPX  #$00
 3C5E: 00           BRK  
-3C5F: 80           ???  
-3C60: 40           RTI  
+3C5F: 80 40        NOP  #$40
 3C61: 70 80        BVS  $3BE3
 3C63: 00           BRK  
 3C64: 00           BRK  
-3C65: 0C           ???  
-3C66: 80           ???  
-3C67: 02           ???  
+3C65: 0C 80 02     NOP  $0280
 3C68: 29 25        AND  #$25
 3C6A: A5 95        LDA  $95
 3C6C: 00           BRK  
-3C6D: 0A           ASL  
+3C6D: 0A           ASL  A
 3C6E: A9 59        LDA  #$59
 3C70: 55 7D        EOR  $7D,X
-3C72: DA           ???  
+3C72: DA           NOP  
 3C73: 60           RTS  
 3C74: 00           BRK  
-3C75: 83           ???  
-3C76: 60           RTS  
+3C75: 83 60        SAX  ($60,X)
 3C77: 60           RTS  
-3C78: 5A           ???  
+3C78: 5A           NOP  
 3C79: 55 95        EOR  $95,X
 3C7B: 25 00        AND  $00
 3C7D: 00           BRK  
 3C7E: 20 00 8C     JSR  $8C00
-3C81: 80           ???  
-3C82: 68           PLA  
+3C81: 80 68        NOP  #$68
 3C83: 56 2F        LSR  $2F,X
-3C85: 27           ???  
-3C86: 96 96        STX  $96,Y
-3C88: 96 25        STX  $25,Y
-3C8A: 25 25        AND  $25
-3C8C: C1 86        CMP  ($86,X)
-3C8E: 42           ???  
+3C85: 27 96        RLA  $96
+3C87: 96 96        STX  $96,Y
+3C89: 25 25        AND  $25
+3C8B: 25 C1        AND  $C1
+3C8D: 86 42        STX  $42
 3C8F: F1 70        SBC  ($70),Y
-3C91: 92           ???  
-3C92: 5A           ???  
+3C91: 92           JAM  
+3C92: 5A           NOP  
 3C93: 55 0F        EOR  $0F,X
-3C95: 80           ???  
-3C96: 4C 38 FB     JMP  $FB38
-3C99: 29 FD        AND  #$FD
+3C95: 80 4C        NOP  #$4C
+3C97: 38           SEC  
+3C98: FB 29 FD     ISB  $FD29,Y
 3C9B: F5 FE        SBC  $FE,X
 3C9D: D6 58        DEC  $58,X
 3C9F: D8           CLD  
 3CA0: 58           CLI  
 3CA1: 60           RTS  
 3CA2: 6C 58 09     JMP  ($0958)
-3CA5: 3A           ???  
-3CA6: 02           ???  
+3CA5: 3A           NOP  
+3CA6: 02           JAM  
 3CA7: 00           BRK  
-3CA8: 33           ???  
-3CA9: 00           BRK  
+3CA8: 33 00        RLA  ($00),Y
 3CAA: 08           PHP  
 3CAB: 00           BRK  
 3CAC: 59 69 89     EOR  $8969,Y
@@ -9208,44 +7572,36 @@
 3CB6: 55 56        EOR  $56,X
 3CB8: A8           TAY  
 3CB9: 00           BRK  
-3CBA: 80           ???  
-3CBB: 00           BRK  
+3CBA: 80 00        NOP  #$00
 3CBC: 58           CLI  
 3CBD: 60           RTS  
-3CBE: 80           ???  
-3CBF: C8           INY  
+3CBE: 80 C8        NOP  #$C8
 3CC0: 00           BRK  
 3CC1: 00           BRK  
 3CC2: C0 B7        CPY  #$B7
-3CC4: 04           ???  
-3CC5: 00           BRK  
-3CC6: 0C           ???  
-3CC7: 00           BRK  
-3CC8: 02           ???  
+3CC4: 04 00        NOP  $00
+3CC6: 0C 00 02     NOP  $0200
 3CC9: C9 09        CMP  #$09
 3CCB: 00           BRK  
 3CCC: 20 00 00     JSR  $0000
 3CCF: 00           BRK  
 3CD0: 8C 60 60     STY  $6060
 3CD3: 00           BRK  
-3CD4: 82           ???  
-3CD5: 09 09        ORA  #$09
-3CD7: 09 02        ORA  #$02
+3CD4: 82 09        NOP  #$09
+3CD6: 09 09        ORA  #$09
+3CD8: 02           JAM  
 3CD9: 00           BRK  
-3CDA: 0C           ???  
-3CDB: A5 59        LDA  $59
+3CDA: 0C A5 59     NOP  $59A5
 3CDD: 55 B0        EOR  $B0,X
 3CDF: 58           CLI  
-3CE0: 9C           ???  
-3CE1: 25 25        AND  $25
+3CE0: 9C 25 25     SHY  $2525,X
 3CE3: 58           CLI  
 3CE4: BA           TSX  
 3CE5: 55 C9        EOR  $C9,X
 3CE7: 05 2E        ORA  $2E
-3CE9: 5B           ???  
-3CEA: 60           RTS  
-3CEB: 20 00 80     JSR  $8000
-3CEE: 80           ???  
+3CE9: 5B 60 20     SRE  $2060,Y
+3CEC: 00           BRK  
+3CED: 80 80        NOP  #$80
 3CEF: 8C 00 00     STY  $0000
 3CF2: 00           BRK  
 3CF3: 09 02        ORA  #$02
@@ -9257,25 +7613,18 @@
 3CFE: 08           PHP  
 3CFF: 00           BRK  
 3D00: C0 B7        CPY  #$B7
-3D02: 04           ???  
-3D03: 00           BRK  
-3D04: 0C           ???  
-3D05: B7           ???  
-3D06: 06 00        ASL  $00
-3D08: 23           ???  
-3D09: 00           BRK  
+3D02: 04 00        NOP  $00
+3D04: 0C B7 06     NOP  $06B7
+3D07: 00           BRK  
+3D08: 23 00        RLA  ($00,X)
 3D0A: C8           INY  
 3D0B: 00           BRK  
-3D0C: 0C           ???  
-3D0D: 80           ???  
-3D0E: 01 20        ORA  ($20,X)
-3D10: 00           BRK  
-3D11: 30 02        BMI  $3D15
+3D0C: 0C 80 01     NOP  $0180
+3D0F: 20 00 30     JSR  $3000
+3D12: 02           JAM  
 3D13: 84 00        STY  $00
-3D15: 0C           ???  
-3D16: 00           BRK  
-3D17: 00           BRK  
-3D18: 0A           ASL  
+3D15: 0C 00 00     NOP  $0000
+3D18: 0A           ASL  A
 3D19: B0 0C        BCS  $3D27
 3D1B: 00           BRK  
 3D1C: C8           INY  
@@ -9283,28 +7632,23 @@
 3D1F: 00           BRK  
 3D20: 48           PHA  
 3D21: 30 32        BMI  $3D55
-3D23: 80           ???  
-3D24: 00           BRK  
+3D23: 80 00        NOP  #$00
 3D25: 31 00        AND  ($00),Y
 3D27: 00           BRK  
 3D28: 01 84        ORA  ($84,X)
 3D2A: 30 02        BMI  $3D2E
 3D2C: 60           RTS  
-3D2D: 0C           ???  
-3D2E: 00           BRK  
-3D2F: 00           BRK  
+3D2D: 0C 00 00     NOP  $0000
 3D30: 20 00 CC     JSR  $CC00
 3D33: 30 02        BMI  $3D37
 3D35: C0 00        CPY  #$00
 3D37: C1 0C        CMP  ($0C,X)
-3D39: C2           ???  
-3D3A: 20 0C 00     JSR  $000C
-3D3D: 20 D6 0C     JSR  $0CD6
-3D40: CB           ???  
-3D41: 08           PHP  
+3D39: C2 20        NOP  #$20
+3D3B: 0C 00 20     NOP  $2000
+3D3E: D6 0C        DEC  $0C,X
+3D40: CB 08        SBX  #$08
 3D42: 30 80        BMI  $3CC4
-3D44: 03           ???  
-3D45: C8           INY  
+3D44: 03 C8        SLO  ($C8,X)
 3D46: 10 00        BPL  $3D48
 3D48: 30 38        BMI  $3D82
 3D4A: C0 02        CPY  #$02
@@ -9313,115 +7657,106 @@
 3D4F: 00           BRK  
 3D50: 00           BRK  
 3D51: 4C 00 30     JMP  $3000
-3D54: C3           ???  
-3D55: 20 03 00     JSR  $0003
+3D54: C3 20        DCP  ($20,X)
+3D56: 03 00        SLO  ($00,X)
 3D58: 08           PHP  
 3D59: 40           RTI  
 3D5A: 85 2C        STA  $2C
-3D5C: 54           ???  
-3D5D: 00           BRK  
+3D5C: 54 00        NOP  $00,X
 3D5E: 00           BRK  
 3D5F: 00           BRK  
-3D60: 32           ???  
+3D60: 32           JAM  
 3D61: 84 03        STY  $03
 3D63: C0 8D        CPY  #$8D
 3D65: 10 00        BPL  $3D67
 3D67: 40           RTI  
-3D68: 0C           ???  
-3D69: 38           SEC  
-3D6A: 0C           ???  
+3D68: 0C 38 0C     NOP  $0C38
 3D6B: 20 04 C0     JSR  $C004
 3D6E: 00           BRK  
 3D6F: 01 31        ORA  ($31,X)
-3D71: 80           ???  
-3D72: 0E C0 00     ASL  $00C0
+3D71: 80 0E        NOP  #$0E
+3D73: C0 00        CPY  #$00
 3D75: 48           PHA  
 3D76: 30 00        BMI  $3D78
 3D78: 10 38        BPL  $3DB2
 3D7A: 01 80        ORA  ($80,X)
-3D7C: 1B           ???  
-3D7D: C0 B7        CPY  #$B7
+3D7C: 1B C0 B7     SLO  $B7C0,Y
 3D7F: 05 00        ORA  $00
 3D81: 08           PHP  
-3D82: B7           ???  
-3D83: 05 00        ORA  $00
-3D85: 0A           ASL  
+3D82: B7 05        LAX  $05,Y
+3D84: 00           BRK  
+3D85: 0A           ASL  A
 3D86: AA           TAX  
 3D87: AA           TAX  
-3D88: 2A           ROL  
+3D88: 2A           ROL  A
 3D89: 00           BRK  
 3D8A: 00           BRK  
 3D8B: 00           BRK  
-3D8C: B7           ???  
-3D8D: 06 AA        ASL  $AA
+3D8C: B7 06        LAX  $06,Y
+3D8E: AA           TAX  
 3D8F: 00           BRK  
 3D90: 00           BRK  
-3D91: B7           ???  
-3D92: 06 AA        ASL  $AA
+3D91: B7 06        LAX  $06,Y
+3D93: AA           TAX  
 3D94: 00           BRK  
 3D95: 00           BRK  
 3D96: 00           BRK  
 3D97: A0 AA        LDY  #$AA
 3D99: AA           TAX  
 3D9A: A8           TAY  
-3D9B: B7           ???  
-3D9C: 05 00        ORA  $00
-3D9E: 0A           ASL  
-3D9F: 2A           ROL  
-3DA0: 2A           ROL  
-3DA1: 02           ???  
+3D9B: B7 05        LAX  $05,Y
+3D9D: 00           BRK  
+3D9E: 0A           ASL  A
+3D9F: 2A           ROL  A
+3DA0: 2A           ROL  A
+3DA1: 02           JAM  
 3DA2: 00           BRK  
 3DA3: 00           BRK  
-3DA4: 0A           ASL  
-3DA5: B7           ???  
-3DA6: 05 AA        ORA  $AA
+3DA4: 0A           ASL  A
+3DA5: B7 05        LAX  $05,Y
+3DA7: AA           TAX  
 3DA8: 00           BRK  
 3DA9: 00           BRK  
 3DAA: A0 B7        LDY  #$B7
 3DAC: 05 AA        ORA  $AA
-3DAE: B7           ???  
-3DAF: 04           ???  
+3DAE: B7 04        LAX  $04,Y
 3DB0: 00           BRK  
 3DB1: A0 A8        LDY  #$A8
 3DB3: A8           TAY  
-3DB4: 80           ???  
-3DB5: 00           BRK  
+3DB4: 80 00        NOP  #$00
 3DB6: 00           BRK  
 3DB7: 00           BRK  
-3DB8: 02           ???  
-3DB9: 0A           ASL  
-3DBA: 0A           ASL  
-3DBB: 0A           ASL  
-3DBC: 02           ???  
+3DB8: 02           JAM  
+3DB9: 0A           ASL  A
+3DBA: 0A           ASL  A
+3DBB: 0A           ASL  A
+3DBC: 02           JAM  
 3DBD: 00           BRK  
 3DBE: 00           BRK  
-3DBF: 2A           ROL  
-3DC0: B7           ???  
-3DC1: 05 AA        ORA  $AA
+3DBF: 2A           ROL  A
+3DC0: B7 05        LAX  $05,Y
+3DC2: AA           TAX  
 3DC3: 00           BRK  
 3DC4: 00           BRK  
 3DC5: A8           TAY  
-3DC6: B7           ???  
-3DC7: 05 AA        ORA  $AA
+3DC6: B7 05        LAX  $05,Y
+3DC8: AA           TAX  
 3DC9: 00           BRK  
 3DCA: 00           BRK  
 3DCB: 00           BRK  
-3DCC: 80           ???  
-3DCD: A0 A0        LDY  #$A0
-3DCF: A0 80        LDY  #$80
-3DD1: B7           ???  
-3DD2: 04           ???  
-3DD3: 00           BRK  
-3DD4: 02           ???  
-3DD5: 02           ???  
-3DD6: B7           ???  
-3DD7: 04           ???  
+3DCC: 80 A0        NOP  #$A0
+3DCE: A0 A0        LDY  #$A0
+3DD0: 80 B7        NOP  #$B7
+3DD2: 04 00        NOP  $00
+3DD4: 02           JAM  
+3DD5: 02           JAM  
+3DD6: B7 04        LAX  $04,Y
 3DD8: 00           BRK  
-3DD9: 0A           ASL  
+3DD9: 0A           ASL  A
 3DDA: AA           TAX  
 3DDB: AA           TAX  
 3DDC: AA           TAX  
-3DDD: 2A           ROL  
+3DDD: 2A           ROL  A
 3DDE: 00           BRK  
 3DDF: 00           BRK  
 3DE0: 00           BRK  
@@ -9429,403 +7764,275 @@
 3DE3: AA           TAX  
 3DE4: AA           TAX  
 3DE5: A8           TAY  
-3DE6: B7           ???  
-3DE7: 05 00        ORA  $00
-3DE9: 80           ???  
-3DEA: 80           ???  
-3DEB: B7           ???  
-3DEC: 05 00        ORA  $00
+3DE6: B7 05        LAX  $05,Y
+3DE8: 00           BRK  
+3DE9: 80 80        NOP  #$80
+3DEB: B7 05        LAX  $05,Y
+3DED: 00           BRK  
 3DEE: C0 70        CPY  #$70
-3DF0: 9F           ???  
-3DF1: 55 95        EOR  $95,X
-3DF3: FF           ???  
-3DF4: 00           BRK  
-3DF5: 03           ???  
+3DF0: 9F 55 95     SHA  $9555,Y
+3DF3: FF 00 03     ISB  $0300,X
 3DF6: 0E FA AA     ASL  $AAFA
-3DF9: FA           ???  
+3DF9: FA           NOP  
 3DFA: 5E FF 00     LSR  $00FF,X
 3DFD: F0 5C        BEQ  $3E5B
-3DFF: 9C           ???  
-3E00: 97           ???  
-3E01: 95 55        STA  $55,X
-3E03: FF           ???  
+3DFF: 9C 97 95     SHY  $9597,X
+3E02: 55 FF        EOR  $FF,X
 3E04: 00           BRK  
 3E05: 00           BRK  
 3E06: 00           BRK  
-3E07: 03           ???  
-3E08: 03           ???  
+3E07: 03 03        SLO  ($03,X)
 3E09: FE 57 FF     INC  $FF57,X
 3E0C: 00           BRK  
 3E0D: 00           BRK  
 3E0E: F0 9C        BEQ  $3DAC
-3E10: 97           ???  
-3E11: A5 95        LDA  $95
-3E13: FF           ???  
-3E14: B7           ???  
-3E15: 04           ???  
+3E10: 97 A5        SAX  $A5,Y
+3E12: 95 FF        STA  $FF,X
+3E14: B7 04        LAX  $04,Y
 3E16: 00           BRK  
-3E17: C3           ???  
-3E18: 7E 57 FF     ROR  $FF57,X
+3E17: C3 7E        DCP  ($7E,X)
+3E19: 57 FF        SRE  $FF,X
 3E1B: 00           BRK  
 3E1C: 00           BRK  
 3E1D: 00           BRK  
-3E1E: 3C           ???  
-3E1F: D7           ???  
-3E20: A5 A5        LDA  $A5
-3E22: FF           ???  
+3E1E: 3C D7 A5     NOP  $A5D7,X
+3E21: A5 FF        LDA  $FF
 3E23: 00           BRK  
-3E24: 0C           ???  
-3E25: 37           ???  
-3E26: E9 A9        SBC  #$A9
-3E28: EA           NOP  
-3E29: 7F           ???  
-3E2A: FF           ???  
-3E2B: 00           BRK  
+3E24: 0C 37 E9     NOP  $E937
+3E27: A9 EA        LDA  #$EA
+3E29: 7F FF 00     RRA  $00FF,X
 3E2C: 00           BRK  
 3E2D: 00           BRK  
-3E2E: F3           ???  
-3E2F: 5E 57 95     LSR  $9557,X
-3E32: FF           ???  
-3E33: 00           BRK  
-3E34: 00           BRK  
+3E2E: F3 5E        ISB  ($5E),Y
+3E30: 57 95        SRE  $95,X
+3E32: FF 00 00     ISB  $0000,X
 3E35: 00           BRK  
-3E36: CF           ???  
-3E37: 79 EA 7F     ADC  $7FEA,Y
-3E3A: FF           ???  
-3E3B: 00           BRK  
+3E36: CF 79 EA     DCP  $EA79
+3E39: 7F FF 00     RRA  $00FF,X
 3E3C: 00           BRK  
 3E3D: 00           BRK  
-3E3E: 0F           ???  
-3E3F: F9 5E 97     SBC  $975E,Y
-3E42: FF           ???  
+3E3E: 0F F9 5E     SLO  $5EF9
+3E41: 97 FF        SAX  $FF,Y
 3E43: 00           BRK  
 3E44: 00           BRK  
-3E45: 03           ???  
-3E46: 0D FA 5F     ORA  $5FFA
-3E49: 95 FF        STA  $FF,X
+3E45: 03 0D        SLO  ($0D,X)
+3E47: FA           NOP  
+3E48: 5F 95 FF     SRE  $FF95,X
 3E4B: 00           BRK  
 3E4C: 00           BRK  
 3E4D: 00           BRK  
-3E4E: FF           ???  
-3E4F: 55 A5        EOR  $A5,X
+3E4E: FF 55 A5     ISB  $A555,X
 3E51: F9 FF B7     SBC  $B7FF,Y
-3E54: 04           ???  
-3E55: 00           BRK  
-3E56: C3           ???  
-3E57: 7E 57 FF     ROR  $FF57,X
-3E5A: B7           ???  
-3E5B: 04           ???  
+3E54: 04 00        NOP  $00
+3E56: C3 7E        DCP  ($7E,X)
+3E58: 57 FF        SRE  $FF,X
+3E5A: B7 04        LAX  $04,Y
 3E5C: 00           BRK  
-3E5D: FC           ???  
-3E5E: 97           ???  
-3E5F: E5 FF        SBC  $FF
-3E61: B7           ???  
-3E62: 05 00        ORA  $00
-3E64: CF           ???  
-3E65: 79 FF B7     ADC  $B7FF,Y
-3E68: 04           ???  
+3E5D: FC 97 E5     NOP  $E597,X
+3E60: FF B7 05     ISB  $05B7,X
+3E63: 00           BRK  
+3E64: CF 79 FF     DCP  $FF79
+3E67: B7 04        LAX  $04,Y
 3E69: 00           BRK  
-3E6A: 0F           ???  
-3E6B: 39 E9 FF     AND  $FFE9,Y
-3E6E: B7           ???  
-3E6F: 04           ???  
+3E6A: 0F 39 E9     SLO  $E939
+3E6D: FF B7 04     ISB  $04B7,X
 3E70: 00           BRK  
-3E71: 3F           ???  
-3E72: E9 7D        SBC  #$7D
-3E74: FF           ???  
-3E75: 00           BRK  
-3E76: 00           BRK  
+3E71: 3F E9 7D     RLA  $7DE9,X
+3E74: FF 00 00     ISB  $0000,X
 3E77: 00           BRK  
-3E78: 0F           ???  
-3E79: 39 E9 7F     AND  $7FE9,Y
-3E7C: FF           ???  
-3E7D: B7           ???  
-3E7E: 04           ???  
-3E7F: 00           BRK  
+3E78: 0F 39 E9     SLO  $E939
+3E7B: 7F FF B7     RRA  $B7FF,X
+3E7E: 04 00        NOP  $00
 3E80: C0 73        CPY  #$73
 3E82: 5E FF B7     LSR  $B7FF,X
 3E85: 05 00        ORA  $00
-3E87: F3           ???  
-3E88: 9E           ???  
-3E89: FF           ???  
-3E8A: B7           ???  
-3E8B: 05 00        ORA  $00
+3E87: F3 9E        ISB  ($9E),Y
+3E89: FF B7 05     ISB  $05B7,X
+3E8C: 00           BRK  
 3E8D: CC 77 FF     CPY  $FF77
-3E90: B7           ???  
-3E91: 07           ???  
+3E90: B7 07        LAX  $07,Y
 3E92: 00           BRK  
-3E93: FF           ???  
-3E94: B7           ???  
-3E95: 07           ???  
+3E93: FF B7 07     ISB  $07B7,X
 3E96: 00           BRK  
-3E97: FF           ???  
-3E98: B7           ???  
-3E99: 07           ???  
+3E97: FF B7 07     ISB  $07B7,X
 3E9A: 00           BRK  
-3E9B: FF           ???  
-3E9C: B7           ???  
-3E9D: 07           ???  
+3E9B: FF B7 07     ISB  $07B7,X
 3E9E: 00           BRK  
-3E9F: FF           ???  
-3EA0: B7           ???  
-3EA1: 05 00        ORA  $00
-3EA3: 3C           ???  
-3EA4: DB           ???  
-3EA5: FF           ???  
-3EA6: B7           ???  
-3EA7: 05 00        ORA  $00
-3EA9: F3           ???  
-3EAA: 6D FF B7     ADC  $B7FF
-3EAD: 04           ???  
+3E9F: FF B7 05     ISB  $05B7,X
+3EA2: 00           BRK  
+3EA3: 3C DB FF     NOP  $FFDB,X
+3EA6: B7 05        LAX  $05,Y
+3EA8: 00           BRK  
+3EA9: F3 6D        ISB  ($6D),Y
+3EAB: FF B7 04     ISB  $04B7,X
 3EAE: 00           BRK  
 3EAF: C0 73        CPY  #$73
 3EB1: AD FF B7     LDA  $B7FF
-3EB4: 04           ???  
-3EB5: 00           BRK  
-3EB6: FC           ???  
-3EB7: 5B           ???  
-3EB8: BD FF 00     LDA  $00FF,X
-3EBB: 00           BRK  
-3EBC: 0C           ???  
-3EBD: 37           ???  
-3EBE: DB           ???  
-3EBF: 5A           ???  
+3EB4: 04 00        NOP  $00
+3EB6: FC 5B BD     NOP  $BD5B,X
+3EB9: FF 00 00     ISB  $0000,X
+3EBC: 0C 37 DB     NOP  $DB37
+3EBF: 5A           NOP  
 3EC0: 56 FF        LSR  $FF,X
 3EC2: 00           BRK  
 3EC3: 00           BRK  
 3EC4: 00           BRK  
-3EC5: 0C           ???  
-3EC6: 37           ???  
-3EC7: D6 5A        DEC  $5A,X
-3EC9: FF           ???  
-3ECA: B7           ???  
-3ECB: 04           ???  
+3EC5: 0C 37 D6     NOP  $D637
+3EC8: 5A           NOP  
+3EC9: FF B7 04     ISB  $04B7,X
 3ECC: 00           BRK  
-3ECD: 03           ???  
-3ECE: CD B6 FF     CMP  $FFB6
-3ED1: B7           ???  
-3ED2: 05 00        ORA  $00
-3ED4: CF           ???  
-3ED5: B5 FF        LDA  $FF,X
+3ECD: 03 CD        SLO  ($CD,X)
+3ECF: B6 FF        LDX  $FF,Y
+3ED1: B7 05        LAX  $05,Y
+3ED3: 00           BRK  
+3ED4: CF B5 FF     DCP  $FFB5
 3ED7: 00           BRK  
 3ED8: 00           BRK  
-3ED9: 0C           ???  
-3EDA: 37           ???  
-3EDB: DA           ???  
+3ED9: 0C 37 DA     NOP  $DA37
 3EDC: 56 6F        LSR  $6F,X
-3EDE: FF           ???  
-3EDF: 00           BRK  
-3EE0: 00           BRK  
-3EE1: 03           ???  
-3EE2: F3           ???  
+3EDE: FF 00 00     ISB  $0000,X
+3EE1: 03 F3        SLO  ($F3,X)
 3EE3: AD F5 55     LDA  $55F5
-3EE6: FF           ???  
-3EE7: 00           BRK  
-3EE8: C0 70        CPY  #$70
-3EEA: 6C AB AD     JMP  ($ADAB)
+3EE6: FF 00 C0     ISB  $C000,X
+3EE9: 70 6C        BVS  $3F57
+3EEB: AB AD        LAX  #$AD
 3EED: 75 FF        ADC  $FF,X
 3EEF: 00           BRK  
 3EF0: 00           BRK  
-3EF1: 03           ???  
-3EF2: 3D D5 5A     AND  $5AD5,X
+3EF1: 03 3D        SLO  ($3D,X)
+3EF3: D5 5A        CMP  $5A,X
 3EF5: 56 FF        LSR  $FF,X
 3EF7: 00           BRK  
 3EF8: 00           BRK  
 3EF9: C0 BF        CPY  #$BF
 3EFB: AA           TAX  
-3EFC: BF           ???  
-3EFD: D5 FF        CMP  $FF,X
+3EFC: BF D5 FF     LAX  $FFD5,Y
 3EFF: 00           BRK  
 3F00: 00           BRK  
 3F01: 00           BRK  
-3F02: 0F           ???  
-3F03: F5 5A        SBC  $5A,X
-3F05: 57           ???  
-3F06: FF           ???  
+3F02: 0F F5 5A     SLO  $5AF5
+3F05: 57 FF        SRE  $FF,X
 3F07: 00           BRK  
 3F08: 00           BRK  
-3F09: FF           ???  
-3F0A: 5A           ???  
-3F0B: AE F7 56     LDX  $56F7
-3F0E: FF           ???  
-3F0F: 00           BRK  
-3F10: 00           BRK  
+3F09: FF 5A AE     ISB  $AE5A,X
+3F0C: F7 56        ISB  $56,X
+3F0E: FF 00 00     ISB  $0000,X
 3F11: 00           BRK  
 3F12: C0 B3        CPY  #$B3
 3F14: AD B5 FF     LDA  $FFB5
 3F17: 00           BRK  
 3F18: 00           BRK  
-3F19: 0F           ???  
-3F1A: F5 56        SBC  $56,X
+3F19: 0F F5 56     SLO  $56F5
 3F1C: EA           NOP  
-3F1D: 6A           ROR  
-3F1E: FF           ???  
-3F1F: 00           BRK  
-3F20: 00           BRK  
+3F1D: 6A           ROR  A
+3F1E: FF 00 00     ISB  $0000,X
 3F21: 00           BRK  
-3F22: C3           ???  
-3F23: CD B6 96     CMP  $96B6
-3F26: FF           ???  
-3F27: 00           BRK  
-3F28: 00           BRK  
+3F22: C3 CD        DCP  ($CD,X)
+3F24: B6 96        LDX  $96,Y
+3F26: FF 00 00     ISB  $0000,X
 3F29: F0 6C        BEQ  $3F97
-3F2B: 6B           ???  
-3F2C: 6D A5 FF     ADC  $FFA5
+3F2B: 6B 6D        ARR  #$6D
+3F2D: A5 FF        LDA  $FF
 3F2F: 00           BRK  
 3F30: 00           BRK  
-3F31: 03           ???  
-3F32: F3           ???  
+3F31: 03 F3        SLO  ($F3,X)
 3F33: 6D B5 95     ADC  $95B5
-3F36: FF           ???  
-3F37: 00           BRK  
-3F38: F0 6C        BEQ  $3FA6
-3F3A: 6B           ???  
-3F3B: 6A           ROR  
-3F3C: 9B           ???  
-3F3D: A9 FF        LDA  #$FF
+3F36: FF 00 F0     ISB  $F000,X
+3F39: 6C 6B 6A     JMP  ($6A6B)
+3F3C: 9B A9 FF     SHS  $FFA9,Y
 3F3F: 00           BRK  
 3F40: 00           BRK  
-3F41: 03           ???  
-3F42: 0D F6 55     ORA  $55F6
+3F41: 03 0D        SLO  ($0D,X)
+3F43: F6 55        DEC  $55,X
 3F45: 55 FF        EOR  $FF,X
 3F47: 00           BRK  
 3F48: 00           BRK  
-3F49: 3C           ???  
-3F4A: D7           ???  
-3F4B: A6 AA        LDX  $AA
-3F4D: 6A           ROR  
-3F4E: FF           ???  
-3F4F: B7           ???  
-3F50: 04           ???  
+3F49: 3C D7 A6     NOP  $A6D7,X
+3F4C: AA           TAX  
+3F4D: 6A           ROR  A
+3F4E: FF B7 04     ISB  $04B7,X
 3F51: 00           BRK  
-3F52: C3           ???  
-3F53: BD A5 FF     LDA  $FFA5,X
+3F52: C3 BD        DCP  ($BD,X)
+3F54: A5 FF        LDA  $FF
 3F56: 00           BRK  
-3F57: 3C           ???  
-3F58: DB           ???  
-3F59: DB           ???  
-3F5A: 5A           ???  
-3F5B: 6F           ???  
-3F5C: 6A           ROR  
-3F5D: FF           ???  
+3F57: 3C DB DB     NOP  $DBDB,X
+3F5A: 5A           NOP  
+3F5B: 6F 6A FF     RRA  $FF6A
 3F5E: 00           BRK  
 3F5F: 00           BRK  
 3F60: 00           BRK  
-3F61: 3C           ???  
-3F62: DB           ???  
-3F63: 6D AA FF     ADC  $FFAA
-3F66: 00           BRK  
-3F67: 00           BRK  
+3F61: 3C DB 6D     NOP  $6DDB,X
+3F64: AA           TAX  
+3F65: FF 00 00     ISB  $0000,X
 3F68: 00           BRK  
-3F69: C3           ???  
-3F6A: 7D AA AA     ADC  $AAAA,X
-3F6D: FF           ???  
-3F6E: 00           BRK  
-3F6F: 0F           ???  
+3F69: C3 7D        DCP  ($7D,X)
+3F6B: AA           TAX  
+3F6C: AA           TAX  
+3F6D: FF 00 0F     ISB  $0F00,X
 3F70: 35 D6        AND  $D6,X
 3F72: 6E F7 AA     ROR  $AAF7
-3F75: FF           ???  
-3F76: 00           BRK  
-3F77: 00           BRK  
-3F78: CF           ???  
-3F79: 75 B6        ADC  $B6,X
+3F75: FF 00 00     ISB  $0000,X
+3F78: CF 75 B6     DCP  $B675
 3F7B: AE AA FF     LDX  $FFAA
 3F7E: 00           BRK  
-3F7F: FF           ???  
-3F80: 55 69        EOR  $69,X
-3F82: 6A           ROR  
-3F83: AF           ???  
-3F84: AA           TAX  
-3F85: FF           ???  
+3F7F: FF 55 69     ISB  $6955,X
+3F82: 6A           ROR  A
+3F83: AF AA FF     LAX  $FFAA
 3F86: 00           BRK  
-3F87: 3C           ???  
-3F88: D7           ???  
-3F89: 75 DA        ADC  $DA,X
-3F8B: 57           ???  
-3F8C: AA           TAX  
-3F8D: FF           ???  
-3F8E: 00           BRK  
-3F8F: 00           BRK  
+3F87: 3C D7 75     NOP  $75D7,X
+3F8A: DA           NOP  
+3F8B: 57 AA        SRE  $AA,X
+3F8D: FF 00 00     ISB  $0000,X
 3F90: C0 7F        CPY  #$7F
 3F92: D5 5A        CMP  $5A,X
 3F94: AA           TAX  
-3F95: FF           ???  
-3F96: 00           BRK  
-3F97: 3C           ???  
-3F98: D7           ???  
-3F99: 55 E6        EOR  $E6,X
-3F9B: 7A           ???  
+3F95: FF 00 3C     ISB  $3C00,X
+3F98: D7 55        DCP  $55,X
+3F9A: E6 7A        INC  $7A
 3F9C: AA           TAX  
-3F9D: FF           ???  
-3F9E: 00           BRK  
-3F9F: 00           BRK  
+3F9D: FF 00 00     ISB  $0000,X
 3FA0: 00           BRK  
 3FA1: C0 7C        CPY  #$7C
-3FA3: 57           ???  
-3FA4: AA           TAX  
-3FA5: FF           ???  
-3FA6: 00           BRK  
-3FA7: 00           BRK  
-3FA8: 03           ???  
-3FA9: 0D 3A EA     ORA  $EA3A
+3FA3: 57 AA        SRE  $AA,X
+3FA5: FF 00 00     ISB  $0000,X
+3FA8: 03 0D        SLO  ($0D,X)
+3FAA: 3A           NOP  
+3FAB: EA           NOP  
 3FAC: AA           TAX  
-3FAD: FF           ???  
-3FAE: 00           BRK  
-3FAF: 00           BRK  
+3FAD: FF 00 00     ISB  $0000,X
 3FB0: F0 5C        BEQ  $400E
-3FB2: 97           ???  
-3FB3: 5E AA FF     LSR  $FFAA,X
-3FB6: 00           BRK  
-3FB7: 00           BRK  
-3FB8: 3C           ???  
-3FB9: D7           ???  
-3FBA: A9 A5        LDA  #$A5
-3FBC: AA           TAX  
-3FBD: FF           ???  
-3FBE: 00           BRK  
-3FBF: 00           BRK  
+3FB2: 97 5E        SAX  $5E,Y
+3FB4: AA           TAX  
+3FB5: FF 00 00     ISB  $0000,X
+3FB8: 3C D7 A9     NOP  $A9D7,X
+3FBB: A5 AA        LDA  $AA
+3FBD: FF 00 00     ISB  $0000,X
 3FC0: 00           BRK  
-3FC1: CF           ???  
-3FC2: 75 5E        ADC  $5E,X
+3FC1: CF 75 5E     DCP  $5E75
 3FC4: AA           TAX  
-3FC5: FF           ???  
-3FC6: B7           ???  
-3FC7: 04           ???  
+3FC5: FF B7 04     ISB  $04B7,X
 3FC8: 00           BRK  
-3FC9: C3           ???  
-3FCA: 7E AB FF     ROR  $FFAB,X
-3FCD: B7           ???  
-3FCE: 04           ???  
+3FC9: C3 7E        DCP  ($7E,X)
+3FCB: AB FF        LAX  #$FF
+3FCD: B7 04        LAX  $04,Y
 3FCF: 00           BRK  
 3FD0: C0 BF        CPY  #$BF
 3FD2: AA           TAX  
-3FD3: FF           ???  
-3FD4: 00           BRK  
-3FD5: 00           BRK  
+3FD3: FF 00 00     ISB  $0000,X
 3FD6: 00           BRK  
-3FD7: 0F           ???  
-3FD8: FA           ???  
-3FD9: AA           TAX  
+3FD7: 0F FA AA     SLO  $AAFA
 3FDA: FE FF 00     INC  $00FF,X
 3FDD: 00           BRK  
 3FDE: 00           BRK  
-3FDF: 0F           ???  
-3FE0: F5 AF        SBC  $AF,X
+3FDF: 0F F5 AF     SLO  $AFF5
 3FE2: AA           TAX  
-3FE3: FF           ???  
-3FE4: 00           BRK  
-3FE5: 03           ???  
+3FE3: FF 00 03     ISB  $0300,X
 3FE6: 3D D5 6E     AND  $6ED5,X
-3FE9: AB           ???  
-3FEA: EA           NOP  
-3FEB: FF           ???  
-3FEC: 00           BRK  
-3FED: 00           BRK  
+3FE9: AB EA        LAX  #$EA
+3FEB: FF 00 00     ISB  $0000,X
 3FEE: C0 7F        CPY  #$7F
 3FF0: 55 FA        EOR  $FA,X
-3FF2: AF           ???  
-3FF3: FF           ???  
-3FF4: 00           BRK  
+3FF2: AF FF 00     LAX  $00FF
 3FF5: 00           BRK  
 3FF6: 00           BRK  
 3FF7: C0 73        CPY  #$73
@@ -9835,369 +8042,232 @@
 3FFE: 30 DF        BMI  $3FDF
 4000: 65 AA        ADC  $AA
 4002: EA           NOP  
-4003: FF           ???  
-4004: 00           BRK  
-4005: 00           BRK  
-4006: 0C           ???  
-4007: 37           ???  
-4008: D5 E9        CMP  $E9,X
-400A: BE FF 00     LDX  $00FF,Y
-400D: 00           BRK  
+4003: FF 00 00     ISB  $0000,X
+4006: 0C 37 D5     NOP  $D537
+4009: E9 BE        SBC  #$BE
+400B: FF 00 00     ISB  $0000,X
 400E: 00           BRK  
 400F: C0 73        CPY  #$73
-4011: 9E           ???  
-4012: AB           ???  
-4013: FF           ???  
+4011: 9E AB FF     SHX  $FFAB,Y
 4014: 00           BRK  
 4015: 00           BRK  
 4016: 00           BRK  
 4017: F0 5F        BEQ  $4078
 4019: AA           TAX  
 401A: EA           NOP  
-401B: FF           ???  
-401C: B7           ???  
-401D: 04           ???  
+401B: FF B7 04     ISB  $04B7,X
 401E: 00           BRK  
-401F: 3C           ???  
-4020: EB           ???  
-4021: AA           TAX  
-4022: FF           ???  
-4023: 00           BRK  
-4024: 00           BRK  
+401F: 3C EB AA     NOP  $AAEB,X
+4022: FF 00 00     ISB  $0000,X
 4025: 00           BRK  
-4026: 33           ???  
-4027: DD AB FA     CMP  $FAAB,X
-402A: FF           ???  
-402B: 00           BRK  
-402C: 00           BRK  
+4026: 33 DD        RLA  ($DD),Y
+4028: AB FA        LAX  #$FA
+402A: FF 00 00     ISB  $0000,X
 402D: C0 70        CPY  #$70
-402F: 5F           ???  
-4030: A5 AA        LDA  $AA
-4032: FF           ???  
-4033: 00           BRK  
-4034: 00           BRK  
+402F: 5F A5 AA     SRE  $AAA5,X
+4032: FF 00 00     ISB  $0000,X
 4035: 00           BRK  
-4036: 03           ???  
-4037: 0D FA AF     ORA  $AFFA
-403A: FF           ???  
-403B: 00           BRK  
+4036: 03 0D        SLO  ($0D,X)
+4038: FA           NOP  
+4039: AF FF 00     LAX  $00FF
 403C: 00           BRK  
 403D: 00           BRK  
 403E: C0 7C        CPY  #$7C
-4040: AB           ???  
-4041: AA           TAX  
-4042: FF           ???  
-4043: 00           BRK  
-4044: 00           BRK  
+4040: AB AA        LAX  #$AA
+4042: FF 00 00     ISB  $0000,X
 4045: 00           BRK  
-4046: 3C           ???  
-4047: D7           ???  
-4048: AA           TAX  
-4049: FA           ???  
-404A: FF           ???  
-404B: B7           ???  
-404C: 05 00        ORA  $00
-404E: CF           ???  
-404F: BA           TSX  
-4050: FF           ???  
-4051: B7           ???  
-4052: 04           ???  
+4046: 3C D7 AA     NOP  $AAD7,X
+4049: FA           NOP  
+404A: FF B7 05     ISB  $05B7,X
+404D: 00           BRK  
+404E: CF BA FF     DCP  $FFBA
+4051: B7 04        LAX  $04,Y
 4053: 00           BRK  
-4054: 3C           ???  
-4055: EB           ???  
-4056: BA           TSX  
-4057: FF           ???  
-4058: B7           ???  
-4059: 05 00        ORA  $00
-405B: 3F           ???  
-405C: EA           NOP  
-405D: FF           ???  
-405E: B7           ???  
-405F: 05 00        ORA  $00
-4061: 3C           ???  
-4062: EB           ???  
-4063: FF           ???  
-4064: B7           ???  
-4065: 05 00        ORA  $00
+4054: 3C EB BA     NOP  $BAEB,X
+4057: FF B7 05     ISB  $05B7,X
+405A: 00           BRK  
+405B: 3F EA FF     RLA  $FFEA,X
+405E: B7 05        LAX  $05,Y
+4060: 00           BRK  
+4061: 3C EB FF     NOP  $FFEB,X
+4064: B7 05        LAX  $05,Y
+4066: 00           BRK  
 4067: 30 EF        BMI  $4058
-4069: FF           ???  
-406A: B7           ???  
-406B: 07           ???  
+4069: FF B7 07     ISB  $07B7,X
 406C: 00           BRK  
-406D: FF           ???  
-406E: B7           ???  
-406F: 07           ???  
+406D: FF B7 07     ISB  $07B7,X
 4070: 00           BRK  
-4071: FF           ???  
-4072: B7           ???  
-4073: 07           ???  
+4071: FF B7 07     ISB  $07B7,X
 4074: 00           BRK  
-4075: FF           ???  
-4076: B7           ???  
-4077: 07           ???  
+4075: FF B7 07     ISB  $07B7,X
 4078: 00           BRK  
-4079: FF           ???  
-407A: B7           ???  
-407B: 05 00        ORA  $00
-407D: 3C           ???  
-407E: EB           ???  
-407F: FF           ???  
-4080: B7           ???  
-4081: 04           ???  
+4079: FF B7 05     ISB  $05B7,X
+407C: 00           BRK  
+407D: 3C EB FF     NOP  $FFEB,X
+4080: B7 04        LAX  $04,Y
 4082: 00           BRK  
-4083: 0C           ???  
-4084: FB           ???  
-4085: AA           TAX  
-4086: FF           ???  
-4087: B7           ???  
-4088: 04           ???  
+4083: 0C FB AA     NOP  $AAFB
+4086: FF B7 04     ISB  $04B7,X
 4089: 00           BRK  
-408A: 03           ???  
-408B: 3E EA FF     ROL  $FFEA,X
-408E: B7           ???  
-408F: 04           ???  
+408A: 03 3E        SLO  ($3E,X)
+408C: EA           NOP  
+408D: FF B7 04     ISB  $04B7,X
 4090: 00           BRK  
 4091: F0 AF        BEQ  $4042
 4093: BA           TSX  
-4094: FF           ???  
-4095: B7           ???  
-4096: 05 00        ORA  $00
-4098: CF           ???  
-4099: BA           TSX  
-409A: FF           ???  
+4094: FF B7 05     ISB  $05B7,X
+4097: 00           BRK  
+4098: CF BA FF     DCP  $FFBA
 409B: 00           BRK  
 409C: 00           BRK  
 409D: 00           BRK  
-409E: 0F           ???  
-409F: F5 57        SBC  $57,X
+409E: 0F F5 57     SLO  $57F5
 40A1: AE FF B7     LDX  $B7FF
-40A4: 04           ???  
-40A5: 00           BRK  
+40A4: 04 00        NOP  $00
 40A6: F0 AF        BEQ  $4057
 40A8: AA           TAX  
-40A9: FF           ???  
-40AA: 00           BRK  
-40AB: 00           BRK  
+40A9: FF 00 00     ISB  $0000,X
 40AC: 00           BRK  
 40AD: 30 DC        BMI  $408B
-40AF: AB           ???  
-40B0: BE FF 00     LDX  $00FF,Y
-40B3: 00           BRK  
+40AF: AB BE        LAX  #$BE
+40B1: FF 00 00     ISB  $0000,X
 40B4: 00           BRK  
-40B5: 03           ???  
-40B6: FD AA AB     SBC  $ABAA,X
-40B9: FF           ???  
+40B5: 03 FD        SLO  ($FD,X)
+40B7: AA           TAX  
+40B8: AB FF        LAX  #$FF
 40BA: 00           BRK  
 40BB: 00           BRK  
 40BC: 00           BRK  
 40BD: F0 5F        BEQ  $411E
-40BF: FA           ???  
+40BF: FA           NOP  
 40C0: AA           TAX  
-40C1: FF           ???  
-40C2: B7           ???  
-40C3: 04           ???  
+40C1: FF B7 04     ISB  $04B7,X
 40C4: 00           BRK  
-40C5: 0F           ???  
-40C6: FA           ???  
-40C7: AE FF 00     LDX  $00FF
-40CA: 00           BRK  
-40CB: 0F           ???  
-40CC: F5 56        SBC  $56,X
+40C5: 0F FA AE     SLO  $AEFA
+40C8: FF 00 00     ISB  $0000,X
+40CB: 0F F5 56     SLO  $56F5
 40CE: EA           NOP  
-40CF: AF           ???  
-40D0: FF           ???  
-40D1: 00           BRK  
+40CF: AF FF 00     LAX  $00FF
 40D2: C0 73        CPY  #$73
 40D4: 5D 9D FA     EOR  $FA9D,X
 40D7: AA           TAX  
-40D8: FF           ???  
-40D9: 00           BRK  
-40DA: 00           BRK  
+40D8: FF 00 00     ISB  $0000,X
 40DB: 00           BRK  
-40DC: F3           ???  
-40DD: 5D AE BA     EOR  $BAAE,X
-40E0: FF           ???  
+40DC: F3 5D        ISB  ($5D),Y
+40DE: AE BA FF     LDX  $FFBA
 40E1: 00           BRK  
 40E2: 00           BRK  
 40E3: F0 5F        BEQ  $4144
-40E5: 6A           ROR  
-40E6: AF           ???  
-40E7: AA           TAX  
-40E8: FF           ???  
+40E5: 6A           ROR  A
+40E6: AF AA FF     LAX  $FFAA
 40E9: 00           BRK  
 40EA: 00           BRK  
 40EB: 00           BRK  
-40EC: 3C           ???  
-40ED: D7           ???  
-40EE: 6E AA FF     ROR  $FFAA
-40F1: 00           BRK  
-40F2: 00           BRK  
-40F3: 0F           ???  
-40F4: F5 5B        SBC  $5B,X
+40EC: 3C D7 6E     NOP  $6ED7,X
+40EF: AA           TAX  
+40F0: FF 00 00     ISB  $0000,X
+40F3: 0F F5 5B     SLO  $5BF5
 40F6: AE AA FF     LDX  $FFAA
 40F9: 00           BRK  
 40FA: 00           BRK  
 40FB: C0 73        CPY  #$73
 40FD: 5D FA AA     EOR  $AAFA,X
-4100: FF           ???  
-4101: 00           BRK  
-4102: 00           BRK  
-4103: 3F           ???  
-4104: D5 59        CMP  $59,X
-4106: AB           ???  
-4107: AA           TAX  
-4108: FF           ???  
-4109: 00           BRK  
-410A: 00           BRK  
+4100: FF 00 00     ISB  $0000,X
+4103: 3F D5 59     RLA  $59D5,X
+4106: AB AA        LAX  #$AA
+4108: FF 00 00     ISB  $0000,X
 410B: 00           BRK  
 410C: C0 7F        CPY  #$7F
 410E: EA           NOP  
 410F: AA           TAX  
-4110: FF           ???  
-4111: 00           BRK  
-4112: 03           ???  
+4110: FF 00 03     ISB  $0300,X
 4113: 0D F5 5A     ORA  $5AF5
-4116: AB           ???  
-4117: AA           TAX  
-4118: FF           ???  
-4119: 00           BRK  
-411A: 00           BRK  
+4116: AB AA        LAX  #$AA
+4118: FF 00 00     ISB  $0000,X
 411B: C0 7C        CPY  #$7C
-411D: 57           ???  
-411E: FE AA FF     INC  $FFAA,X
-4121: 00           BRK  
-4122: 00           BRK  
+411D: 57 FE        SRE  $FE,X
+411F: AA           TAX  
+4120: FF 00 00     ISB  $0000,X
 4123: 00           BRK  
-4124: 3F           ???  
-4125: EA           NOP  
-4126: AA           TAX  
-4127: AF           ???  
-4128: FF           ???  
-4129: B7           ???  
-412A: 04           ???  
-412B: 00           BRK  
-412C: F3           ???  
-412D: AE FA FF     LDX  $FFFA
-4130: 00           BRK  
-4131: 00           BRK  
-4132: 0C           ???  
-4133: 37           ???  
-4134: D9 AB AA     CMP  $AAAB,Y
-4137: FF           ???  
-4138: 00           BRK  
-4139: 0C           ???  
-413A: 37           ???  
-413B: 35 D9        AND  $D9,X
-413D: 6A           ROR  
-413E: AA           TAX  
-413F: FF           ???  
-4140: 00           BRK  
-4141: 0F           ???  
+4124: 3F EA AA     RLA  $AAEA,X
+4127: AF FF B7     LAX  $B7FF
+412A: 04 00        NOP  $00
+412C: F3 AE        ISB  ($AE),Y
+412E: FA           NOP  
+412F: FF 00 00     ISB  $0000,X
+4132: 0C 37 D9     NOP  $D937
+4135: AB AA        LAX  #$AA
+4137: FF 00 0C     ISB  $0C00,X
+413A: 37 35        RLA  $35,X
+413C: D9 6A AA     CMP  $AA6A,Y
+413F: FF 00 0F     ISB  $0F00,X
 4142: 35 D6        AND  $D6,X
 4144: EA           NOP  
-4145: 7A           ???  
+4145: 7A           NOP  
 4146: AA           TAX  
-4147: FF           ???  
-4148: 00           BRK  
-4149: 03           ???  
+4147: FF 00 03     ISB  $0300,X
 414A: CD 75 9E     CMP  $9E75
 414D: AA           TAX  
-414E: AF           ???  
-414F: FF           ???  
-4150: 00           BRK  
+414E: AF FF 00     LAX  $00FF
 4151: 00           BRK  
-4152: C3           ???  
-4153: CD 75 7A     CMP  $7A75
+4152: C3 CD        DCP  ($CD,X)
+4154: 75 7A        ADC  $7A,X
 4156: EA           NOP  
-4157: FF           ???  
-4158: 00           BRK  
-4159: C0 73        CPY  #$73
-415B: 5D A7 BE     EOR  $BEA7,X
+4157: FF 00 C0     ISB  $C000,X
+415A: 73 5D        RRA  ($5D),Y
+415C: A7 BE        LAX  $BE
 415E: AA           TAX  
-415F: FF           ???  
-4160: 00           BRK  
-4161: FC           ???  
-4162: 57           ???  
-4163: 65 E9        ADC  $E9
-4165: BA           TSX  
+415F: FF 00 FC     ISB  $FC00,X
+4162: 57 65        SRE  $65,X
+4164: E9 BA        SBC  #$BA
 4166: AA           TAX  
-4167: FF           ???  
-4168: 00           BRK  
-4169: 03           ???  
+4167: FF 00 03     ISB  $0300,X
 416A: 0D CD 75     ORA  $75CD
-416D: 9F           ???  
-416E: AA           TAX  
-416F: FF           ???  
+416D: 9F AA FF     SHA  $FFAA,Y
 4170: 00           BRK  
 4171: 00           BRK  
-4172: CF           ???  
-4173: 75 5F        ADC  $5F,X
+4172: CF 75 5F     DCP  $5F75
 4175: A5 AA        LDA  $AA
-4177: FF           ???  
-4178: 00           BRK  
-4179: 00           BRK  
-417A: F3           ???  
-417B: 5D 95 FE     EOR  $FE95,X
-417E: AB           ???  
-417F: FF           ???  
+4177: FF 00 00     ISB  $0000,X
+417A: F3 5D        ISB  ($5D),Y
+417C: 95 FE        STA  $FE,X
+417E: AB FF        LAX  #$FF
 4180: 00           BRK  
 4181: 00           BRK  
 4182: 00           BRK  
-4183: CF           ???  
-4184: 75 9F        ADC  $9F,X
+4183: CF 75 9F     DCP  $9F75
 4186: AA           TAX  
-4187: FF           ???  
-4188: 00           BRK  
-4189: 00           BRK  
+4187: FF 00 00     ISB  $0000,X
 418A: F0 5C        BEQ  $41E8
-418C: 97           ???  
-418D: AA           TAX  
+418C: 97 AA        SAX  $AA,Y
 418E: AA           TAX  
-418F: FF           ???  
-4190: 00           BRK  
-4191: 00           BRK  
+418F: FF 00 00     ISB  $0000,X
 4192: 00           BRK  
-4193: FC           ???  
-4194: 57           ???  
-4195: FA           ???  
-4196: AF           ???  
-4197: FF           ???  
-4198: 00           BRK  
+4193: FC 57 FA     NOP  $FA57,X
+4196: AF FF 00     LAX  $00FF
 4199: 00           BRK  
 419A: 00           BRK  
 419B: CC 77 AA     CPY  $AA77
 419E: AA           TAX  
-419F: FF           ???  
-41A0: 00           BRK  
-41A1: 00           BRK  
+419F: FF 00 00     ISB  $0000,X
 41A2: 00           BRK  
-41A3: FF           ???  
-41A4: A5 F9        LDA  $F9
-41A6: AF           ???  
-41A7: FF           ???  
-41A8: B7           ???  
-41A9: 04           ???  
-41AA: 00           BRK  
+41A3: FF A5 F9     ISB  $F9A5,X
+41A6: AF FF B7     LAX  $B7FF
+41A9: 04 00        NOP  $00
 41AB: C0 7F        CPY  #$7F
 41AD: 55 FF        EOR  $FF,X
 41AF: 00           BRK  
 41B0: 00           BRK  
-41B1: 03           ???  
-41B2: 03           ???  
+41B1: 03 03        SLO  ($03,X)
 41B3: 0E FA AA     ASL  $AAFA
-41B6: FF           ???  
-41B7: 00           BRK  
-41B8: FC           ???  
-41B9: 97           ???  
-41BA: B7           ???  
+41B6: FF 00 FC     ISB  $FC00,X
+41B9: 97 B7        SAX  $B7,Y
 41BB: 01 B7        ORA  ($B7,X)
 41BD: B9 9E A5     LDA  $A59E,Y
-41C0: FF           ???  
-41C1: 00           BRK  
-41C2: 00           BRK  
-41C3: 03           ???  
-41C4: 3E EA 7E     ROL  $7EEA,X
-41C7: 56 FF        LSR  $FF,X
+41C0: FF 00 00     ISB  $0000,X
+41C3: 03 3E        SLO  ($3E,X)
+41C5: EA           NOP  
+41C6: 7E 56 FF     ROR  $FF56,X
 41C9: 00           BRK  
 41CA: 00           BRK  
 41CB: F0 5F        BEQ  $422C
@@ -10206,642 +8276,397 @@
 41D1: 00           BRK  
 41D2: 00           BRK  
 41D3: 00           BRK  
-41D4: 0C           ???  
-41D5: CC FF 5A     CPY  $5AFF
-41D8: FF           ???  
-41D9: B7           ???  
-41DA: 04           ???  
+41D4: 0C CC FF     NOP  $FFCC
+41D7: 5A           NOP  
+41D8: FF B7 04     ISB  $04B7,X
 41DB: 00           BRK  
-41DC: 03           ???  
-41DD: FE AB FF     INC  $FFAB,X
+41DC: 03 FE        SLO  ($FE,X)
+41DE: AB FF        LAX  #$FF
 41E0: 00           BRK  
 41E1: 30 DC        BMI  $41BF
-41E3: DC           ???  
-41E4: 9C           ???  
-41E5: A7           ???  
+41E3: DC 9C A7     NOP  $A79C,X
 41E6: E5 FF        SBC  $FF
-41E8: B7           ???  
-41E9: 04           ???  
+41E8: B7 04        LAX  $04,Y
 41EA: 00           BRK  
-41EB: 3F           ???  
-41EC: E9 7E        SBC  #$7E
-41EE: FF           ???  
-41EF: B7           ???  
-41F0: 04           ???  
+41EB: 3F E9 7E     RLA  $7EE9,X
+41EE: FF B7 04     ISB  $04B7,X
 41F1: 00           BRK  
 41F2: F0 5F        BEQ  $4253
 41F4: 95 FF        STA  $FF,X
-41F6: B7           ???  
-41F7: 06 00        ASL  $00
+41F6: B7 06        LAX  $06,Y
+41F8: 00           BRK  
 41F9: F0 FF        BEQ  $41FA
-41FB: B7           ???  
-41FC: 05 00        ORA  $00
-41FE: 0F           ???  
-41FF: FA           ???  
-4200: FF           ???  
+41FB: B7 05        LAX  $05,Y
+41FD: 00           BRK  
+41FE: 0F FA FF     SLO  $FFFA
 4201: 00           BRK  
 4202: 00           BRK  
 4203: 30 DC        BMI  $41E1
-4205: E7           ???  
-4206: A5 95        LDA  $95
-4208: FF           ???  
-4209: B7           ???  
-420A: 04           ???  
+4205: E7 A5        ISB  $A5
+4207: 95 FF        STA  $FF,X
+4209: B7 04        LAX  $04,Y
 420B: 00           BRK  
 420C: F0 5F        BEQ  $426D
 420E: 55 FF        EOR  $FF,X
-4210: B7           ???  
-4211: 06 00        ASL  $00
-4213: FF           ???  
-4214: FF           ???  
-4215: B7           ???  
-4216: 04           ???  
-4217: 00           BRK  
-4218: 3C           ???  
-4219: E7           ???  
-421A: 95 FF        STA  $FF,X
-421C: B7           ???  
-421D: 04           ???  
+4210: B7 06        LAX  $06,Y
+4212: 00           BRK  
+4213: FF FF B7     ISB  $B7FF,X
+4216: 04 00        NOP  $00
+4218: 3C E7 95     NOP  $95E7,X
+421B: FF B7 04     ISB  $04B7,X
 421E: 00           BRK  
 421F: F0 5C        BEQ  $427D
-4221: D7           ???  
-4222: FF           ???  
-4223: B7           ???  
-4224: 04           ???  
+4221: D7 FF        DCP  $FF,X
+4223: B7 04        LAX  $04,Y
 4225: 00           BRK  
-4226: 0C           ???  
-4227: 37           ???  
-4228: E9 FF        SBC  #$FF
-422A: B7           ???  
-422B: 05 00        ORA  $00
-422D: 0F           ???  
-422E: F9 FF B7     SBC  $B7FF,Y
-4231: 05 00        ORA  $00
-4233: 03           ???  
-4234: FD FF B7     SBC  $B7FF,X
-4237: 06 00        ASL  $00
+4226: 0C 37 E9     NOP  $E937
+4229: FF B7 05     ISB  $05B7,X
+422C: 00           BRK  
+422D: 0F F9 FF     SLO  $FFF9
+4230: B7 05        LAX  $05,Y
+4232: 00           BRK  
+4233: 03 FD        SLO  ($FD,X)
+4235: FF B7 06     ISB  $06B7,X
+4238: 00           BRK  
 4239: C0 FF        CPY  #$FF
-423B: B7           ???  
-423C: 07           ???  
+423B: B7 07        LAX  $07,Y
 423D: 00           BRK  
-423E: FF           ???  
-423F: B7           ???  
-4240: 07           ???  
+423E: FF B7 07     ISB  $07B7,X
 4241: 00           BRK  
-4242: FF           ???  
-4243: B7           ???  
-4244: 07           ???  
+4242: FF B7 07     ISB  $07B7,X
 4245: 00           BRK  
-4246: FF           ???  
-4247: B7           ???  
-4248: 07           ???  
+4246: FF B7 07     ISB  $07B7,X
 4249: 00           BRK  
-424A: FF           ???  
-424B: B7           ???  
-424C: 06 00        ASL  $00
-424E: 03           ???  
-424F: FF           ???  
-4250: B7           ???  
-4251: 05 00        ORA  $00
-4253: 3C           ???  
-4254: DB           ???  
-4255: FF           ???  
-4256: B7           ???  
-4257: 04           ???  
+424A: FF B7 06     ISB  $06B7,X
+424D: 00           BRK  
+424E: 03 FF        SLO  ($FF,X)
+4250: B7 05        LAX  $05,Y
+4252: 00           BRK  
+4253: 3C DB FF     NOP  $FFDB,X
+4256: B7 04        LAX  $04,Y
 4258: 00           BRK  
-4259: 0F           ???  
-425A: F6 57        INC  $57,X
-425C: FF           ???  
-425D: 00           BRK  
-425E: 00           BRK  
+4259: 0F F6 57     SLO  $57F6
+425C: FF 00 00     ISB  $0000,X
 425F: 00           BRK  
-4260: 0C           ???  
-4261: 0C           ???  
-4262: F7           ???  
+4260: 0C 0C F7     NOP  $F70C
 4263: 59 FF B7     EOR  $B7FF,Y
-4266: 04           ???  
-4267: 00           BRK  
-4268: 3C           ???  
-4269: DB           ???  
-426A: 55 FF        EOR  $FF,X
-426C: B7           ???  
-426D: 04           ???  
+4266: 04 00        NOP  $00
+4268: 3C DB 55     NOP  $55DB,X
+426B: FF B7 04     ISB  $04B7,X
 426E: 00           BRK  
 426F: F0 6C        BEQ  $42DD
-4271: 6B           ???  
-4272: FF           ???  
-4273: B7           ???  
-4274: 05 00        ORA  $00
-4276: FF           ???  
-4277: 5A           ???  
-4278: FF           ???  
-4279: B7           ???  
-427A: 04           ???  
+4271: 6B FF        ARR  #$FF
+4273: B7 05        LAX  $05,Y
+4275: 00           BRK  
+4276: FF 5A FF     ISB  $FF5A,X
+4279: B7 04        LAX  $04,Y
 427B: 00           BRK  
-427C: 0F           ???  
-427D: 35 D5        AND  $D5,X
-427F: FF           ???  
-4280: B7           ???  
-4281: 04           ???  
+427C: 0F 35 D5     SLO  $D535
+427F: FF B7 04     ISB  $04B7,X
 4282: 00           BRK  
 4283: F0 AC        BEQ  $4231
-4285: 6B           ???  
-4286: FF           ???  
-4287: B7           ???  
-4288: 05 00        ORA  $00
+4285: 6B FF        ARR  #$FF
+4287: B7 05        LAX  $05,Y
+4289: 00           BRK  
 428A: 30 33        BMI  $42BF
-428C: FF           ???  
-428D: B7           ???  
-428E: 04           ???  
+428C: FF B7 04     ISB  $04B7,X
 428F: 00           BRK  
-4290: 03           ???  
-4291: 3D D5 FF     AND  $FFD5,X
+4290: 03 3D        SLO  ($3D,X)
+4292: D5 FF        CMP  $FF,X
 4294: 00           BRK  
 4295: 00           BRK  
 4296: 00           BRK  
-4297: FF           ???  
-4298: 56 BE        LSR  $BE,X
+4297: FF 56 BE     ISB  $BE56,X
 429A: D5 FF        CMP  $FF,X
 429C: 00           BRK  
 429D: 00           BRK  
 429E: 00           BRK  
 429F: F0 AF        BEQ  $4250
 42A1: AA           TAX  
-42A2: BF           ???  
-42A3: FF           ???  
-42A4: B7           ???  
-42A5: 04           ???  
-42A6: 00           BRK  
-42A7: C3           ???  
-42A8: BD D5 FF     LDA  $FFD5,X
+42A2: BF FF B7     LAX  $B7FF,Y
+42A5: 04 00        NOP  $00
+42A7: C3 BD        DCP  ($BD,X)
+42A9: D5 FF        CMP  $FF,X
 42AB: 00           BRK  
-42AC: 3C           ???  
-42AD: DB           ???  
-42AE: DB           ???  
-42AF: 5B           ???  
-42B0: 7A           ???  
-42B1: D6 FF        DEC  $FF,X
-42B3: 00           BRK  
-42B4: 00           BRK  
+42AC: 3C DB DB     NOP  $DBDB,X
+42AF: 5B 7A D6     SRE  $D67A,Y
+42B2: FF 00 00     ISB  $0000,X
 42B5: 00           BRK  
 42B6: 30 30        BMI  $42E8
-42B8: DC           ???  
-42B9: 5B           ???  
-42BA: FF           ???  
-42BB: B7           ???  
-42BC: 07           ???  
+42B8: DC 5B FF     NOP  $FF5B,X
+42BB: B7 07        LAX  $07,Y
 42BD: 00           BRK  
-42BE: FF           ???  
-42BF: B7           ???  
-42C0: 04           ???  
+42BE: FF B7 04     ISB  $04B7,X
 42C1: 00           BRK  
-42C2: 0F           ???  
-42C3: 36 D5        ROL  $D5,X
-42C5: FF           ???  
-42C6: 00           BRK  
-42C7: 00           BRK  
+42C2: 0F 36 D5     SLO  $D536
+42C5: FF 00 00     ISB  $0000,X
 42C8: 00           BRK  
-42C9: 33           ???  
-42CA: DD AD B5     CMP  $B5AD,X
-42CD: FF           ???  
+42C9: 33 DD        RLA  ($DD),Y
+42CB: AD B5 FF     LDA  $FFB5
 42CE: 00           BRK  
 42CF: 00           BRK  
 42D0: 00           BRK  
 42D1: F0 AF        BEQ  $4282
-42D3: 6A           ROR  
-42D4: 5A           ???  
-42D5: FF           ???  
-42D6: B7           ???  
-42D7: 05 00        ORA  $00
+42D3: 6A           ROR  A
+42D4: 5A           NOP  
+42D5: FF B7 05     ISB  $05B7,X
+42D8: 00           BRK  
 42D9: C0 BC        CPY  #$BC
-42DB: FF           ???  
-42DC: B7           ???  
-42DD: 04           ???  
+42DB: FF B7 04     ISB  $04B7,X
 42DE: 00           BRK  
-42DF: 0F           ???  
-42E0: 35 D5        AND  $D5,X
-42E2: FF           ???  
-42E3: 00           BRK  
-42E4: 00           BRK  
-42E5: 0C           ???  
-42E6: 37           ???  
-42E7: D6 5A        DEC  $5A,X
-42E9: 57           ???  
-42EA: FF           ???  
-42EB: B7           ???  
-42EC: 04           ???  
+42DF: 0F 35 D5     SLO  $D535
+42E2: FF 00 00     ISB  $0000,X
+42E5: 0C 37 D6     NOP  $D637
+42E8: 5A           NOP  
+42E9: 57 FF        SRE  $FF,X
+42EB: B7 04        LAX  $04,Y
 42ED: 00           BRK  
-42EE: C3           ???  
-42EF: BD D5 FF     LDA  $FFD5,X
-42F2: B7           ???  
-42F3: 04           ???  
+42EE: C3 BD        DCP  ($BD,X)
+42F0: D5 FF        CMP  $FF,X
+42F2: B7 04        LAX  $04,Y
 42F4: 00           BRK  
 42F5: C0 BC        CPY  #$BC
-42F7: 6B           ???  
-42F8: FF           ???  
+42F7: 6B FF        ARR  #$FF
 42F9: 00           BRK  
-42FA: 03           ???  
-42FB: 03           ???  
+42FA: 03 03        SLO  ($03,X)
 42FC: 0D 0D 36     ORA  $360D
-42FF: D7           ???  
-4300: FF           ???  
+42FF: D7 FF        DCP  $FF,X
 4301: 00           BRK  
-4302: 0C           ???  
-4303: 37           ???  
-4304: F7           ???  
+4302: 0C 37 F7     NOP  $F737
 4305: B6 DA        LDX  $DA,Y
-4307: 5F           ???  
-4308: FF           ???  
-4309: 00           BRK  
+4307: 5F FF 00     SRE  $00FF,X
 430A: 00           BRK  
-430B: 0F           ???  
-430C: 36 DA        ROL  $DA,X
+430B: 0F 36 DA     SLO  $DA36
 430E: D6 AA        DEC  $AA,X
-4310: FF           ???  
-4311: 00           BRK  
-4312: 0F           ???  
+4310: FF 00 0F     ISB  $0F00,X
 4313: 35 D6        AND  $D6,X
-4315: 5A           ???  
-4316: AF           ???  
-4317: AA           TAX  
-4318: FF           ???  
+4315: 5A           NOP  
+4316: AF AA FF     LAX  $FFAA
 4319: 00           BRK  
-431A: C3           ???  
-431B: 7D D5 D5     ADC  $D5D5,X
-431E: 5A           ???  
+431A: C3 7D        DCP  ($7D,X)
+431C: D5 D5        CMP  $D5,X
+431E: 5A           NOP  
 431F: AA           TAX  
-4320: FF           ???  
-4321: 00           BRK  
-4322: FC           ???  
-4323: 57           ???  
-4324: 55 7A        EOR  $7A,X
-4326: EF           ???  
-4327: AA           TAX  
-4328: FF           ???  
+4320: FF 00 FC     ISB  $FC00,X
+4323: 57 55        SRE  $55,X
+4325: 7A           NOP  
+4326: EF AA FF     ISB  $FFAA
 4329: 00           BRK  
-432A: 0F           ???  
-432B: 35 D5        AND  $D5,X
+432A: 0F 35 D5     SLO  $D535
 432D: E5 AA        SBC  $AA
 432F: AA           TAX  
-4330: FF           ???  
-4331: 00           BRK  
-4332: F0 5C        BEQ  $4390
-4334: 57           ???  
-4335: D7           ???  
+4330: FF 00 F0     ISB  $F000,X
+4333: 5C 57 D7     NOP  $D757,X
 4336: B5 AE        LDA  $AE,X
-4338: FF           ???  
-4339: B7           ???  
-433A: 04           ???  
+4338: FF B7 04     ISB  $04B7,X
 433B: 00           BRK  
-433C: 03           ???  
-433D: FF           ???  
+433C: 03 FF        SLO  ($FF,X)
 433E: AA           TAX  
-433F: FF           ???  
-4340: 00           BRK  
-4341: 00           BRK  
-4342: 0F           ???  
-4343: F9 AA EA     SBC  $EAAA,Y
+433F: FF 00 00     ISB  $0000,X
+4342: 0F F9 AA     SLO  $AAF9
+4345: EA           NOP  
 4346: B9 FF 00     LDA  $00FF,Y
-4349: 03           ???  
-434A: 0D CD 7A     ORA  $7ACD
-434D: 5E 56 FF     LSR  $FF56,X
+4349: 03 0D        SLO  ($0D,X)
+434B: CD 7A 5E     CMP  $5E7A
+434E: 56 FF        LSR  $FF,X
 4350: 00           BRK  
 4351: 00           BRK  
-4352: C3           ???  
-4353: CD 79 9E     CMP  $9E79
-4356: 56 FF        LSR  $FF,X
-4358: 00           BRK  
-4359: 00           BRK  
-435A: 03           ???  
-435B: CE FA 5A     DEC  $5AFA
+4352: C3 CD        DCP  ($CD,X)
+4354: 79 9E 56     ADC  $569E,Y
+4357: FF 00 00     ISB  $0000,X
+435A: 03 CE        SLO  ($CE,X)
+435C: FA           NOP  
+435D: 5A           NOP  
 435E: AA           TAX  
-435F: FF           ???  
-4360: B7           ???  
-4361: 05 00        ORA  $00
-4363: 0F           ???  
-4364: FF           ???  
-4365: FF           ???  
-4366: B7           ???  
-4367: 04           ???  
+435F: FF B7 05     ISB  $05B7,X
+4362: 00           BRK  
+4363: 0F FF FF     SLO  $FFFF
+4366: B7 04        LAX  $04,Y
 4368: 00           BRK  
-4369: 3F           ???  
-436A: EA           NOP  
-436B: FF           ???  
-436C: FF           ???  
-436D: 00           BRK  
-436E: 00           BRK  
-436F: 0F           ???  
-4370: F5 5B        SBC  $5B,X
-4372: EF           ???  
-4373: FF           ???  
-4374: FF           ???  
+4369: 3F EA FF     RLA  $FFEA,X
+436C: FF 00 00     ISB  $0000,X
+436F: 0F F5 5B     SLO  $5BF5
+4372: EF FF FF     ISB  $FFFF
 4375: 00           BRK  
-4376: 03           ???  
-4377: 0D F5 AE     ORA  $AEF5
-437A: BF           ???  
-437B: FF           ???  
-437C: FF           ???  
+4376: 03 0D        SLO  ($0D,X)
+4378: F5 AE        SBC  $AE,X
+437A: BF FF FF     LAX  $FFFF,Y
 437D: 00           BRK  
 437E: 00           BRK  
 437F: C0 C0        CPY  #$C0
 4381: 70 AF        BVS  $4332
 4383: EA           NOP  
-4384: FF           ???  
-4385: B7           ???  
-4386: 06 00        ASL  $00
-4388: FF           ???  
-4389: FF           ???  
-438A: B7           ???  
-438B: 04           ???  
-438C: 00           BRK  
-438D: 03           ???  
-438E: 0D FA FF     ORA  $FFFA
-4391: B7           ???  
-4392: 04           ???  
+4384: FF B7 06     ISB  $06B7,X
+4387: 00           BRK  
+4388: FF FF B7     ISB  $B7FF,X
+438B: 04 00        NOP  $00
+438D: 03 0D        SLO  ($0D,X)
+438F: FA           NOP  
+4390: FF B7 04     ISB  $04B7,X
 4393: 00           BRK  
 4394: C0 70        CPY  #$70
-4396: EF           ???  
-4397: FF           ???  
-4398: B7           ???  
+4396: EF FF B7     ISB  $B7FF
 4399: 06 00        ASL  $00
-439B: FF           ???  
-439C: FF           ???  
-439D: B7           ???  
+439B: FF FF B7     ISB  $B7FF,X
 439E: 05 00        ORA  $00
-43A0: FF           ???  
-43A1: EA           NOP  
-43A2: FF           ???  
+43A0: FF EA FF     ISB  $FFEA,X
 43A3: 00           BRK  
 43A4: 00           BRK  
 43A5: 00           BRK  
-43A6: 03           ???  
-43A7: 3D EA AE     AND  $AEEA,X
-43AA: FF           ???  
-43AB: 00           BRK  
-43AC: 33           ???  
-43AD: DD 5A 6F     CMP  $6F5A,X
-43B0: EB           ???  
-43B1: BA           TSX  
-43B2: FF           ???  
-43B3: 00           BRK  
-43B4: 00           BRK  
+43A6: 03 3D        SLO  ($3D,X)
+43A8: EA           NOP  
+43A9: AE FF 00     LDX  $00FF
+43AC: 33 DD        RLA  ($DD),Y
+43AE: 5A           NOP  
+43AF: 6F EB BA     RRA  $BAEB
+43B2: FF 00 00     ISB  $0000,X
 43B5: C0 70        CPY  #$70
-43B7: 5F           ???  
-43B8: EA           NOP  
-43B9: FE FF B7     INC  $B7FF,X
-43BC: 05 00        ORA  $00
-43BE: FF           ???  
-43BF: AA           TAX  
-43C0: FF           ???  
-43C1: B7           ???  
-43C2: 05 00        ORA  $00
+43B7: 5F EA FE     SRE  $FEEA,X
+43BA: FF B7 05     ISB  $05B7,X
+43BD: 00           BRK  
+43BE: FF AA FF     ISB  $FFAA,X
+43C1: B7 05        LAX  $05,Y
+43C3: 00           BRK  
 43C4: C0 FF        CPY  #$FF
-43C6: FF           ???  
-43C7: B7           ???  
-43C8: 06 00        ASL  $00
-43CA: FF           ???  
-43CB: FF           ???  
-43CC: B7           ???  
-43CD: 07           ???  
-43CE: 00           BRK  
-43CF: FF           ???  
-43D0: B7           ???  
-43D1: 07           ???  
+43C6: FF B7 06     ISB  $06B7,X
+43C9: 00           BRK  
+43CA: FF FF B7     ISB  $B7FF,X
+43CD: 07 00        SLO  $00
+43CF: FF B7 07     ISB  $07B7,X
 43D2: 00           BRK  
-43D3: FF           ???  
-43D4: B7           ???  
-43D5: 07           ???  
+43D3: FF B7 07     ISB  $07B7,X
 43D6: 00           BRK  
-43D7: FF           ???  
-43D8: B7           ???  
-43D9: 07           ???  
+43D7: FF B7 07     ISB  $07B7,X
 43DA: 00           BRK  
-43DB: FF           ???  
-43DC: B7           ???  
-43DD: 07           ???  
+43DB: FF B7 07     ISB  $07B7,X
 43DE: 00           BRK  
-43DF: FF           ???  
-43E0: B7           ???  
-43E1: 07           ???  
+43DF: FF B7 07     ISB  $07B7,X
 43E2: 00           BRK  
-43E3: FF           ???  
-43E4: B7           ???  
-43E5: 07           ???  
+43E3: FF B7 07     ISB  $07B7,X
 43E6: 00           BRK  
-43E7: FF           ???  
-43E8: B7           ???  
-43E9: 07           ???  
+43E7: FF B7 07     ISB  $07B7,X
 43EA: 00           BRK  
-43EB: FF           ???  
-43EC: B7           ???  
-43ED: 07           ???  
+43EB: FF B7 07     ISB  $07B7,X
 43EE: 00           BRK  
-43EF: FF           ???  
-43F0: B7           ???  
-43F1: 07           ???  
+43EF: FF B7 07     ISB  $07B7,X
 43F2: 00           BRK  
-43F3: FF           ???  
-43F4: B7           ???  
-43F5: 07           ???  
+43F3: FF B7 07     ISB  $07B7,X
 43F6: 00           BRK  
-43F7: FF           ???  
-43F8: B7           ???  
-43F9: 07           ???  
+43F7: FF B7 07     ISB  $07B7,X
 43FA: 00           BRK  
-43FB: FF           ???  
-43FC: B7           ???  
-43FD: 07           ???  
+43FB: FF B7 07     ISB  $07B7,X
 43FE: 00           BRK  
-43FF: FF           ???  
-4400: B7           ???  
-4401: 07           ???  
+43FF: FF B7 07     ISB  $07B7,X
 4402: 00           BRK  
-4403: FF           ???  
-4404: B7           ???  
-4405: 07           ???  
+4403: FF B7 07     ISB  $07B7,X
 4406: 00           BRK  
-4407: FF           ???  
-4408: B7           ???  
-4409: 07           ???  
+4407: FF B7 07     ISB  $07B7,X
 440A: 00           BRK  
-440B: FF           ???  
-440C: B7           ???  
-440D: 07           ???  
+440B: FF B7 07     ISB  $07B7,X
 440E: 00           BRK  
-440F: FF           ???  
-4410: B7           ???  
-4411: 06 00        ASL  $00
-4413: 03           ???  
-4414: FF           ???  
-4415: B7           ???  
-4416: 06 00        ASL  $00
-4418: FF           ???  
-4419: FF           ???  
-441A: B7           ???  
+440F: FF B7 06     ISB  $06B7,X
+4412: 00           BRK  
+4413: 03 FF        SLO  ($FF,X)
+4415: B7 06        LAX  $06,Y
+4417: 00           BRK  
+4418: FF FF B7     ISB  $B7FF,X
 441B: 05 00        ORA  $00
-441D: FF           ???  
-441E: AA           TAX  
-441F: FF           ???  
+441D: FF AA FF     ISB  $FFAA,X
 4420: 00           BRK  
 4421: 00           BRK  
-4422: 03           ???  
-4423: 0D 35 EB     ORA  $EB35
+4422: 03 0D        SLO  ($0D,X)
+4424: 35 EB        AND  $EB,X
 4426: AE FF 00     LDX  $00FF
 4429: 00           BRK  
 442A: C0 70        CPY  #$70
-442C: EF           ???  
-442D: AB           ???  
-442E: BE FF 00     LDX  $00FF,Y
-4431: 00           BRK  
-4432: 3F           ???  
-4433: D5 BE        CMP  $BE,X
-4435: AF           ???  
-4436: EA           NOP  
-4437: FF           ???  
+442C: EF AB BE     ISB  $BEAB
+442F: FF 00 00     ISB  $0000,X
+4432: 3F D5 BE     RLA  $BED5,X
+4435: AF EA FF     LAX  $FFEA
 4438: 00           BRK  
 4439: 00           BRK  
 443A: 00           BRK  
-443B: FC           ???  
-443C: 57           ???  
-443D: FA           ???  
-443E: AF           ???  
-443F: FF           ???  
-4440: B7           ???  
-4441: 04           ???  
-4442: 00           BRK  
-4443: FC           ???  
-4444: AB           ???  
-4445: FA           ???  
-4446: FF           ???  
-4447: B7           ???  
-4448: 05 00        ORA  $00
-444A: FF           ???  
-444B: AF           ???  
-444C: FF           ???  
+443B: FC 57 FA     NOP  $FA57,X
+443E: AF FF B7     LAX  $B7FF
+4441: 04 00        NOP  $00
+4443: FC AB FA     NOP  $FAAB,X
+4446: FF B7 05     ISB  $05B7,X
+4449: 00           BRK  
+444A: FF AF FF     ISB  $FFAF,X
 444D: 00           BRK  
-444E: 0F           ???  
-444F: 35 35        AND  $35,X
-4451: DB           ???  
-4452: AF           ???  
-4453: EB           ???  
-4454: FF           ???  
-4455: 00           BRK  
-4456: 00           BRK  
+444E: 0F 35 35     SLO  $3535
+4451: DB AF EB     DCP  $EBAF,Y
+4454: FF 00 00     ISB  $0000,X
 4457: C0 7C        CPY  #$7C
-4459: 57           ???  
-445A: FA           ???  
-445B: FF           ???  
-445C: FF           ???  
-445D: B7           ???  
-445E: 04           ???  
-445F: 00           BRK  
-4460: FC           ???  
-4461: AB           ???  
-4462: FA           ???  
-4463: FF           ???  
-4464: B7           ???  
-4465: 05 00        ORA  $00
-4467: FF           ???  
-4468: AA           TAX  
-4469: FF           ???  
-446A: B7           ???  
-446B: 05 00        ORA  $00
-446D: FF           ???  
-446E: AB           ???  
-446F: FF           ???  
-4470: B7           ???  
-4471: 06 00        ASL  $00
-4473: FF           ???  
-4474: FF           ???  
-4475: B7           ???  
+4459: 57 FA        SRE  $FA,X
+445B: FF FF B7     ISB  $B7FF,X
+445E: 04 00        NOP  $00
+4460: FC AB FA     NOP  $FAAB,X
+4463: FF B7 05     ISB  $05B7,X
+4466: 00           BRK  
+4467: FF AA FF     ISB  $FFAA,X
+446A: B7 05        LAX  $05,Y
+446C: 00           BRK  
+446D: FF AB FF     ISB  $FFAB,X
+4470: B7 06        LAX  $06,Y
+4472: 00           BRK  
+4473: FF FF B7     ISB  $B7FF,X
 4476: 06 00        ASL  $00
-4478: FF           ???  
-4479: FF           ???  
-447A: B7           ???  
+4478: FF FF B7     ISB  $B7FF,X
 447B: 05 00        ORA  $00
-447D: 3F           ???  
-447E: EA           NOP  
-447F: FF           ???  
+447D: 3F EA FF     RLA  $FFEA,X
 4480: 00           BRK  
 4481: 00           BRK  
 4482: 00           BRK  
-4483: 0C           ???  
-4484: 37           ???  
-4485: EA           NOP  
+4483: 0C 37 EA     NOP  $EA37
 4486: AE FF 00     LDX  $00FF
 4489: 00           BRK  
 448A: 00           BRK  
 448B: F0 5C        BEQ  $44E9
-448D: AB           ???  
-448E: FA           ???  
-448F: FF           ???  
-4490: 00           BRK  
-4491: 00           BRK  
+448D: AB FA        LAX  #$FA
+448F: FF 00 00     ISB  $0000,X
 4492: 00           BRK  
-4493: 03           ???  
-4494: FE AA FF     INC  $FFAA,X
-4497: FF           ???  
-4498: 00           BRK  
-4499: 03           ???  
-449A: 0D F5 6E     ORA  $6EF5
-449D: FA           ???  
-449E: AB           ???  
-449F: FF           ???  
+4493: 03 FE        SLO  ($FE,X)
+4495: AA           TAX  
+4496: FF FF 00     ISB  $00FF,X
+4499: 03 0D        SLO  ($0D,X)
+449B: F5 6E        SBC  $6E,X
+449D: FA           NOP  
+449E: AB FF        LAX  #$FF
 44A0: 00           BRK  
-44A1: C3           ???  
-44A2: 7D 66 BA     ADC  $BA66,X
-44A5: FB           ???  
-44A6: AA           TAX  
-44A7: FF           ???  
+44A1: C3 7D        DCP  ($7D,X)
+44A3: 66 BA        ROR  $BA
+44A5: FB AA FF     ISB  $FFAA,Y
 44A8: 00           BRK  
-44A9: C3           ???  
-44AA: 7D 56 6F     ADC  $6F56,X
+44A9: C3 7D        DCP  ($7D,X)
+44AB: 56 6F        LSR  $6F,X
 44AD: AA           TAX  
-44AE: FF           ???  
-44AF: FF           ???  
-44B0: 00           BRK  
+44AE: FF FF 00     ISB  $00FF,X
 44B1: C0 7C        CPY  #$7C
-44B3: 5F           ???  
-44B4: EB           ???  
-44B5: FF           ???  
+44B3: 5F EB FF     SRE  $FFEB,X
 44B6: AA           TAX  
-44B7: FF           ???  
-44B8: 00           BRK  
-44B9: 0F           ???  
+44B7: FF 00 0F     ISB  $0F00,X
 44BA: 35 D5        AND  $D5,X
-44BC: 5B           ???  
-44BD: AF           ???  
-44BE: AA           TAX  
-44BF: FF           ???  
-44C0: 00           BRK  
-44C1: 30 DF        BMI  $44A2
-44C3: B5 5F        LDA  $5F,X
-44C5: EB           ???  
-44C6: FE FF 00     INC  $00FF,X
-44C9: 00           BRK  
-44CA: 0C           ???  
-44CB: F7           ???  
-44CC: EA           NOP  
+44BC: 5B AF AA     SRE  $AAAF,Y
+44BF: FF 00 30     ISB  $3000,X
+44C2: DF B5 5F     DCP  $5FB5,X
+44C5: EB FE        SBC  #$FE
+44C7: FF 00 00     ISB  $0000,X
+44CA: 0C F7 EA     NOP  $EAF7
 44CD: EE AB FF     INC  $FFAB
-44D0: B7           ???  
-44D1: 04           ???  
+44D0: B7 04        LAX  $04,Y
 44D2: 00           BRK  
-44D3: FF           ???  
-44D4: AE FF FF     LDX  $FFFF
-44D7: 00           BRK  
-44D8: 00           BRK  
-44D9: 0F           ???  
-44DA: 35 D6        AND  $D6,X
+44D3: FF AE FF     ISB  $FFAE,X
+44D6: FF 00 00     ISB  $0000,X
+44D9: 0F 35 D6     SLO  $D635
 44DC: AE FE FF     LDX  $FFFE
 44DF: 00           BRK  
 44E0: 00           BRK  
 44E1: 00           BRK  
 44E2: F0 5F        BEQ  $4543
-44E4: EB           ???  
-44E5: FF           ???  
-44E6: FF           ???  
-44E7: B7           ???  
-44E8: 05 00        ORA  $00
+44E4: EB FF        SBC  #$FF
+44E6: FF B7 05     ISB  $05B7,X
+44E9: 00           BRK  
 44EA: C0 FF        CPY  #$FF
 44EC: EA           NOP  
 44ED: A0 00        LDY  #$00
@@ -10852,9 +8677,9 @@
 44FB: C8           INY  
 44FC: D0 F1        BNE  $44EF
 44FE: 4C CD C8     JMP  $C8CD
-4501: B7           ???  
-4502: B9 EA A9     LDA  $A9EA,Y
-4505: 00           BRK  
+4501: B7 B9        LAX  $B9,Y
+4503: EA           NOP  
+4504: A9 00        LDA  #$00
 4506: 8D 20 D0     STA  $D020
 4509: 8D 21 D0     STA  $D021
 450C: 20 3C CA     JSR  $CA3C
@@ -10973,24 +8798,21 @@
 4609: D0 F0        BNE  $45FB
 460B: 60           RTS  
 460C: 49 30        EOR  #$30
-460E: 53           ???  
-460F: 30 3A        BMI  $464B
-4611: 53           ???  
-4612: 54           ???  
+460E: 53 30        SRE  ($30),Y
+4610: 3A           NOP  
+4611: 53 54        SRE  ($54),Y
 4613: 45 41        EOR  $41
 4615: 4C 54 48     JMP  $4854
 4618: 20 52 41     JSR  $4152
-461B: 54           ???  
-461C: 49 4E        EOR  #$4E
-461E: 47           ???  
-461F: 2C 57 B7     BIT  $B757
+461B: 54 49        NOP  $49,X
+461D: 4E 47 2C     LSR  $2C47
+4620: 57 B7        SRE  $B7,X
 4622: 20 20 05     JSR  $0520
-4625: 92           ???  
+4625: 92           JAM  
 4626: 05 92        ORA  $92
 4628: 09 92        ORA  #$92
 462A: 09 92        ORA  #$92
-462C: B7           ???  
-462D: 08           PHP  
+462C: B7 08        LAX  $08,Y
 462E: 0D A0 00     ORA  $00A0
 4631: A9 00        LDA  #$00
 4633: 99 00 58     STA  $5800,Y
@@ -11014,23 +8836,18 @@
 465F: 29 7F        AND  #$7F
 4661: 8D 11 D0     STA  $D011
 4664: 60           RTS  
-4665: B7           ???  
-4666: 00           BRK  
+4665: B7 00        LAX  $00,Y
 4667: EA           NOP  
-4668: B7           ???  
-4669: 00           BRK  
+4668: B7 00        LAX  $00,Y
 466A: EA           NOP  
-466B: B7           ???  
-466C: 00           BRK  
+466B: B7 00        LAX  $00,Y
 466D: EA           NOP  
-466E: B7           ???  
-466F: 00           BRK  
+466E: B7 00        LAX  $00,Y
 4670: EA           NOP  
-4671: B7           ???  
-4672: 00           BRK  
+4671: B7 00        LAX  $00,Y
 4673: EA           NOP  
-4674: B7           ???  
-4675: B0 EA        BCS  $4661
+4674: B7 B0        LAX  $B0,Y
+4676: EA           NOP  
 4677: 20 3C CA     JSR  $CA3C
 467A: A9 00        LDA  #$00
 467C: 8D 84 11     STA  $1184
@@ -11142,7 +8959,7 @@
 4787: 90 02        BCC  $478B
 4789: A9 00        LDA  #$00
 478B: 8D 53 61     STA  $6153
-478E: 0A           ASL  
+478E: 0A           ASL  A
 478F: AA           TAX  
 4790: BD 3C 14     LDA  $143C,X
 4793: 8D 14 14     STA  $1414
@@ -11158,16 +8975,16 @@
 47AE: 90 02        BCC  $47B2
 47B0: A9 00        LDA  #$00
 47B2: 8D 57 61     STA  $6157
-47B5: 0A           ASL  
+47B5: 0A           ASL  A
 47B6: AA           TAX  
 47B7: BD 46 14     LDA  $1446,X
 47BA: 8D 1A 14     STA  $141A
 47BD: BD 47 14     LDA  $1447,X
 47C0: 8D 1B 14     STA  $141B
 47C3: 60           RTS  
-47C4: B7           ???  
-47C5: 0E 00 A2     ASL  $A200
-47C8: 02           ???  
+47C4: B7 0E        LAX  $0E,Y
+47C6: 00           BRK  
+47C7: A2 02        LDX  #$02
 47C9: AD 59 61     LDA  $6159
 47CC: F0 07        BEQ  $47D5
 47CE: A5 1E        LDA  $1E
@@ -11175,7 +8992,7 @@
 47D2: CE 59 61     DEC  $6159
 47D5: 86 14        STX  $14
 47D7: 8A           TXA  
-47D8: 0A           ASL  
+47D8: 0A           ASL  A
 47D9: 85 15        STA  $15
 47DB: B5 36        LDA  $36,X
 47DD: F0 03        BEQ  $47E2
@@ -11194,7 +9011,7 @@
 47FE: A9 06        LDA  #$06
 4800: D0 2C        BNE  $482E
 4802: AD 88 11     LDA  $1188
-4805: 0A           ASL  
+4805: 0A           ASL  A
 4806: A8           TAY  
 4807: B1 26        LDA  ($26),Y
 4809: 85 04        STA  $04
@@ -11212,9 +9029,8 @@
 481F: 29 01        AND  #$01
 4821: F0 08        BEQ  $482B
 4823: 98           TYA  
-4824: B7           ???  
-4825: 04           ???  
-4826: 4A           LSR  
+4824: B7 04        LAX  $04,Y
+4826: 4A           LSR  A
 4827: 4C C2 61     JMP  $61C2
 482A: 98           TYA  
 482B: 29 0F        AND  #$0F
@@ -11225,7 +9041,7 @@
 4835: F0 03        BEQ  $483A
 4837: 4C 01 64     JMP  $6401
 483A: 94 3D        STY  $3D,X
-483C: F6 36        INC  $36,X
+483C: F6 36        DEC  $36,X
 483E: B9 0E 11     LDA  $110E,Y
 4841: 9D 27 D0     STA  $D027,X
 4844: A9 21        LDA  #$21
@@ -11252,7 +9068,7 @@
 4874: C9 02        CMP  #$02
 4876: F0 E9        BEQ  $4861
 4878: 85 17        STA  $17
-487A: 0A           ASL  
+487A: 0A           ASL  A
 487B: 18           CLC  
 487C: 65 17        ADC  $17
 487E: 65 1C        ADC  $1C
@@ -11346,7 +9162,7 @@
 493C: 4C 29 63     JMP  $6329
 493F: B9 23 34     LDA  $3423,Y
 4942: F0 08        BEQ  $494C
-4944: F6 47        INC  $47,X
+4944: F6 47        DEC  $47,X
 4946: B5 47        LDA  $47,X
 4948: C9 65        CMP  #$65
 494A: F0 B2        BEQ  $48FE
@@ -11379,11 +9195,11 @@
 4986: B5 40        LDA  $40,X
 4988: F0 60        BEQ  $49EA
 498A: 30 04        BMI  $4990
-498C: F6 40        INC  $40,X
+498C: F6 40        DEC  $40,X
 498E: D0 5A        BNE  $49EA
 4990: D6 40        DEC  $40,X
 4992: D0 56        BNE  $49EA
-4994: F6 47        INC  $47,X
+4994: F6 47        DEC  $47,X
 4996: B5 47        LDA  $47,X
 4998: C9 65        CMP  #$65
 499A: D0 03        BNE  $499F
@@ -11398,9 +9214,8 @@
 49AE: B4 47        LDY  $47,X
 49B0: B1 02        LDA  ($02),Y
 49B2: 48           PHA  
-49B3: B7           ???  
-49B4: 04           ???  
-49B5: 4A           LSR  
+49B3: B7 04        LAX  $04,Y
+49B5: 4A           LSR  A
 49B6: A8           TAY  
 49B7: B9 C0 34     LDA  $34C0,Y
 49BA: 85 17        STA  $17
@@ -11465,7 +9280,7 @@
 4A33: B9 00 08     LDA  $0800,Y
 4A36: CD D4 2F     CMP  $2FD4
 4A39: B0 30        BCS  $4A6B
-4A3B: F6 7C        INC  $7C,X
+4A3B: F6 7C        DEC  $7C,X
 4A3D: E6 3A        INC  $3A
 4A3F: B5 51        LDA  $51,X
 4A41: 85 55        STA  $55
@@ -11507,7 +9322,7 @@
 4A8C: B5 66        LDA  $66,X
 4A8E: 85 69        STA  $69
 4A90: B5 76        LDA  $76,X
-4A92: 0A           ASL  
+4A92: 0A           ASL  A
 4A93: A8           TAY  
 4A94: B9 9A 15     LDA  $159A,Y
 4A97: 85 04        STA  $04
@@ -11523,11 +9338,8 @@
 4AAC: 00           BRK  
 4AAD: 00           BRK  
 4AAE: 00           BRK  
-4AAF: 5C           ???  
-4AB0: 40           RTI  
-4AB1: 5C           ???  
-4AB2: 80           ???  
-4AB3: 5C           ???  
+4AAF: 5C 40 5C     NOP  $5C40,X
+4AB2: 80 5C        NOP  #$5C
 4AB4: C0 5C        CPY  #$5C
 4AB6: 00           BRK  
 4AB7: 5D 40 5D     EOR  $5D40,X
@@ -11618,49 +9430,33 @@
 4B75: 85 88        STA  $88
 4B77: A6 14        LDX  $14
 4B79: 60           RTS  
-4B7A: B7           ???  
-4B7B: 1A           ???  
+4B7A: B7 1A        LAX  $1A,Y
 4B7C: 79 B7 0F     ADC  $0FB7,Y
-4B7F: 7A           ???  
-4B80: B7           ???  
-4B81: 0A           ASL  
-4B82: 7B           ???  
-4B83: B7           ???  
-4B84: 08           PHP  
-4B85: 7C           ???  
-4B86: B7           ???  
-4B87: 05 7D        ORA  $7D
-4B89: B7           ???  
-4B8A: 04           ???  
+4B7F: 7A           NOP  
+4B80: B7 0A        LAX  $0A,Y
+4B82: 7B B7 08     RRA  $08B7,Y
+4B85: 7C B7 05     NOP  $05B7,X
+4B88: 7D B7 04     ADC  $04B7,X
 4B8B: 7E B7 04     ROR  $04B7,X
-4B8E: 7F           ???  
-4B8F: 80           ???  
-4B90: 80           ???  
-4B91: 80           ???  
-4B92: 81 81        STA  ($81,X)
-4B94: 82           ???  
-4B95: 82           ???  
-4B96: 83           ???  
-4B97: 83           ???  
-4B98: 84 85        STY  $85
-4B9A: 86 87        STX  $87
-4B9C: 88           DEY  
-4B9D: 89           ???  
-4B9E: 8A           TXA  
-4B9F: 8B           ???  
-4BA0: 8D 8F 91     STA  $918F
-4BA3: 94 98        STY  $98,X
-4BA5: 9C           ???  
-4BA6: A1 A9        LDA  ($A9,X)
-4BA8: B3           ???  
-4BA9: C2           ???  
-4BAA: DC           ???  
-4BAB: A5 22        LDA  $22
+4B8E: 7F 80 80     RRA  $8080,X
+4B91: 80 81        NOP  #$81
+4B93: 81 82        STA  ($82,X)
+4B95: 82 83        NOP  #$83
+4B97: 83 84        SAX  ($84,X)
+4B99: 85 86        STA  $86
+4B9B: 87 88        SAX  $88
+4B9D: 89 8A        NOP  #$8A
+4B9F: 8B 8D        ANE  #$8D
+4BA1: 8F 91 94     SAX  $9491
+4BA4: 98           TYA  
+4BA5: 9C A1 A9     SHY  $A9A1,X
+4BA8: B3 C2        LAX  ($C2),Y
+4BAA: DC A5 22     NOP  $22A5,X
 4BAD: 85 25        STA  $25
 4BAF: A5 23        LDA  $23
 4BB1: A2 07        LDX  #$07
 4BB3: 06 25        ASL  $25
-4BB5: 2A           ROL  
+4BB5: 2A           ROL  A
 4BB6: C5 24        CMP  $24
 4BB8: 90 04        BCC  $4BBE
 4BBA: E5 24        SBC  $24
@@ -11673,7 +9469,7 @@
 4BC6: A9 02        LDA  #$02
 4BC8: 9D 27 D0     STA  $D027,X
 4BCB: B5 7F        LDA  $7F,X
-4BCD: 0A           ASL  
+4BCD: 0A           ASL  A
 4BCE: A8           TAY  
 4BCF: B9 CC 15     LDA  $15CC,Y
 4BD2: 85 04        STA  $04
@@ -11695,10 +9491,10 @@
 4BF6: 95 66        STA  $66,X
 4BF8: 4C 22 66     JMP  $6622
 4BFB: B5 3D        LDA  $3D,X
-4BFD: 0A           ASL  
+4BFD: 0A           ASL  A
 4BFE: A8           TAY  
 4BFF: B5 6D        LDA  $6D,X
-4C01: 0A           ASL  
+4C01: 0A           ASL  A
 4C02: AA           TAX  
 4C03: BD 4C 14     LDA  $144C,X
 4C06: 85 04        STA  $04
@@ -11717,7 +9513,7 @@
 4C20: B9 21 32     LDA  $3221,Y
 4C23: 95 66        STA  $66,X
 4C25: B5 76        LDA  $76,X
-4C27: 0A           ASL  
+4C27: 0A           ASL  A
 4C28: A8           TAY  
 4C29: B5 6D        LDA  $6D,X
 4C2B: D0 13        BNE  $4C40
@@ -11731,7 +9527,7 @@
 4C3B: 9D 27 D0     STA  $D027,X
 4C3E: D0 19        BNE  $4C59
 4C40: B5 70        LDA  $70,X
-4C42: 0A           ASL  
+4C42: 0A           ASL  A
 4C43: A8           TAY  
 4C44: B1 02        LDA  ($02),Y
 4C46: 85 04        STA  $04
@@ -11745,10 +9541,10 @@
 4C54: A9 02        LDA  #$02
 4C56: 9D 27 D0     STA  $D027,X
 4C59: A5 15        LDA  $15
-4C5B: 0A           ASL  
+4C5B: 0A           ASL  A
 4C5C: 85 17        STA  $17
 4C5E: AD DC 67     LDA  $67DC
-4C61: 0A           ASL  
+4C61: 0A           ASL  A
 4C62: 18           CLC  
 4C63: 65 17        ADC  $17
 4C65: A8           TAY  
@@ -11768,38 +9564,31 @@
 4C83: 60           RTS  
 4C84: 20 01 67     JSR  $6701
 4C87: 60           RTS  
-4C88: B7           ???  
-4C89: 0A           ASL  
+4C88: B7 0A        LAX  $0A,Y
 4C8A: 00           BRK  
-4C8B: B7           ???  
-4C8C: 0A           ASL  
+4C8B: B7 0A        LAX  $0A,Y
 4C8D: 01 B7        ORA  ($B7,X)
-4C8F: 0A           ASL  
-4C90: 02           ???  
-4C91: B7           ???  
-4C92: 0A           ASL  
-4C93: 03           ???  
-4C94: B7           ???  
-4C95: 0A           ASL  
-4C96: 04           ???  
-4C97: B7           ???  
-4C98: 0A           ASL  
+4C8F: 0A           ASL  A
+4C90: 02           JAM  
+4C91: B7 0A        LAX  $0A,Y
+4C93: 03 B7        SLO  ($B7,X)
+4C95: 0A           ASL  A
+4C96: 04 B7        NOP  $B7
+4C98: 0A           ASL  A
 4C99: 05 B7        ORA  $B7
-4C9B: 0A           ASL  
+4C9B: 0A           ASL  A
 4C9C: 06 B7        ASL  $B7
-4C9E: 0A           ASL  
-4C9F: 07           ???  
-4CA0: B7           ???  
-4CA1: 0A           ASL  
+4C9E: 0A           ASL  A
+4C9F: 07 B7        SLO  $B7
+4CA1: 0A           ASL  A
 4CA2: 08           PHP  
-4CA3: B7           ???  
-4CA4: 0A           ASL  
+4CA3: B7 0A        LAX  $0A,Y
 4CA5: 09 A5        ORA  #$A5
-4CA7: 04           ???  
-4CA8: 8D CC 66     STA  $66CC
-4CAB: A5 05        LDA  $05
-4CAD: 8D CD 66     STA  $66CD
-4CB0: A5 02        LDA  $02
+4CA7: 04 8D        NOP  $8D
+4CA9: CC 66 A5     CPY  $A566
+4CAC: 05 8D        ORA  $8D
+4CAE: CD 66 A5     CMP  $A566
+4CB1: 02           JAM  
 4CB2: 8D CF 66     STA  $66CF
 4CB5: A5 03        LDA  $03
 4CB7: 8D D0 66     STA  $66D0
@@ -11831,7 +9620,7 @@
 4CF1: 60           RTS  
 4CF2: A0 26        LDY  #$26
 4CF4: AD 4F 61     LDA  $614F
-4CF7: 0A           ASL  
+4CF7: 0A           ASL  A
 4CF8: AA           TAX  
 4CF9: BD 50 14     LDA  $1450,X
 4CFC: 8D 3A 67     STA  $673A
@@ -11869,7 +9658,7 @@
 4D4A: 8D 15 D0     STA  $D015
 4D4D: 4C BA 67     JMP  $67BA
 4D50: 8A           TXA  
-4D51: 0A           ASL  
+4D51: 0A           ASL  A
 4D52: 85 15        STA  $15
 4D54: 18           CLC  
 4D55: 6D DC 67     ADC  $67DC
@@ -11911,26 +9700,18 @@
 4DAC: 10 92        BPL  $4D40
 4DAE: 60           RTS  
 4DAF: 01 02        ORA  ($02,X)
-4DB1: 04           ???  
-4DB2: 08           PHP  
+4DB1: 04 08        NOP  $08
 4DB3: 10 20        BPL  $4DD5
 4DB5: 40           RTI  
-4DB6: 80           ???  
-4DB7: FE FD FB     INC  $FBFD,X
-4DBA: F7           ???  
-4DBB: EF           ???  
-4DBC: DF           ???  
-4DBD: BF           ???  
-4DBE: 7F           ???  
-4DBF: 71 70        ADC  ($70),Y
-4DC1: 73           ???  
-4DC2: 72           ???  
-4DC3: 74           ???  
-4DC4: 75 76        ADC  $76,X
-4DC6: 76 B7        ROR  $B7,X
-4DC8: 04           ???  
-4DC9: 77           ???  
-4DCA: 78           SEI  
+4DB6: 80 FE        NOP  #$FE
+4DB8: FD FB F7     SBC  $F7FB,X
+4DBB: EF DF BF     ISB  $BFDF
+4DBE: 7F 71 70     RRA  $7071,X
+4DC1: 73 72        RRA  ($72),Y
+4DC3: 74 75        NOP  $75,X
+4DC5: 76 76        ROR  $76,X
+4DC7: B7 04        LAX  $04,Y
+4DC9: 77 78        RRA  $78,X
 4DCB: 78           SEI  
 4DCC: 00           BRK  
 4DCD: 00           BRK  
@@ -11996,7 +9777,7 @@
 4E68: A2 04        LDX  #$04
 4E6A: 86 14        STX  $14
 4E6C: 8A           TXA  
-4E6D: 0A           ASL  
+4E6D: 0A           ASL  A
 4E6E: AA           TAX  
 4E6F: BD 02 69     LDA  $6902,X
 4E72: 85 04        STA  $04
@@ -12059,15 +9840,11 @@
 4EEC: 85 03        STA  $03
 4EEE: 20 01 67     JSR  $6701
 4EF1: 60           RTS  
-4EF2: FB           ???  
-4EF3: 1A           ???  
-4EF4: BE 1B CA     LDX  $CA1B,Y
-4EF7: 1E 8D 1F     ASL  $1F8D,X
-4EFA: 13           ???  
+4EF2: FB 1A BE     ISB  $BE1A,Y
+4EF5: 1B CA 1E     SLO  $1ECA,Y
+4EF8: 8D 1F 13     STA  $131F
 4EFB: 21 40        AND  ($40,X)
-4EFD: 5C           ???  
-4EFE: 80           ???  
-4EFF: 5C           ???  
+4EFD: 5C 80 5C     NOP  $5C80,X
 4F00: 00           BRK  
 4F01: 5D 40 5D     EOR  $5D40,X
 4F04: C0 5D        CPY  #$5D
@@ -12212,7 +9989,7 @@
 504F: 69 80        ADC  #$80
 5051: 85 07        STA  $07
 5053: 8A           TXA  
-5054: 0A           ASL  
+5054: 0A           ASL  A
 5055: AA           TAX  
 5056: 85 15        STA  $15
 5058: BD 36 6B     LDA  $6B36,X
@@ -12262,22 +10039,17 @@
 50B4: 30 03        BMI  $50B9
 50B6: 4C 4B 6A     JMP  $6A4B
 50B9: 60           RTS  
-50BA: B7           ???  
-50BB: 36 00        ROL  $00,X
-50BD: B7           ???  
-50BE: 36 FF        ROL  $FF,X
-50C0: B7           ???  
-50C1: 14           ???  
+50BA: B7 36        LAX  $36,Y
+50BC: 00           BRK  
+50BD: B7 36        LAX  $36,Y
+50BF: FF B7 14     ISB  $14B7,X
 50C2: 00           BRK  
-50C3: B7           ???  
-50C4: 1E 2E B7     ASL  $B72E,X
-50C7: 18           CLC  
+50C3: B7 1E        LAX  $1E,Y
+50C5: 2E B7 18     ROL  $18B7
 50C8: 00           BRK  
-50C9: B7           ???  
-50CA: 40           RTI  
-50CB: FF           ???  
-50CC: B7           ???  
-50CD: 16 00        ASL  $00,X
+50C9: B7 40        LAX  $40,Y
+50CB: FF B7 16     ISB  $16B7,X
+50CE: 00           BRK  
 50CF: 38           SEC  
 50D0: A2 00        LDX  #$00
 50D2: A5 47        LDA  $47
@@ -12376,7 +10148,7 @@
 5196: 20 31 93     JSR  $9331
 5199: A9 0E        LDA  #$0E
 519B: 95 70        STA  $70,X
-519D: F6 6D        INC  $6D,X
+519D: F6 6D        DEC  $6D,X
 519F: B4 3D        LDY  $3D,X
 51A1: B9 58 32     LDA  $3258,Y
 51A4: 85 84        STA  $84
@@ -12494,8 +10266,7 @@
 5292: A9 00        LDA  #$00
 5294: 8D 9F 6D     STA  $6D9F
 5297: 60           RTS  
-5298: B7           ???  
-5299: 0A           ASL  
+5298: B7 0A        LAX  $0A,Y
 529A: 00           BRK  
 529B: 20 3C CA     JSR  $CA3C
 529E: 20 1A 92     JSR  $921A
@@ -12602,7 +10373,7 @@
 538C: A9 02        LDA  #$02
 538E: D0 02        BNE  $5392
 5390: A9 04        LDA  #$04
-5392: 4A           LSR  
+5392: 4A           LSR  A
 5393: 8D A1 6D     STA  $6DA1
 5396: EE 9F 6D     INC  $6D9F
 5399: AD 80 11     LDA  $1180
@@ -12661,14 +10432,10 @@
 540D: A0 02        LDY  #$02
 540F: 20 31 93     JSR  $9331
 5412: 60           RTS  
-5413: FF           ???  
-5414: 00           BRK  
-5415: 01 FF        ORA  ($FF,X)
-5417: 02           ???  
-5418: FF           ???  
-5419: FF           ???  
-541A: FF           ???  
-541B: AD 82 11     LDA  $1182
+5413: FF 00 01     ISB  $0100,X
+5416: FF 02 FF     ISB  $FF02,X
+5419: FF FF AD     ISB  $ADFF,X
+541C: 82 11        NOP  #$11
 541E: 0D 80 11     ORA  $1180
 5421: 05 20        ORA  $20
 5423: F0 03        BEQ  $5428
@@ -12796,7 +10563,7 @@
 5510: B0 07        BCS  $5519
 5512: A5 1A        LDA  $1A
 5514: 29 02        AND  #$02
-5516: 4A           LSR  
+5516: 4A           LSR  A
 5517: 10 02        BPL  $551B
 5519: A9 01        LDA  #$01
 551B: 8D 51 DB     STA  $DB51
@@ -12829,7 +10596,7 @@
 555F: F0 07        BEQ  $5568
 5561: A5 1A        LDA  $1A
 5563: 29 02        AND  #$02
-5565: 4A           LSR  
+5565: 4A           LSR  A
 5566: 10 02        BPL  $556A
 5568: A9 01        LDA  #$01
 556A: 8D 69 DB     STA  $DB69
@@ -12872,9 +10639,8 @@
 55C4: 09 30        ORA  #$30
 55C6: 85 02        STA  $02
 55C8: 68           PLA  
-55C9: B7           ???  
-55CA: 04           ???  
-55CB: 4A           LSR  
+55C9: B7 04        LAX  $04,Y
+55CB: 4A           LSR  A
 55CC: 09 30        ORA  #$30
 55CE: 85 03        STA  $03
 55D0: 60           RTS  
@@ -12882,35 +10648,26 @@
 55D2: 00           BRK  
 55D3: 00           BRK  
 55D4: 01 01        ORA  ($01,X)
-55D6: FF           ???  
-55D7: FF           ???  
-55D8: 01 01        ORA  ($01,X)
-55DA: 00           BRK  
+55D6: FF FF 01     ISB  $01FF,X
+55D9: 01 00        ORA  ($00,X)
 55DB: 00           BRK  
 55DC: 01 01        ORA  ($01,X)
-55DE: FF           ???  
-55DF: FF           ???  
-55E0: 01 01        ORA  ($01,X)
-55E2: 00           BRK  
-55E3: FF           ???  
-55E4: FF           ???  
-55E5: FF           ???  
+55DE: FF FF 01     ISB  $01FF,X
+55E1: 01 00        ORA  ($00,X)
+55E3: FF FF FF     ISB  $FFFF,X
 55E6: 00           BRK  
 55E7: 00           BRK  
-55E8: B7           ???  
-55E9: 06 01        ASL  $01
-55EB: 00           BRK  
+55E8: B7 06        LAX  $06,Y
+55EA: 01 00        ORA  ($00,X)
 55EC: 00           BRK  
-55ED: FF           ???  
-55EE: FF           ???  
-55EF: FF           ???  
+55ED: FF FF FF     ISB  $FFFF,X
 55F0: A0 02        LDY  #$02
 55F2: 84 16        STY  $16
 55F4: 98           TYA  
-55F5: 0A           ASL  
-55F6: 0A           ASL  
+55F5: 0A           ASL  A
+55F6: 0A           ASL  A
 55F7: 8D E0 71     STA  $71E0
-55FA: 0A           ASL  
+55FA: 0A           ASL  A
 55FB: 38           SEC  
 55FC: E5 16        SBC  $16
 55FE: 8D E1 71     STA  $71E1
@@ -12944,7 +10701,7 @@
 563D: 48           PHA  
 563E: BC C5 38     LDY  $38C5,X
 5641: 8A           TXA  
-5642: 0A           ASL  
+5642: 0A           ASL  A
 5643: AA           TAX  
 5644: BD 01 39     LDA  $3901,X
 5647: 85 02        STA  $02
@@ -13046,7 +10803,7 @@
 5731: AD 82 11     LDA  $1182
 5734: F0 CE        BEQ  $5704
 5736: AD 82 11     LDA  $1182
-5739: 0A           ASL  
+5739: 0A           ASL  A
 573A: A8           TAY  
 573B: B9 71 72     LDA  $7271,Y
 573E: 85 02        STA  $02
@@ -13061,24 +10818,18 @@
 5756: 20 19 70     JSR  $7019
 5759: 20 1A 92     JSR  $921A
 575C: 4C 48 72     JMP  $7248
-575F: 83           ???  
-5760: 72           ???  
-5761: 83           ???  
-5762: 72           ???  
-5763: 89           ???  
-5764: 72           ???  
-5765: 8F           ???  
-5766: 72           ???  
-5767: 95 72        STA  $72,X
-5769: 9B           ???  
-576A: 72           ???  
-576B: A1 72        LDA  ($72,X)
-576D: A7           ???  
-576E: 72           ???  
+575F: 83 72        SAX  ($72,X)
+5761: 83 72        SAX  ($72,X)
+5763: 89 72        NOP  #$72
+5765: 8F 72 95     SAX  $9572
+5768: 72           JAM  
+5769: 9B 72 A1     SHS  $A172,Y
+576C: 72           JAM  
+576D: A7 72        LAX  $72
 576F: AD 72 20     LDA  $2072
 5772: 59 74 4C     EOR  $4C74,Y
-5775: 5A           ???  
-5776: 72           ???  
+5775: 5A           NOP  
+5776: 72           JAM  
 5777: 20 05 75     JSR  $7505
 577A: 4C 5A 72     JMP  $725A
 577D: 20 28 75     JSR  $7528
@@ -13136,7 +10887,7 @@
 5808: CD A5 76     CMP  $76A5
 580B: F0 F2        BEQ  $57FF
 580D: 8D A5 76     STA  $76A5
-5810: 0A           ASL  
+5810: 0A           ASL  A
 5811: AA           TAX  
 5812: BD 29 7D     LDA  $7D29,X
 5815: 85 02        STA  $02
@@ -13290,7 +11041,7 @@
 597C: EE 82 11     INC  $1182
 597F: 60           RTS  
 5980: AD A3 6D     LDA  $6DA3
-5983: 0A           ASL  
+5983: 0A           ASL  A
 5984: A8           TAY  
 5985: B9 CA 13     LDA  $13CA,Y
 5988: 85 02        STA  $02
@@ -13321,42 +11072,33 @@
 59C5: 8D 92 90     STA  $9092
 59C8: 60           RTS  
 59C9: 06 0E        ASL  $0E
-59CB: 03           ???  
-59CC: 04           ???  
-59CD: 02           ???  
-59CE: 0A           ASL  
-59CF: 07           ???  
-59D0: 0E 0E 03     ASL  $030E
-59D3: 04           ???  
-59D4: 02           ???  
-59D5: 0A           ASL  
-59D6: 07           ???  
-59D7: 03           ???  
-59D8: 03           ???  
-59D9: 03           ???  
-59DA: 04           ???  
-59DB: 02           ???  
-59DC: 0A           ASL  
-59DD: 07           ???  
-59DE: B7           ???  
-59DF: 04           ???  
-59E0: 04           ???  
-59E1: 02           ???  
-59E2: 0A           ASL  
-59E3: 07           ???  
-59E4: B7           ???  
+59CB: 03 04        SLO  ($04,X)
+59CD: 02           JAM  
+59CE: 0A           ASL  A
+59CF: 07 0E        SLO  $0E
+59D1: 0E 03 04     ASL  $0403
+59D4: 02           JAM  
+59D5: 0A           ASL  A
+59D6: 07 03        SLO  $03
+59D8: 03 03        SLO  ($03,X)
+59DA: 04 02        NOP  $02
+59DC: 0A           ASL  A
+59DD: 07 B7        SLO  $B7
+59DF: 04 04        NOP  $04
+59E1: 02           JAM  
+59E2: 0A           ASL  A
+59E3: 07 B7        SLO  $B7
 59E5: 05 02        ORA  $02
-59E7: 0A           ASL  
-59E8: 07           ???  
-59E9: B7           ???  
+59E7: 0A           ASL  A
+59E8: 07 B7        SLO  $B7
 59EA: 06 0A        ASL  $0A
-59EC: 07           ???  
-59ED: C6 47        DEC  $47
-59EF: C6 47        DEC  $47
-59F1: 30 04        BMI  $59F7
-59F3: 20 B7 01     JSR  $01B7
-59F6: B7           ???  
-59F7: 75 60        ADC  $60,X
+59EC: 07 C6        SLO  $C6
+59EE: 47 C6        SRE  $C6
+59F0: 47 30        SRE  $30
+59F2: 04 20        NOP  $20
+59F4: B7 01        LAX  $01,Y
+59F6: B7 75        LAX  $75,Y
+59F8: 60           RTS  
 59F9: AD 84 11     LDA  $1184
 59FC: C9 04        CMP  #$04
 59FE: F0 06        BEQ  $5A06
@@ -13406,8 +11148,8 @@
 5A64: C9 62        CMP  #$62
 5A66: B0 04        BCS  $5A6C
 5A68: 20 B7 01     JSR  $01B7
-5A6B: B7           ???  
-5A6C: 75 60        ADC  $60,X
+5A6B: B7 75        LAX  $75,Y
+5A6D: 60           RTS  
 5A6E: EE 82 11     INC  $1182
 5A71: A9 00        LDA  #$00
 5A73: 85 5F        STA  $5F
@@ -13440,14 +11182,14 @@
 5AAE: BD 21 32     LDA  $3221,X
 5AB1: 85 66        STA  $66
 5AB3: 8A           TXA  
-5AB4: 0A           ASL  
+5AB4: 0A           ASL  A
 5AB5: A8           TAY  
 5AB6: B9 FC 13     LDA  $13FC,Y
 5AB9: 85 04        STA  $04
 5ABB: B9 FD 13     LDA  $13FD,Y
 5ABE: 85 05        STA  $05
 5AC0: AD DC 67     LDA  $67DC
-5AC3: 0A           ASL  
+5AC3: 0A           ASL  A
 5AC4: A8           TAY  
 5AC5: B9 44 64     LDA  $6444,Y
 5AC8: 85 02        STA  $02
@@ -13525,8 +11267,7 @@
 5B7C: A9 15        LDA  #$15
 5B7E: 85 2E        STA  $2E
 5B80: 60           RTS  
-5B81: B7           ???  
-5B82: 12           ???  
+5B81: B7 12        LAX  $12,Y
 5B83: 00           BRK  
 5B84: A5 21        LDA  $21
 5B86: F0 06        BEQ  $5B8E
@@ -13539,8 +11280,8 @@
 5B94: 8D 88 11     STA  $1188
 5B97: 60           RTS  
 5B98: A5 2B        LDA  $2B
-5B9A: B7           ???  
-5B9B: 05 4A        ORA  $4A
+5B9A: B7 05        LAX  $05,Y
+5B9C: 4A           LSR  A
 5B9D: 18           CLC  
 5B9E: 69 01        ADC  #$01
 5BA0: 8D 88 11     STA  $1188
@@ -13672,9 +11413,8 @@
 5CD1: A2 63        LDX  #$63
 5CD3: D0 14        BNE  $5CE9
 5CD5: A5 2B        LDA  $2B
-5CD7: B7           ???  
-5CD8: 04           ???  
-5CD9: 4A           LSR  
+5CD7: B7 04        LAX  $04,Y
+5CD9: 4A           LSR  A
 5CDA: AA           TAX  
 5CDB: BD 8B 78     LDA  $788B,X
 5CDE: 85 17        STA  $17
@@ -13696,54 +11436,41 @@
 5D00: 60           RTS  
 5D01: 00           BRK  
 5D02: 01 02        ORA  ($02,X)
-5D04: 02           ???  
-5D05: 03           ???  
-5D06: 03           ???  
-5D07: 03           ???  
-5D08: B7           ???  
-5D09: 04           ???  
-5D0A: 04           ???  
-5D0B: B7           ???  
-5D0C: 05 05        ORA  $05
-5D0E: B7           ???  
+5D04: 02           JAM  
+5D05: 03 03        SLO  ($03,X)
+5D07: 03 B7        SLO  ($B7,X)
+5D09: 04 04        NOP  $04
+5D0B: B7 05        LAX  $05,Y
+5D0D: 05 B7        ORA  $B7
 5D0F: 06 06        ASL  $06
-5D11: B7           ???  
-5D12: 07           ???  
-5D13: 07           ???  
-5D14: B7           ???  
+5D11: B7 07        LAX  $07,Y
+5D13: 07 B7        SLO  $B7
 5D15: 08           PHP  
 5D16: 08           PHP  
-5D17: B7           ???  
-5D18: 09 09        ORA  #$09
-5D1A: B7           ???  
-5D1B: 0A           ASL  
-5D1C: 0A           ASL  
-5D1D: B7           ???  
-5D1E: 0B           ???  
-5D1F: 0B           ???  
-5D20: B7           ???  
-5D21: 0C           ???  
-5D22: 0C           ???  
-5D23: B7           ???  
+5D17: B7 09        LAX  $09,Y
+5D19: 09 B7        ORA  #$B7
+5D1B: 0A           ASL  A
+5D1C: 0A           ASL  A
+5D1D: B7 0B        LAX  $0B,Y
+5D1F: 0B B7        ANC  #$B7
+5D21: 0C 0C B7     NOP  $B70C
 5D24: 0D 0D B7     ORA  $B70D
 5D27: 08           PHP  
 5D28: 0E 00 0A     ASL  $0A00
-5D2B: 14           ???  
-5D2C: 1E 28 32     ASL  $3228,X
-5D2F: 3C           ???  
-5D30: 46 50        LSR  $50
-5D32: 5A           ???  
+5D2B: 14 1E        NOP  $1E,X
+5D2D: 28           PLP  
+5D2E: 32           JAM  
+5D2F: 3C 46 50     NOP  $5046,X
+5D32: 5A           NOP  
 5D33: AD 9D 76     LDA  $769D
-5D36: B7           ???  
-5D37: 04           ???  
-5D38: 0A           ASL  
+5D36: B7 04        LAX  $04,Y
+5D38: 0A           ASL  A
 5D39: 85 17        STA  $17
 5D3B: AD 84 11     LDA  $1184
 5D3E: 18           CLC  
 5D3F: 69 01        ADC  #$01
-5D41: B7           ???  
-5D42: 04           ???  
-5D43: 0A           ASL  
+5D41: B7 04        LAX  $04,Y
+5D43: 0A           ASL  A
 5D44: F8           SED  
 5D45: 18           CLC  
 5D46: 65 17        ADC  $17
@@ -13848,10 +11575,10 @@
 5E20: 60           RTS  
 5E21: A8           TAY  
 5E22: 29 F0        AND  #$F0
-5E24: 4A           LSR  
+5E24: 4A           LSR  A
 5E25: 85 17        STA  $17
-5E27: 4A           LSR  
-5E28: 4A           LSR  
+5E27: 4A           LSR  A
+5E28: 4A           LSR  A
 5E29: 18           CLC  
 5E2A: 65 17        ADC  $17
 5E2C: 85 17        STA  $17
@@ -13896,9 +11623,9 @@
 5E80: AD EF 79     LDA  $79EF
 5E83: 48           PHA  
 5E84: 60           RTS  
-5E85: B7           ???  
-5E86: 0D 00 64     ORA  $6400
-5E89: C8           INY  
+5E85: B7 0D        LAX  $0D,Y
+5E87: 00           BRK  
+5E88: 64 C8        NOP  $C8
 5E8A: 2C 90 F4     BIT  $F490
 5E8D: 58           CLI  
 5E8E: BC 20 84     LDY  $8420,X
@@ -13907,9 +11634,8 @@
 5E93: 00           BRK  
 5E94: 01 01        ORA  ($01,X)
 5E96: 01 02        ORA  ($02,X)
-5E98: 02           ???  
-5E99: 03           ???  
-5E9A: 03           ???  
+5E98: 02           JAM  
+5E99: 03 03        SLO  ($03,X)
 5E9B: 68           PLA  
 5E9C: 8D EF 79     STA  $79EF
 5E9F: 68           PLA  
@@ -13948,12 +11674,12 @@
 5EEC: AD EF 79     LDA  $79EF
 5EEF: 48           PHA  
 5EF0: 60           RTS  
-5EF1: B7           ???  
-5EF2: 06 00        ASL  $00
+5EF1: B7 06        LAX  $06,Y
+5EF3: 00           BRK  
 5EF4: A9 26        LDA  #$26
 5EF6: 20 2D 95     JSR  $952D
 5EF9: AD 0A 7B     LDA  $7B0A
-5EFC: 0A           ASL  
+5EFC: 0A           ASL  A
 5EFD: 18           CLC  
 5EFE: 6D 0A 7B     ADC  $7B0A
 5F01: AA           TAX  
@@ -14017,8 +11743,7 @@
 5F89: A9 07        LDA  #$07
 5F8B: 8D 08 7B     STA  $7B08
 5F8E: 4C 98 7A     JMP  $7A98
-5F91: B7           ???  
-5F92: 0A           ASL  
+5F91: B7 0A        LAX  $0A,Y
 5F93: 00           BRK  
 5F94: AD 95 76     LDA  $7695
 5F97: 0D 96 76     ORA  $7696
@@ -14026,7 +11751,7 @@
 5F9C: 60           RTS  
 5F9D: A2 00        LDX  #$00
 5F9F: 8A           TXA  
-5FA0: 0A           ASL  
+5FA0: 0A           ASL  A
 5FA1: A8           TAY  
 5FA2: B9 37 6B     LDA  $6B37,Y
 5FA5: 38           SEC  
@@ -14054,7 +11779,7 @@
 5FD2: B9 68 6B     LDA  $6B68,Y
 5FD5: 9D 68 6B     STA  $6B68,X
 5FD8: 98           TYA  
-5FD9: 0A           ASL  
+5FD9: 0A           ASL  A
 5FDA: 85 17        STA  $17
 5FDC: 18           CLC  
 5FDD: 65 14        ADC  $14
@@ -14083,7 +11808,7 @@
 6010: C6 14        DEC  $14
 6012: 4C 45 7B     JMP  $7B45
 6015: AD 0A 7B     LDA  $7B0A
-6018: 0A           ASL  
+6018: 0A           ASL  A
 6019: AA           TAX  
 601A: AD 95 76     LDA  $7695
 601D: 9D 36 6B     STA  $6B36,X
@@ -14161,190 +11886,158 @@
 60C7: 20 20 54     JSR  $5420
 60CA: 48           PHA  
 60CB: 45 20        EOR  $20
-60CD: 54           ???  
-60CE: 4F           ???  
-60CF: 57           ???  
-60D0: 45 52        EOR  $52
+60CD: 54 4F        NOP  $4F,X
+60CF: 57 45        SRE  $45,X
+60D1: 52           JAM  
 60D2: 20 49 53     JSR  $5349
 60D5: 20 44 45     JSR  $4544
-60D8: 53           ???  
-60D9: 54           ???  
-60DA: 52           ???  
-60DB: 4F           ???  
-60DC: 59 45 44     EOR  $4445,Y
-60DF: 2E 20 41     ROL  $4120
-60E2: 53           ???  
+60D8: 53 54        SRE  ($54),Y
+60DA: 52           JAM  
+60DB: 4F 59 45     SRE  $4559
+60DE: 44 2E        NOP  $2E
+60E0: 20 41 53     JSR  $5341
 60E3: 20 42 52     JSR  $5242
 60E6: 49 47        EOR  #$47
 60E8: 48           PHA  
-60E9: 54           ???  
-60EA: B7           ???  
-60EB: 07           ???  
-60EC: 20 49 4E     JSR  $4E49
+60E9: 54 B7        NOP  $B7,X
+60EB: 07 20        SLO  $20
+60ED: 49 4E        EOR  #$4E
 60EF: 20 49 54     JSR  $5449
-60F2: 53           ???  
-60F3: 20 44 45     JSR  $4544
+60F2: 53 20        SRE  ($20),Y
+60F4: 44 45        NOP  $45
 60F6: 4D 49 53     EOR  $5349
 60F9: 45 20        EOR  $20
 60FB: 41 53        EOR  ($53,X)
 60FD: 20 49 54     JSR  $5449
 6100: 20 57 41     JSR  $4157
-6103: 53           ???  
-6104: 20 44 41     JSR  $4144
-6107: 52           ???  
-6108: 4B           ???  
-6109: 20 49 4E     JSR  $4E49
+6103: 53 20        SRE  ($20),Y
+6105: 44 41        NOP  $41
+6107: 52           JAM  
+6108: 4B 20        ALR  #$20
+610A: 49 4E        EOR  #$4E
 610C: 20 49 54     JSR  $5449
-610F: 53           ???  
-6110: B7           ???  
+610F: 53 B7        SRE  ($B7),Y
 6111: 05 20        ORA  $20
 6113: 50 52        BVC  $6167
 6115: 45 53        EOR  $53
 6117: 45 4E        EOR  $4E
-6119: 43           ???  
-611A: 45 2E        EOR  $2E
-611C: 20 41 20     JSR  $2041
-611F: 43           ???  
-6120: 48           PHA  
+6119: 43 45        SRE  ($45,X)
+611B: 2E 20 41     ROL  $4120
+611E: 20 43 48     JSR  $4843
 6121: 41 50        EOR  ($50,X)
-6123: 54           ???  
-6124: 45 52        EOR  $52
+6123: 54 45        NOP  $45,X
+6125: 52           JAM  
 6126: 20 49 53     JSR  $5349
 6129: 20 46 49     JSR  $4946
 612C: 4E 49 53     LSR  $5349
 612F: 48           PHA  
 6130: 45 44        EOR  $44
 6132: 20 41 4E     JSR  $4E41
-6135: 44           ???  
-6136: B7           ???  
+6135: 44 B7        NOP  $B7
 6137: 05 20        ORA  $20
 6139: 41 4E        EOR  ($4E,X)
-613B: 4F           ???  
-613C: 54           ???  
-613D: 48           PHA  
+613B: 4F 54 48     SRE  $4854
 613E: 45 52        EOR  $52
 6140: 20 56 4F     JSR  $4F56
 6143: 4C 55 4D     JMP  $4D55
 6146: 45 20        EOR  $20
 6148: 49 53        EOR  #$53
 614A: 20 50 55     JSR  $5550
-614D: 54           ???  
-614E: 20 4F 4E     JSR  $4E4F
-6151: 20 54 48     JSR  $4854
+614D: 54 20        NOP  $20,X
+614F: 4F 4E 20     SRE  $204E
+6152: 54 48        NOP  $48,X
 6154: 45 20        EOR  $20
-6156: 53           ???  
-6157: 48           PHA  
+6156: 53 48        SRE  ($48),Y
 6158: 45 4C        EOR  $4C
 615A: 46 2E        LSR  $2E
-615C: B7           ???  
-615D: 05 20        ORA  $20
-615F: 42           ???  
-6160: 55 54        EOR  $54,X
-6162: 20 54 48     JSR  $4854
+615C: B7 05        LAX  $05,Y
+615E: 20 42 55     JSR  $5542
+6161: 54 20        NOP  $20,X
+6163: 54 48        NOP  $48,X
 6165: 45 20        EOR  $20
-6167: 53           ???  
-6168: 54           ???  
-6169: 4F           ???  
-616A: 52           ???  
-616B: 59 20 49     EOR  $4920,Y
-616E: 53           ???  
+6167: 53 54        SRE  ($54),Y
+6169: 4F 52 59     SRE  $5952
+616C: 20 49 53     JSR  $5349
 616F: 20 4E 4F     JSR  $4F4E
-6172: 54           ???  
-6173: 20 46 49     JSR  $4946
+6172: 54 20        NOP  $20,X
+6174: 46 49        LSR  $49
 6176: 4E 49 53     LSR  $5349
 6179: 48           PHA  
 617A: 45 44        EOR  $44
 617C: 2E B7 0A     ROL  $0AB7
 617F: 20 49 4E     JSR  $4E49
-6182: 44           ???  
-6183: 45 45        EOR  $45
-6185: 44           ???  
+6182: 44 45        NOP  $45
+6184: 45 44        EOR  $44
 6186: 2C 20 49     BIT  $4920
-6189: 54           ???  
-618A: 20 49 53     JSR  $5349
+6189: 54 20        NOP  $20,X
+618B: 49 53        EOR  #$53
 618D: 20 4A 55     JSR  $554A
-6190: 53           ???  
-6191: 54           ???  
+6190: 53 54        SRE  ($54),Y
 6192: 20 42 45     JSR  $4542
-6195: 47           ???  
-6196: 49 4E        EOR  #$4E
-6198: 4E 49 4E     LSR  $4E49
-619B: 47           ???  
-619C: 2E 2E 2E     ROL  $2E2E
-619F: FF           ???  
+6195: 47 49        SRE  $49
+6197: 4E 4E 49     LSR  $494E
+619A: 4E 47 2E     LSR  $2E47
+619D: 2E 2E FF     ROL  $FF2E
 61A0: 69 7D        ADC  #$7D
-61A2: DF           ???  
-61A3: 7D 7D 7E     ADC  $7E7D,X
-61A6: 1B           ???  
-61A7: 7F           ???  
+61A2: DF 7D 7D     DCP  $7D7D,X
+61A5: 7E 1B 7F     ROR  $7F1B,X
 61A8: 91 7F        STA  ($7F),Y
-61AA: 07           ???  
-61AB: 80           ???  
+61AA: 07 80        SLO  $80
 61AC: 7D 80 CB     ADC  $CB80,X
-61AF: 80           ???  
-61B0: 69 81        ADC  #$81
-61B2: DF           ???  
+61AF: 80 69        NOP  #$69
+61B1: 81 DF        STA  ($DF,X)
 61B3: 81 55        STA  ($55,X)
-61B5: 82           ???  
-61B6: F3           ???  
-61B7: 82           ???  
-61B8: 91 83        STA  ($83),Y
-61BA: 07           ???  
+61B5: 82 F3        NOP  #$F3
+61B7: 82 91        NOP  #$91
+61B9: 83 07        SAX  ($07,X)
 61BB: 84 7D        STY  $7D
 61BD: 84 CB        STY  $CB
 61BF: 84 69        STY  $69
 61C1: 85 07        STA  $07
 61C3: 86 7D        STX  $7D
 61C5: 86 43        STX  $43
-61C7: 87           ???  
-61C8: B9 87 2F     LDA  $2F87,Y
+61C7: 87 B9        SAX  $B9
+61C9: 87 2F        SAX  $2F
 61CB: 88           DEY  
 61CC: A5 88        LDA  $88
-61CE: 43           ???  
-61CF: 89           ???  
+61CE: 43 89        SRE  ($89,X)
 61D0: E1 89        SBC  ($89,X)
-61D2: A7           ???  
-61D3: 8A           TXA  
+61D2: A7 8A        LAX  $8A
 61D4: 1D 8B 93     ORA  $938B,X
-61D7: 8B           ???  
-61D8: 31 8C        AND  ($8C),Y
-61DA: CF           ???  
-61DB: 8C 45 8D     STY  $8D45
-61DE: 93           ???  
-61DF: 8D 20 20     STA  $2020
-61E2: 22           ???  
+61D7: 8B 31        ANE  #$31
+61D9: 8C CF 8C     STY  $8CCF
+61DC: 45 8D        EOR  $8D
+61DE: 93 8D        SHA  ($8D),Y
+61E0: 20 20 22     JSR  $2220
 61E3: 49 20        EOR  #$20
 61E5: 41 4D        EOR  ($4D,X)
 61E7: 20 54 48     JSR  $4854
 61EA: 45 20        EOR  $20
 61EC: 4D 41 53     EOR  $5341
-61EF: 54           ???  
-61F0: 45 52        EOR  $52
+61EF: 54 45        NOP  $45,X
+61F1: 52           JAM  
 61F2: 20 4F 46     JSR  $464F
 61F5: 20 4D 59     JSR  $594D
 61F8: 20 46 41     JSR  $4146
-61FB: 54           ???  
-61FC: 45 3B        EOR  $3B
-61FE: B7           ???  
-61FF: 0D 20 49     ORA  $4920
-6202: 20 41 4D     JSR  $4D41
+61FB: 54 45        NOP  $45,X
+61FD: 3B B7 0D     RLA  $0DB7,Y
+6200: 20 49 20     JSR  $2049
+6203: 41 4D        EOR  ($4D,X)
 6205: 20 54 48     JSR  $4854
 6208: 45 20        EOR  $20
-620A: 43           ???  
-620B: 41 50        EOR  ($50,X)
-620D: 54           ???  
+620A: 43 41        SRE  ($41,X)
+620C: 50 54        BVC  $6262
 620E: 41 49        EOR  ($49,X)
 6210: 4E 20 4F     LSR  $4F20
 6213: 46 20        LSR  $20
 6215: 4D 59 20     EOR  $2059
-6218: 53           ???  
-6219: 4F           ???  
+6218: 53 4F        SRE  ($4F),Y
 621A: 55 4C        EOR  $4C,X
 621C: 2E 22 B7     ROL  $B722
 621F: 08           PHP  
 6220: 20 FF B7     JSR  $B7FF
-6223: 13           ???  
-6224: 20 57 49     JSR  $4957
+6223: 13 20        SLO  ($20),Y
+6225: 57 49        SRE  $49,X
 6227: 4C 4C 49     JMP  $494C
 622A: 41 4D        EOR  ($4D,X)
 622C: 20 45 2E     JSR  $2E45
@@ -14352,66 +12045,58 @@
 6232: 4E 4C 45     LSR  $454C
 6235: 59 FF 20     EOR  $20FF,Y
 6238: 20 22 49     JSR  $4922
-623B: 54           ???  
-623C: 20 49 53     JSR  $5349
+623B: 54 20        NOP  $20,X
+623D: 49 53        EOR  #$53
 623F: 20 4E 4F     JSR  $4F4E
-6242: 54           ???  
-6243: 20 54 52     JSR  $5254
+6242: 54 20        NOP  $20,X
+6244: 54 52        NOP  $52,X
 6246: 55 54        EOR  $54,X
 6248: 48           PHA  
-6249: B7           ???  
-624A: 19 20 54     ORA  $5420,Y
-624D: 48           PHA  
+6249: B7 19        LAX  $19,Y
+624B: 20 54 48     JSR  $4854
 624E: 41 54        EOR  ($54,X)
 6250: 20 4D 41     JSR  $414D
-6253: 4B           ???  
-6254: 45 53        EOR  $53
-6256: 20 4D 41     JSR  $414D
-6259: 4E 20 47     LSR  $4720
-625C: 52           ???  
+6253: 4B 45        ALR  #$45
+6255: 53 20        SRE  ($20),Y
+6257: 4D 41 4E     EOR  $4E41
+625A: 20 47 52     JSR  $5247
 625D: 45 41        EOR  $41
-625F: 54           ???  
-6260: 2C B7 13     BIT  $13B7
+625F: 54 2C        NOP  $2C,X
+6261: B7 13        LAX  $13,Y
 6263: 20 42 55     JSR  $5542
-6266: 54           ???  
-6267: 20 4D 41     JSR  $414D
-626A: 4E 20 57     LSR  $5720
-626D: 48           PHA  
-626E: 4F           ???  
-626F: 20 4D 41     JSR  $414D
-6272: 4B           ???  
+6266: 54 20        NOP  $20,X
+6268: 4D 41 4E     EOR  $4E41
+626B: 20 57 48     JSR  $4857
+626E: 4F 20 4D     SRE  $4D20
+6271: 41 4B        EOR  ($4B,X)
 6273: 45 53        EOR  $53
 6275: 20 54 52     JSR  $5254
 6278: 55 54        EOR  $54,X
 627A: 48           PHA  
 627B: 20 47 52     JSR  $5247
 627E: 45 41        EOR  $41
-6280: 54           ???  
-6281: 2E 22 B7     ROL  $B722
-6284: 06 20        ASL  $20
-6286: FF           ???  
-6287: B7           ???  
-6288: 1A           ???  
+6280: 54 2E        NOP  $2E,X
+6282: 22           JAM  
+6283: B7 06        LAX  $06,Y
+6285: 20 FF B7     JSR  $B7FF
+6288: 1A           NOP  
 6289: 20 43 4F     JSR  $4F43
 628C: 4E 46 55     LSR  $5546
-628F: 43           ???  
-6290: 49 4F        EOR  #$4F
-6292: 55 53        EOR  $53,X
-6294: FF           ???  
-6295: 20 20 22     JSR  $2220
+628F: 43 49        SRE  ($49,X)
+6291: 4F 55 53     SRE  $5355
+6294: FF 20 20     ISB  $2020,X
+6297: 22           JAM  
 6298: 45 58        EOR  $58
 629A: 50 45        BVC  $62E1
-629C: 52           ???  
+629C: 52           JAM  
 629D: 49 45        EOR  #$45
 629F: 4E 43 45     LSR  $4543
 62A2: 20 49 53     JSR  $5349
 62A5: 20 54 48     JSR  $4854
 62A8: 45 20        EOR  $20
-62AA: 57           ???  
-62AB: 4F           ???  
-62AC: 52           ???  
-62AD: 53           ???  
-62AE: 54           ???  
+62AA: 57 4F        SRE  $4F,X
+62AC: 52           JAM  
+62AD: 53 54        SRE  ($54),Y
 62AF: 20 54 45     JSR  $4554
 62B2: 41 43        EOR  ($43,X)
 62B4: 48           PHA  
@@ -14420,59 +12105,48 @@
 62BA: 20 49 54     JSR  $5449
 62BD: 20 47 49     JSR  $4947
 62C0: 56 45        LSR  $45,X
-62C2: 53           ???  
-62C3: 20 54 48     JSR  $4854
+62C2: 53 20        SRE  ($20),Y
+62C4: 54 48        NOP  $48,X
 62C6: 45 20        EOR  $20
-62C8: 54           ???  
-62C9: 45 53        EOR  $53
-62CB: 54           ???  
+62C8: 54 45        NOP  $45,X
+62CA: 53 54        SRE  ($54),Y
 62CC: 20 42 45     JSR  $4542
 62CF: 46 4F        LSR  $4F
-62D1: 52           ???  
+62D1: 52           JAM  
 62D2: 45 20        EOR  $20
 62D4: 50 52        BVC  $6328
 62D6: 45 53        EOR  $53
 62D8: 45 4E        EOR  $4E
-62DA: 54           ???  
-62DB: 49 4E        EOR  #$4E
-62DD: 47           ???  
-62DE: B7           ???  
+62DA: 54 49        NOP  $49,X
+62DC: 4E 47 B7     LSR  $B747
 62DF: 05 20        ORA  $20
-62E1: 54           ???  
-62E2: 48           PHA  
+62E1: 54 48        NOP  $48,X
 62E3: 45 20        EOR  $20
 62E5: 4C 45 53     JMP  $5345
-62E8: 53           ???  
-62E9: 4F           ???  
+62E8: 53 4F        SRE  ($4F),Y
 62EA: 4E 2E 22     LSR  $222E
-62ED: B7           ???  
-62EE: 19 20 FF     ORA  $FF20,Y
-62F1: B7           ???  
-62F2: 1A           ???  
+62ED: B7 19        LAX  $19,Y
+62EF: 20 FF B7     JSR  $B7FF
+62F2: 1A           NOP  
 62F3: 20 56 45     JSR  $4556
-62F6: 52           ???  
+62F6: 52           JAM  
 62F7: 4E 4F 4E     LSR  $4E4F
 62FA: 20 4C 41     JSR  $414C
-62FD: 57           ???  
-62FE: FF           ???  
+62FD: 57 FF        SRE  $FF,X
 62FF: 20 20 22     JSR  $2220
 6302: 49 4E        EOR  #$4E
 6304: 20 54 48     JSR  $4854
 6307: 45 20        EOR  $20
-6309: 53           ???  
-630A: 43           ???  
+6309: 53 43        SRE  ($43),Y
 630B: 41 4C        EOR  ($4C,X)
 630D: 45 20        EOR  $20
-630F: 4F           ???  
-6310: 46 20        LSR  $20
-6312: 44           ???  
-6313: 45 53        EOR  $53
-6315: 54           ???  
+630F: 4F 46 20     SRE  $2046
+6312: 44 45        NOP  $45
+6314: 53 54        SRE  ($54),Y
 6316: 49 4E        EOR  #$4E
 6318: 49 45        EOR  #$45
-631A: 53           ???  
-631B: 2C 20 42     BIT  $4220
-631E: 52           ???  
+631A: 53 2C        SRE  ($2C),Y
+631C: 20 42 52     JSR  $5242
 631F: 41 57        EOR  ($57,X)
 6321: 4E B7 08     LSR  $08B7
 6324: 20 57 49     JSR  $4957
@@ -14484,59 +12158,45 @@
 6334: 48           PHA  
 6335: 20 41 53     JSR  $5341
 6338: 20 4D 55     JSR  $554D
-633B: 43           ???  
-633C: 48           PHA  
+633B: 43 48        SRE  ($48,X)
 633D: 20 41 53     JSR  $5341
 6340: 20 42 52     JSR  $5242
 6343: 41 49        EOR  ($49,X)
 6345: 4E 2E 22     LSR  $222E
 6348: 20 20 FF     JSR  $FF20
-634B: B7           ???  
-634C: 10 20        BPL  $636E
-634E: 4A           LSR  
-634F: 41 4D        EOR  ($4D,X)
-6351: 45 53        EOR  $53
+634B: B7 10        LAX  $10,Y
+634D: 20 4A 41     JSR  $414A
+6350: 4D 45 53     EOR  $5345
 6353: 20 52 55     JSR  $5552
-6356: 53           ???  
-6357: 53           ???  
+6356: 53 53        SRE  ($53),Y
 6358: 45 4C        EOR  $4C
 635A: 4C 20 4C     JMP  $4C20
-635D: 4F           ???  
-635E: 57           ???  
-635F: 45 4C        EOR  $4C
-6361: 4C FF 20     JMP  $20FF
-6364: 20 22 43     JSR  $4322
-6367: 48           PHA  
+635D: 4F 57 45     SRE  $4557
+6360: 4C 4C FF     JMP  $FF4C
+6363: 20 20 22     JSR  $2220
+6366: 43 48        SRE  ($48,X)
 6368: 41 4E        EOR  ($4E,X)
-636A: 47           ???  
-636B: 45 20        EOR  $20
-636D: 59 4F 55     EOR  $554F,Y
-6370: 52           ???  
+636A: 47 45        SRE  $45
+636C: 20 59 4F     JSR  $4F59
+636F: 55 52        EOR  $52,X
 6371: 20 54 48     JSR  $4854
-6374: 4F           ???  
-6375: 55 47        EOR  $47,X
+6374: 4F 55 47     SRE  $4755
 6377: 48           PHA  
-6378: 54           ???  
-6379: 53           ???  
-637A: B7           ???  
-637B: 14           ???  
+6378: 54 53        NOP  $53,X
+637A: B7 14        LAX  $14,Y
 637C: 20 41 4E     JSR  $4E41
-637F: 44           ???  
-6380: 20 59 4F     JSR  $4F59
-6383: 55 20        EOR  $20,X
-6385: 43           ???  
-6386: 48           PHA  
+637F: 44 20        NOP  $20
+6381: 59 4F 55     EOR  $554F,Y
+6384: 20 43 48     JSR  $4843
 6387: 41 4E        EOR  ($4E,X)
-6389: 47           ???  
-638A: 45 20        EOR  $20
-638C: 59 4F 55     EOR  $554F,Y
-638F: 52           ???  
+6389: 47 45        SRE  $45
+638B: 20 59 4F     JSR  $4F59
+638E: 55 52        EOR  $52,X
 6390: 20 57 4F     JSR  $4F57
-6393: 52           ???  
+6393: 52           JAM  
 6394: 4C 44 2E     JMP  $2E44
-6397: 22           ???  
-6398: B7           ???  
-6399: 0A           ASL  
+6397: 22           JAM  
+6398: B7 0A        LAX  $0A,Y
 639A: 20 FF B7     JSR  $B7FF
 639D: 10 20        BPL  $63BF
 639F: 4E 4F 52     LSR  $524F
@@ -14548,181 +12208,150 @@
 63B0: 41 4C        EOR  ($4C,X)
 63B2: 45 FF        EOR  $FF
 63B4: 20 20 22     JSR  $2220
-63B7: 44           ???  
-63B8: 4F           ???  
+63B7: 44 4F        NOP  $4F
 63B9: 20 4E 4F     JSR  $4F4E
-63BC: 54           ???  
-63BD: 20 4E 45     JSR  $454E
-63C0: 45 44        EOR  $44
-63C2: 4C 45 53     JMP  $5345
-63C5: 53           ???  
-63C6: 4C 59 20     JMP  $2059
-63C9: 45 4E        EOR  $4E
-63CB: 44           ???  
-63CC: 41 4E        EOR  ($4E,X)
-63CE: 47           ???  
-63CF: 45 52        EOR  $52
+63BC: 54 20        NOP  $20,X
+63BE: 4E 45 45     LSR  $4545
+63C1: 44 4C        NOP  $4C
+63C3: 45 53        EOR  $53
+63C5: 53 4C        SRE  ($4C),Y
+63C7: 59 20 45     EOR  $4520,Y
+63CA: 4E 44 41     LSR  $4144
+63CD: 4E 47 45     LSR  $4547
+63D0: 52           JAM  
 63D1: 20 59 4F     JSR  $4F59
 63D4: 55 52        EOR  $52,X
-63D6: B7           ???  
-63D7: 09 20        ORA  #$20
-63D9: 4C 49 56     JMP  $5649
-63DC: 45 53        EOR  $53
-63DE: 20 55 4E     JSR  $4E55
-63E1: 54           ???  
-63E2: 49 4C        EOR  #$4C
-63E4: 20 49 20     JSR  $2049
-63E7: 47           ???  
-63E8: 49 56        EOR  #$56
-63EA: 45 20        EOR  $20
-63EC: 59 4F 55     EOR  $554F,Y
-63EF: 20 54 48     JSR  $4854
+63D6: B7 09        LAX  $09,Y
+63D8: 20 4C 49     JSR  $494C
+63DB: 56 45        LSR  $45,X
+63DD: 53 20        SRE  ($20),Y
+63DF: 55 4E        EOR  $4E,X
+63E1: 54 49        NOP  $49,X
+63E3: 4C 20 49     JMP  $4920
+63E6: 20 47 49     JSR  $4947
+63E9: 56 45        LSR  $45,X
+63EB: 20 59 4F     JSR  $4F59
+63EE: 55 20        EOR  $20,X
+63F0: 54 48        NOP  $48,X
 63F2: 45 20        EOR  $20
-63F4: 53           ???  
-63F5: 49 47        EOR  #$47
-63F7: 4E 41 4C     LSR  $4C41
+63F4: 53 49        SRE  ($49),Y
+63F6: 47 4E        SRE  $4E
+63F8: 41 4C        EOR  ($4C,X)
 63FA: 2E 22 20     ROL  $2022
 63FD: 20 FF B7     JSR  $B7FF
 6400: 10 20        BPL  $6422
-6402: 44           ???  
-6403: 57           ???  
+6402: 44 57        NOP  $57
 6404: 49 47        EOR  #$47
 6406: 48           PHA  
-6407: 54           ???  
-6408: 20 44 2E     JSR  $2E44
+6407: 54 20        NOP  $20,X
+6409: 44 2E        NOP  $2E
 640B: 20 45 49     JSR  $4945
-640E: 53           ???  
-640F: 45 4E        EOR  $4E
-6411: 48           PHA  
-6412: 4F           ???  
-6413: 57           ???  
-6414: 45 52        EOR  $52
-6416: FF           ???  
-6417: 20 20 22     JSR  $2220
-641A: 54           ???  
-641B: 4F           ???  
+640E: 53 45        SRE  ($45),Y
+6410: 4E 48 4F     LSR  $4F48
+6413: 57 45        SRE  $45,X
+6415: 52           JAM  
+6416: FF 20 20     ISB  $2020,X
+6419: 22           JAM  
+641A: 54 4F        NOP  $4F,X
 641C: 20 4B 4E     JSR  $4E4B
-641F: 4F           ???  
-6420: 57           ???  
-6421: 20 41 4E     JSR  $4E41
-6424: 44           ???  
-6425: 20 4E 4F     JSR  $4F4E
-6428: 54           ???  
+641F: 4F 57 20     SRE  $2057
+6422: 41 4E        EOR  ($4E,X)
+6424: 44 20        NOP  $20
+6426: 4E 4F 54     LSR  $544F
 6429: 20 41 43     JSR  $4341
-642C: 54           ???  
-642D: 20 49 53     JSR  $5349
+642C: 54 20        NOP  $20,X
+642E: 49 53        EOR  #$53
 6430: 20 54 4F     JSR  $4F54
 6433: 20 4E 4F     JSR  $4F4E
-6436: 54           ???  
-6437: 20 4B 4E     JSR  $4E4B
-643A: 4F           ???  
-643B: 57           ???  
-643C: 2E 22 20     ROL  $2022
-643F: FF           ???  
-6440: B7           ???  
+6436: 54 20        NOP  $20,X
+6438: 4B 4E        ALR  #$4E
+643A: 4F 57 2E     SRE  $2E57
+643D: 22           JAM  
+643E: 20 FF B7     JSR  $B7FF
 6441: 16 20        ASL  $20,X
-6443: 57           ???  
-6444: 41 4E        EOR  ($4E,X)
-6446: 47           ???  
-6447: 20 59 41     JSR  $4159
-644A: 4E 47 20     LSR  $2047
+6443: 57 41        SRE  $41,X
+6445: 4E 47 20     LSR  $2047
+6448: 59 41 4E     EOR  $4E41,Y
+644B: 47 20        SRE  $20
 644D: 4D 49 4E     EOR  $4E49
-6450: 47           ???  
-6451: FF           ???  
+6450: 47 FF        SRE  $FF
 6452: 20 20 22     JSR  $2220
-6455: 54           ???  
-6456: 48           PHA  
+6455: 54 48        NOP  $48,X
 6457: 45 20        EOR  $20
-6459: 44           ???  
-645A: 4F           ???  
-645B: 4F           ???  
-645C: 52           ???  
-645D: 20 54 4F     JSR  $4F54
+6459: 44 4F        NOP  $4F
+645B: 4F 52 20     SRE  $2052
+645E: 54 4F        NOP  $4F,X
 6460: 20 59 4F     JSR  $4F59
 6463: 55 52        EOR  $52,X
 6465: 20 43 41     JSR  $4143
-6468: 47           ???  
-6469: 45 20        EOR  $20
-646B: 49 53        EOR  #$53
+6468: 47 45        SRE  $45
+646A: 20 49 53     JSR  $5349
 646D: 20 4F 50     JSR  $504F
 6470: 45 4E        EOR  $4E
 6472: 2E B7 0A     ROL  $0AB7
 6475: 20 41 4C     JSR  $4C41
 6478: 4C 20 59     JMP  $5920
-647B: 4F           ???  
-647C: 55 20        EOR  $20,X
+647B: 4F 55 20     SRE  $2055
 647E: 48           PHA  
 647F: 41 56        EOR  ($56,X)
 6481: 45 20        EOR  $20
-6483: 54           ???  
-6484: 4F           ???  
+6483: 54 4F        NOP  $4F,X
 6485: 20 44 4F     JSR  $4F44
 6488: 20 49 53     JSR  $5349
 648B: 20 57 41     JSR  $4157
 648E: 4C 4B 20     JMP  $204B
-6491: 4F           ???  
-6492: 55 54        EOR  $54,X
+6491: 4F 55 54     SRE  $5455
 6494: 2C B7 09     BIT  $09B7
 6497: 20 49 46     JSR  $4649
 649A: 20 59 4F     JSR  $4F59
 649D: 55 20        EOR  $20,X
-649F: 44           ???  
-64A0: 41 52        EOR  ($52,X)
+649F: 44 41        NOP  $41
+64A1: 52           JAM  
 64A2: 45 2E        EOR  $2E
-64A4: 22           ???  
-64A5: B7           ???  
-64A6: 18           CLC  
+64A4: 22           JAM  
+64A5: B7 18        LAX  $18,Y
 64A7: 20 FF B7     JSR  $B7FF
 64AA: 18           CLC  
 64AB: 20 47 45     JSR  $4547
-64AE: 4F           ???  
-64AF: 52           ???  
-64B0: 47           ???  
+64AE: 4F 52 47     SRE  $4752
 64B1: 45 20        EOR  $20
 64B3: 4C 55 43     JMP  $4355
 64B6: 41 53        EOR  ($53,X)
-64B8: FF           ???  
-64B9: 20 20 22     JSR  $2220
+64B8: FF 20 20     ISB  $2020,X
+64BB: 22           JAM  
 64BC: 50 52        BVC  $6510
 64BE: 55 44        EOR  $44,X
 64C0: 45 4E        EOR  $4E
-64C2: 43           ???  
-64C3: 45 20        EOR  $20
-64C5: 4B           ???  
-64C6: 45 45        EOR  $45
-64C8: 50 53        BVC  $651D
-64CA: 20 4C 49     JSR  $494C
-64CD: 46 45        LSR  $45
-64CF: 20 53 41     JSR  $4153
+64C2: 43 45        SRE  ($45,X)
+64C4: 20 4B 45     JSR  $454B
+64C7: 45 50        EOR  $50
+64C9: 53 20        SRE  ($20),Y
+64CB: 4C 49 46     JMP  $4649
+64CE: 45 20        EOR  $20
+64D0: 53 41        SRE  ($41),Y
 64D2: 46 45        LSR  $45
 64D4: 2C B7 0F     BIT  $0FB7
 64D7: 20 42 55     JSR  $5542
-64DA: 54           ???  
-64DB: 20 44 4F     JSR  $4F44
+64DA: 54 20        NOP  $20,X
+64DC: 44 4F        NOP  $4F
 64DE: 45 53        EOR  $53
 64E0: 20 4E 4F     JSR  $4F4E
-64E3: 54           ???  
-64E4: 20 4F 46     JSR  $464F
-64E7: 54           ???  
+64E3: 54 20        NOP  $20,X
+64E5: 4F 46 54     SRE  $5446
 64E8: 45 4E        EOR  $4E
 64EA: 20 4D 41     JSR  $414D
-64ED: 4B           ???  
-64EE: 45 20        EOR  $20
-64F0: 49 54        EOR  #$54
+64ED: 4B 45        ALR  #$45
+64EF: 20 49 54     JSR  $5449
 64F2: 20 48 41     JSR  $4148
 64F5: 50 50        BVC  $6547
 64F7: 59 2E 22     EOR  $222E,Y
 64FA: 20 20 20     JSR  $2020
-64FD: FF           ???  
-64FE: B7           ???  
-64FF: 16 20        ASL  $20,X
-6501: 53           ???  
-6502: 41 4D        EOR  ($4D,X)
-6504: 55 45        EOR  $45,X
+64FD: FF B7 16     ISB  $16B7,X
+6500: 20 53 41     JSR  $4153
+6503: 4D 55 45     EOR  $4555
 6506: 4C 20 4A     JMP  $4A20
-6509: 4F           ???  
-650A: 48           PHA  
-650B: 4E 53 4F     LSR  $4F53
+6509: 4F 48 4E     SRE  $4E48
+650C: 53 4F        SRE  ($4F),Y
 650E: 4E FF 20     LSR  $20FF
 6511: 20 22 4D     JSR  $4D22
 6514: 49 4C        EOR  #$4C
@@ -14731,187 +12360,161 @@
 651A: 59 20 49     EOR  $4920,Y
 651D: 4E 54 45     LSR  $4554
 6520: 4C 4C 49     JMP  $494C
-6523: 47           ???  
-6524: 45 4E        EOR  $4E
-6526: 43           ???  
-6527: 45 B7        EOR  $B7
-6529: 13           ???  
+6523: 47 45        SRE  $45
+6525: 4E 43 45     LSR  $4543
+6528: B7 13        LAX  $13,Y
 652A: 20 49 53     JSR  $5349
 652D: 20 41 20     JSR  $2041
-6530: 43           ???  
-6531: 4F           ???  
+6530: 43 4F        SRE  ($4F,X)
 6532: 4E 54 52     LSR  $5254
 6535: 41 44        EOR  ($44,X)
 6537: 49 43        EOR  #$43
-6539: 54           ???  
-653A: 49 4F        EOR  #$4F
-653C: 4E 20 49     LSR  $4920
-653F: 4E 20 54     LSR  $5420
-6542: 45 52        EOR  $52
+6539: 54 49        NOP  $49,X
+653B: 4F 4E 20     SRE  $204E
+653E: 49 4E        EOR  #$4E
+6540: 20 54 45     JSR  $4554
+6543: 52           JAM  
 6544: 4D 53 2E     EOR  $2E53
-6547: 22           ???  
-6548: B7           ???  
-6549: 08           PHP  
+6547: 22           JAM  
+6548: B7 08        LAX  $08,Y
 654A: 20 FF B7     JSR  $B7FF
 654D: 18           CLC  
 654E: 20 47 52     JSR  $5247
-6551: 4F           ???  
-6552: 55 43        EOR  $43,X
+6551: 4F 55 43     SRE  $4355
 6554: 48           PHA  
-6555: 4F           ???  
-6556: 20 4D 41     JSR  $414D
-6559: 52           ???  
+6555: 4F 20 4D     SRE  $4D20
+6558: 41 52        EOR  ($52,X)
 655A: 58           CLI  
-655B: FF           ???  
-655C: 20 20 22     JSR  $2220
+655B: FF 20 20     ISB  $2020,X
+655E: 22           JAM  
 655F: 49 20        EOR  #$20
 6561: 48           PHA  
 6562: 41 56        EOR  ($56,X)
 6564: 45 20        EOR  $20
-6566: 4F           ???  
-6567: 46 46        LSR  $46
+6566: 4F 46 46     SRE  $4646
 6569: 45 4E        EOR  $4E
-656B: 44           ???  
-656C: 45 44        EOR  $44
-656E: 20 47 4F     JSR  $4F47
-6571: 44           ???  
-6572: 20 41 4E     JSR  $4E41
-6575: 44           ???  
-6576: 20 4D 41     JSR  $414D
-6579: 4E 4B 49     LSR  $494B
+656B: 44 45        NOP  $45
+656D: 44 20        NOP  $20
+656F: 47 4F        SRE  $4F
+6571: 44 20        NOP  $20
+6573: 41 4E        EOR  ($4E,X)
+6575: 44 20        NOP  $20
+6577: 4D 41 4E     EOR  $4E41
+657A: 4B 49        ALR  #$49
 657C: 4E 44 B7     LSR  $B744
 657F: 09 20        ORA  #$20
-6581: 42           ???  
+6581: 42           JAM  
 6582: 45 43        EOR  $43
 6584: 41 55        EOR  ($55,X)
-6586: 53           ???  
-6587: 45 20        EOR  $20
-6589: 4D 59 20     EOR  $2059
-658C: 57           ???  
-658D: 4F           ???  
-658E: 52           ???  
-658F: 4B           ???  
-6590: 20 44 49     JSR  $4944
-6593: 44           ???  
-6594: 20 4E 4F     JSR  $4F4E
-6597: 54           ???  
+6586: 53 45        SRE  ($45),Y
+6588: 20 4D 59     JSR  $594D
+658B: 20 57 4F     JSR  $4F57
+658E: 52           JAM  
+658F: 4B 20        ALR  #$20
+6591: 44 49        NOP  $49
+6593: 44 20        NOP  $20
+6595: 4E 4F 54     LSR  $544F
 6598: 20 52 45     JSR  $4552
 659B: 41 43        EOR  ($43,X)
 659D: 48           PHA  
-659E: B7           ???  
-659F: 0B           ???  
+659E: B7 0B        LAX  $0B,Y
 65A0: 20 54 48     JSR  $4854
 65A3: 45 20        EOR  $20
 65A5: 51 55        EOR  ($55),Y
 65A7: 41 4C        EOR  ($4C,X)
 65A9: 49 54        EOR  #$54
 65AB: 59 20 49     EOR  $4920,Y
-65AE: 54           ???  
-65AF: 20 53 48     JSR  $4853
-65B2: 4F           ???  
-65B3: 55 4C        EOR  $4C,X
-65B5: 44           ???  
-65B6: 20 48 41     JSR  $4148
-65B9: 56 45        LSR  $45,X
-65BB: 2E 22 B7     ROL  $B722
-65BE: 09 20        ORA  #$20
-65C0: FF           ???  
-65C1: B7           ???  
-65C2: 13           ???  
-65C3: 20 4C 45     JSR  $454C
-65C6: 4F           ???  
+65AE: 54 20        NOP  $20,X
+65B0: 53 48        SRE  ($48),Y
+65B2: 4F 55 4C     SRE  $4C55
+65B5: 44 20        NOP  $20
+65B7: 48           PHA  
+65B8: 41 56        EOR  ($56,X)
+65BA: 45 2E        EOR  $2E
+65BC: 22           JAM  
+65BD: B7 09        LAX  $09,Y
+65BF: 20 FF B7     JSR  $B7FF
+65C2: 13 20        SLO  ($20),Y
+65C4: 4C 45 4F     JMP  $4F45
 65C7: 4E 41 52     LSR  $5241
-65CA: 44           ???  
-65CB: 4F           ???  
+65CA: 44 4F        NOP  $4F
 65CC: 20 44 41     JSR  $4144
 65CF: 20 56 49     JSR  $4956
 65D2: 4E 43 49     LSR  $4943
-65D5: FF           ???  
-65D6: 20 20 22     JSR  $2220
-65D9: 47           ???  
-65DA: 52           ???  
+65D5: FF 20 20     ISB  $2020,X
+65D8: 22           JAM  
+65D9: 47 52        SRE  $52
 65DB: 45 41        EOR  $41
-65DD: 54           ???  
-65DE: 20 53 50     JSR  $5053
+65DD: 54 20        NOP  $20,X
+65DF: 53 50        SRE  ($50),Y
 65E1: 49 52        EOR  #$52
 65E3: 49 54        EOR  #$54
-65E5: 53           ???  
-65E6: 20 48 41     JSR  $4148
-65E9: 56 45        LSR  $45,X
-65EB: 20 41 4C     JSR  $4C41
-65EE: 57           ???  
-65EF: 41 59        EOR  ($59,X)
-65F1: 53           ???  
-65F2: B7           ???  
-65F3: 0F           ???  
-65F4: 20 46 4F     JSR  $4F46
-65F7: 55 4E        EOR  $4E,X
-65F9: 44           ???  
-65FA: 20 56 49     JSR  $4956
-65FD: 4F           ???  
-65FE: 4C 45 4E     JMP  $4E45
-6601: 54           ???  
-6602: 20 4F 50     JSR  $504F
-6605: 50 4F        BVC  $6656
-6607: 53           ???  
-6608: 49 54        EOR  #$54
-660A: 49 4F        EOR  #$4F
-660C: 4E B7 10     LSR  $10B7
-660F: 20 46 52     JSR  $5246
-6612: 4F           ???  
-6613: 4D 20 4D     EOR  $4D20
-6616: 45 44        EOR  $44
+65E5: 53 20        SRE  ($20),Y
+65E7: 48           PHA  
+65E8: 41 56        EOR  ($56,X)
+65EA: 45 20        EOR  $20
+65EC: 41 4C        EOR  ($4C,X)
+65EE: 57 41        SRE  $41,X
+65F0: 59 53 B7     EOR  $B753,Y
+65F3: 0F 20 46     SLO  $4620
+65F6: 4F 55 4E     SRE  $4E55
+65F9: 44 20        NOP  $20
+65FB: 56 49        LSR  $49,X
+65FD: 4F 4C 45     SRE  $454C
+6600: 4E 54 20     LSR  $2054
+6603: 4F 50 50     SRE  $5050
+6606: 4F 53 49     SRE  $4953
+6609: 54 49        NOP  $49,X
+660B: 4F 4E B7     SRE  $B74E
+660E: 10 20        BPL  $6630
+6610: 46 52        LSR  $52
+6612: 4F 4D 20     SRE  $204D
+6615: 4D 45 44     EOR  $4445
 6618: 49 4F        EOR  #$4F
-661A: 43           ???  
-661B: 52           ???  
+661A: 43 52        SRE  ($52,X)
 661C: 49 54        EOR  #$54
 661E: 49 45        EOR  #$45
-6620: 53           ???  
-6621: 2E 22 B7     ROL  $B722
-6624: 12           ???  
+6620: 53 2E        SRE  ($2E),Y
+6622: 22           JAM  
+6623: B7 12        LAX  $12,Y
 6625: 20 FF B7     JSR  $B7FF
 6628: 15 20        ORA  $20,X
 662A: 41 4C        EOR  ($4C,X)
-662C: 42           ???  
+662C: 42           JAM  
 662D: 45 52        EOR  $52
-662F: 54           ???  
-6630: 20 45 49     JSR  $4945
+662F: 54 20        NOP  $20,X
+6631: 45 49        EOR  $49
 6633: 4E 53 54     LSR  $5453
 6636: 45 49        EOR  $49
 6638: 4E FF 20     LSR  $20FF
 663B: 20 22 44     JSR  $4422
 663E: 45 53        EOR  $53
-6640: 54           ???  
-6641: 49 4E        EOR  #$4E
-6643: 59 20 49     EOR  $4920,Y
-6646: 53           ???  
+6640: 54 49        NOP  $49,X
+6642: 4E 59 20     LSR  $2059
+6645: 49 53        EOR  #$53
 6647: 20 4E 4F     JSR  $4F4E
-664A: 54           ???  
-664B: 20 41 20     JSR  $2041
+664A: 54 20        NOP  $20,X
+664C: 41 20        EOR  ($20,X)
 664E: 4D 41 54     EOR  $5441
-6651: 54           ???  
-6652: 45 52        EOR  $52
+6651: 54 45        NOP  $45,X
+6653: 52           JAM  
 6654: 20 4F 46     JSR  $464F
 6657: 20 43 48     JSR  $4843
 665A: 41 4E        EOR  ($4E,X)
-665C: 43           ???  
-665D: 45 2C        EOR  $2C
-665F: B7           ???  
-6660: 06 20        ASL  $20
-6662: 49 54        EOR  #$54
+665C: 43 45        SRE  ($45,X)
+665E: 2C B7 06     BIT  $06B7
+6661: 20 49 54     JSR  $5449
 6664: 20 49 53     JSR  $5349
 6667: 20 41 20     JSR  $2041
 666A: 4D 41 54     EOR  $5441
-666D: 54           ???  
-666E: 45 52        EOR  $52
+666D: 54 45        NOP  $45,X
+666F: 52           JAM  
 6670: 20 4F 46     JSR  $464F
 6673: 20 43 48     JSR  $4843
-6676: 4F           ???  
-6677: 49 43        EOR  #$43
+6676: 4F 49 43     SRE  $4349
 6679: 45 2E        EOR  $2E
-667B: 22           ???  
-667C: B7           ???  
-667D: 0B           ???  
+667B: 22           JAM  
+667C: B7 0B        LAX  $0B,Y
 667E: 20 FF B7     JSR  $B7FF
 6681: 0D 20 57     ORA  $5720
 6684: 49 4C        EOR  #$4C
@@ -14919,15 +12522,12 @@
 6689: 4D 20 4A     EOR  $4A20
 668C: 45 4E        EOR  $4E
 668E: 4E 49 4E     LSR  $4E49
-6691: 47           ???  
-6692: 53           ???  
+6691: 47 53        SRE  $53
 6693: 20 42 52     JSR  $5242
 6696: 59 41 4E     EOR  $4E41,Y
-6699: 54           ???  
-669A: FF           ???  
+6699: 54 FF        NOP  $FF,X
 669B: 20 20 22     JSR  $2220
-669E: 54           ???  
-669F: 48           PHA  
+669E: 54 48        NOP  $48,X
 66A0: 45 52        EOR  $52
 66A2: 45 20        EOR  $20
 66A4: 49 53        EOR  #$53
@@ -14938,135 +12538,114 @@
 66B0: 45 B7        EOR  $B7
 66B2: 15 20        ORA  $20,X
 66B4: 45 58        EOR  $58
-66B6: 43           ???  
-66B7: 45 50        EOR  $50
-66B9: 54           ???  
+66B6: 43 45        SRE  ($45,X)
+66B8: 50 54        BVC  $670E
 66BA: 20 49 4E     JSR  $4E49
 66BD: 20 4E 4F     JSR  $4F4E
 66C0: 20 4C 4F     JSR  $4F4C
 66C3: 4E 47 45     LSR  $4547
-66C6: 52           ???  
+66C6: 52           JAM  
 66C7: 20 54 52     JSR  $5254
 66CA: 59 49 4E     EOR  $4E49,Y
-66CD: 47           ???  
-66CE: 2E 22 B7     ROL  $B722
-66D1: 09 20        ORA  #$20
-66D3: FF           ???  
-66D4: B7           ???  
+66CD: 47 2E        SRE  $2E
+66CF: 22           JAM  
+66D0: B7 09        LAX  $09,Y
+66D2: 20 FF B7     JSR  $B7FF
 66D5: 16 20        ASL  $20,X
 66D7: 45 4C        EOR  $4C
-66D9: 42           ???  
+66D9: 42           JAM  
 66DA: 45 52        EOR  $52
-66DC: 54           ???  
-66DD: 20 48 55     JSR  $5548
-66E0: 42           ???  
-66E1: 42           ???  
+66DC: 54 20        NOP  $20,X
+66DE: 48           PHA  
+66DF: 55 42        EOR  $42,X
+66E1: 42           JAM  
 66E2: 41 52        EOR  ($52,X)
-66E4: 44           ???  
-66E5: FF           ???  
+66E4: 44 FF        NOP  $FF
 66E6: 20 20 22     JSR  $2220
 66E9: 45 43        EOR  $43
-66EB: 53           ???  
-66EC: 54           ???  
+66EB: 53 54        SRE  ($54),Y
 66ED: 41 53        EOR  ($53,X)
 66EF: 59 20 57     EOR  $5720,Y
 66F2: 49 54        EOR  #$54
 66F4: 48           PHA  
-66F5: 4F           ???  
-66F6: 55 54        EOR  $54,X
+66F5: 4F 55 54     SRE  $5455
 66F8: 20 41 47     JSR  $4741
-66FB: 4F           ???  
-66FC: 4E 59 20     LSR  $2059
-66FF: 49 53        EOR  #$53
+66FB: 4F 4E 59     SRE  $594E
+66FE: 20 49 53     JSR  $5349
 6701: 20 42 41     JSR  $4142
 6704: 4C 4F 4E     JMP  $4E4F
 6707: 45 59        EOR  $59
 6709: 2E 22 20     ROL  $2022
 670C: 20 20 FF     JSR  $FF20
-670F: B7           ???  
-6710: 13           ???  
+670F: B7 13        LAX  $13,Y
 6711: 20 57 49     JSR  $4957
 6714: 4C 4C 49     JMP  $494C
 6717: 41 4D        EOR  ($4D,X)
 6719: 20 42 4C     JSR  $4C42
 671C: 41 4E        EOR  ($4E,X)
-671E: 43           ???  
-671F: 48           PHA  
+671E: 43 48        SRE  ($48,X)
 6720: 41 52        EOR  ($52,X)
-6722: 44           ???  
-6723: FF           ???  
+6722: 44 FF        NOP  $FF
 6724: 20 20 22     JSR  $2220
-6727: 54           ???  
-6728: 48           PHA  
+6727: 54 48        NOP  $48,X
 6729: 45 52        EOR  $52
 672B: 45 20        EOR  $20
 672D: 49 53        EOR  #$53
 672F: 20 4E 4F     JSR  $4F4E
-6732: 54           ???  
-6733: 48           PHA  
+6732: 54 48        NOP  $48,X
 6734: 49 4E        EOR  #$4E
-6736: 47           ???  
-6737: 20 59 4F     JSR  $4F59
-673A: 55 20        EOR  $20,X
-673C: 43           ???  
-673D: 41 4E        EOR  ($4E,X)
-673F: 20 44 4F     JSR  $4F44
-6742: 20 54 48     JSR  $4854
+6736: 47 20        SRE  $20
+6738: 59 4F 55     EOR  $554F,Y
+673B: 20 43 41     JSR  $4143
+673E: 4E 20 44     LSR  $4420
+6741: 4F 20 54     SRE  $5420
+6744: 48           PHA  
 6745: 41 54        EOR  ($54,X)
-6747: B7           ???  
-6748: 08           PHP  
+6747: B7 08        LAX  $08,Y
 6749: 20 43 41     JSR  $4143
 674C: 4E 27 54     LSR  $5427
 674F: 20 42 45     JSR  $4542
 6752: 20 44 4F     JSR  $4F44
 6755: 4E 45 3B     LSR  $3B45
 6758: 20 4E 4F     JSR  $4F4E
-675B: 54           ???  
-675C: 48           PHA  
+675B: 54 48        NOP  $48,X
 675D: 49 4E        EOR  #$4E
-675F: 47           ???  
-6760: 20 59 4F     JSR  $4F59
-6763: 55 20        EOR  $20,X
-6765: 43           ???  
-6766: 41 4E        EOR  ($4E,X)
-6768: 20 53 49     JSR  $4953
-676B: 4E 47 B7     LSR  $B747
+675F: 47 20        SRE  $20
+6761: 59 4F 55     EOR  $554F,Y
+6764: 20 43 41     JSR  $4143
+6767: 4E 20 53     LSR  $5320
+676A: 49 4E        EOR  #$4E
+676C: 47 B7        SRE  $B7
 676E: 05 20        ORA  $20
-6770: 54           ???  
-6771: 48           PHA  
+6770: 54 48        NOP  $48,X
 6772: 41 54        EOR  ($54,X)
 6774: 20 43 41     JSR  $4143
 6777: 4E 27 54     LSR  $5427
 677A: 20 42 45     JSR  $4542
 677D: 20 53 55     JSR  $5553
 6780: 4E 47 2E     LSR  $2E47
-6783: 22           ???  
-6784: B7           ???  
-6785: 11 20        ORA  ($20),Y
-6787: FF           ???  
-6788: B7           ???  
-6789: 12           ???  
+6783: 22           JAM  
+6784: B7 11        LAX  $11,Y
+6786: 20 FF B7     JSR  $B7FF
+6789: 12           JAM  
 678A: 20 4C 45     JSR  $454C
 678D: 4E 4E 4F     LSR  $4F4E
 6790: 4E 20 26     LSR  $2620
 6793: 20 4D 43     JSR  $434D
-6796: 43           ???  
-6797: 41 52        EOR  ($52,X)
-6799: 54           ???  
-679A: 4E 45 59     LSR  $5945
-679D: FF           ???  
-679E: 20 20 22     JSR  $2220
-67A1: 53           ???  
-67A2: 4F           ???  
+6796: 43 41        SRE  ($41,X)
+6798: 52           JAM  
+6799: 54 4E        NOP  $4E,X
+679B: 45 59        EOR  $59
+679D: FF 20 20     ISB  $2020,X
+67A0: 22           JAM  
+67A1: 53 4F        SRE  ($4F),Y
 67A3: 4D 45 20     EOR  $2045
 67A6: 4D 45 4E     EOR  $4E45
 67A9: 20 53 45     JSR  $4553
 67AC: 45 20        EOR  $20
-67AE: 54           ???  
-67AF: 48           PHA  
+67AE: 54 48        NOP  $48,X
 67B0: 49 4E        EOR  #$4E
-67B2: 47           ???  
-67B3: 53           ???  
+67B2: 47 53        SRE  $53
 67B4: 20 41 53     JSR  $5341
 67B7: 20 54 48     JSR  $4854
 67BA: 45 59        EOR  $59
@@ -15074,134 +12653,117 @@
 67BF: 45 B7        EOR  $B7
 67C1: 09 20        ORA  #$20
 67C3: 41 4E        EOR  ($4E,X)
-67C5: 44           ???  
-67C6: 20 41 53     JSR  $5341
-67C9: 4B           ???  
-67CA: 20 27 57     JSR  $5727
+67C5: 44 20        NOP  $20
+67C7: 41 53        EOR  ($53,X)
+67C9: 4B 20        ALR  #$20
+67CB: 27 57        RLA  $57
 67CD: 48           PHA  
 67CE: 59 3F 27     EOR  $273F,Y
 67D1: 20 49 20     JSR  $2049
-67D4: 44           ???  
-67D5: 52           ???  
+67D4: 44 52        NOP  $52
 67D6: 45 41        EOR  $41
 67D8: 4D 20 54     EOR  $5420
 67DB: 48           PHA  
 67DC: 49 4E        EOR  #$4E
-67DE: 47           ???  
-67DF: 53           ???  
+67DE: 47 53        SRE  $53
 67E0: 20 54 48     JSR  $4854
 67E3: 41 54        EOR  ($54,X)
-67E5: B7           ???  
-67E6: 06 20        ASL  $20
-67E8: 4E 45 56     LSR  $5645
-67EB: 45 52        EOR  $52
+67E5: B7 06        LAX  $06,Y
+67E7: 20 4E 45     JSR  $454E
+67EA: 56 45        LSR  $45,X
+67EC: 52           JAM  
 67ED: 20 57 45     JSR  $4557
-67F0: 52           ???  
+67F0: 52           JAM  
 67F1: 45 20        EOR  $20
 67F3: 41 4E        EOR  ($4E,X)
-67F5: 44           ???  
-67F6: 20 41 53     JSR  $5341
-67F9: 4B           ???  
-67FA: 20 27 57     JSR  $5727
+67F5: 44 20        NOP  $20
+67F7: 41 53        EOR  ($53,X)
+67F9: 4B 20        ALR  #$20
+67FB: 27 57        RLA  $57
 67FD: 48           PHA  
 67FE: 59 20 4E     EOR  $4E20,Y
-6801: 4F           ???  
-6802: 54           ???  
-6803: 3F           ???  
-6804: 27           ???  
-6805: 22           ???  
-6806: B7           ???  
-6807: 07           ???  
+6801: 4F 54 3F     SRE  $3F54
+6804: 27 22        RLA  $22
+6806: B7 07        LAX  $07,Y
 6808: 20 FF B7     JSR  $B7FF
 680B: 15 20        ORA  $20,X
-680D: 4A           LSR  
-680E: 4F           ???  
-680F: 48           PHA  
-6810: 4E 20 46     LSR  $4620
-6813: 2E 20 4B     ROL  $4B20
-6816: 45 4E        EOR  $4E
-6818: 4E 45 44     LSR  $4445
-681B: 59 FF 20     EOR  $20FF,Y
-681E: 20 22 41     JSR  $4122
-6821: 44           ???  
+680D: 4A           LSR  A
+680E: 4F 48 4E     SRE  $4E48
+6811: 20 46 2E     JSR  $2E46
+6814: 20 4B 45     JSR  $454B
+6817: 4E 4E 45     LSR  $454E
+681A: 44 59        NOP  $59
+681C: FF 20 20     ISB  $2020,X
+681F: 22           JAM  
+6820: 41 44        EOR  ($44,X)
 6822: 56 45        LSR  $45,X
-6824: 52           ???  
-6825: 53           ???  
-6826: 49 54        EOR  #$54
-6828: 59 20 49     EOR  $4920,Y
-682B: 4E 54 52     LSR  $5254
-682E: 4F           ???  
-682F: 44           ???  
-6830: 55 43        EOR  $43,X
-6832: 45 53        EOR  $53
-6834: B7           ???  
-6835: 14           ???  
-6836: 20 41 20     JSR  $2041
+6824: 52           JAM  
+6825: 53 49        SRE  ($49),Y
+6827: 54 59        NOP  $59,X
+6829: 20 49 4E     JSR  $4E49
+682C: 54 52        NOP  $52,X
+682E: 4F 44 55     SRE  $5544
+6831: 43 45        SRE  ($45,X)
+6833: 53 B7        SRE  ($B7),Y
+6835: 14 20        NOP  $20,X
+6837: 41 20        EOR  ($20,X)
 6839: 4D 41 4E     EOR  $4E41
 683C: 20 54 4F     JSR  $4F54
 683F: 20 48 49     JSR  $4948
 6842: 4D 53 45     EOR  $4553
 6845: 4C 46 2E     JMP  $2E46
-6848: 22           ???  
-6849: B7           ???  
-684A: 13           ???  
+6848: 22           JAM  
+6849: B7 13        LAX  $13,Y
 684B: 20 FF B7     JSR  $B7FF
-684E: 1B           ???  
-684F: 20 41 4E     JSR  $4E41
-6852: 4F           ???  
-6853: 4E 59 4D     LSR  $4D59
-6856: 4F           ???  
+684E: 1B 20 41     SLO  $4120,Y
+6851: 4E 4F 4E     LSR  $4E4F
+6854: 59 4D 4F     EOR  $4F4D,Y
 6857: 55 53        EOR  $53,X
-6859: FF           ???  
-685A: 20 20 22     JSR  $2220
-685D: 54           ???  
-685E: 48           PHA  
+6859: FF 20 20     ISB  $2020,X
+685C: 22           JAM  
+685D: 54 48        NOP  $48,X
 685F: 45 52        EOR  $52
 6861: 45 20        EOR  $20
 6863: 49 53        EOR  #$53
 6865: 20 4E 4F     JSR  $4F4E
-6868: 54           ???  
-6869: 48           PHA  
+6868: 54 48        NOP  $48,X
 686A: 49 4E        EOR  #$4E
-686C: 47           ???  
-686D: 20 4E 4F     JSR  $4F4E
-6870: 42           ???  
+686C: 47 20        SRE  $20
+686E: 4E 4F 42     LSR  $424F
 6871: 4C 45 20     JMP  $2045
 6874: 49 4E        EOR  #$4E
 6876: 20 42 45     JSR  $4542
 6879: 49 4E        EOR  #$4E
-687B: 47           ???  
-687C: B7           ???  
+687B: 47 B7        SRE  $B7
 687D: 09 20        ORA  #$20
-687F: 53           ???  
-6880: 55 50        EOR  $50,X
-6882: 45 52        EOR  $52
+687F: 53 55        SRE  ($55),Y
+6881: 50 45        BVC  $68C8
+6883: 52           JAM  
 6884: 49 4F        EOR  #$4F
-6886: 52           ???  
+6886: 52           JAM  
 6887: 20 54 4F     JSR  $4F54
 688A: 20 4F 54     JSR  $544F
 688D: 48           PHA  
 688E: 45 52        EOR  $52
 6890: 20 4D 45     JSR  $454D
 6893: 4E 3B B7     LSR  $B73B
-6896: 12           ???  
+6896: 12           JAM  
 6897: 20 4E 4F     JSR  $4F4E
-689A: 42           ???  
+689A: 42           JAM  
 689B: 49 4C        EOR  #$4C
 689D: 49 54        EOR  #$54
 689F: 59 20 49     EOR  $4920,Y
-68A2: 53           ???  
-68A3: 20 49 4E     JSR  $4E49
+68A2: 53 20        SRE  ($20),Y
+68A4: 49 4E        EOR  #$4E
 68A6: 20 42 45     JSR  $4542
 68A9: 49 4E        EOR  #$4E
-68AB: 47           ???  
-68AC: 20 53 55     JSR  $5553
+68AB: 47 20        SRE  $20
+68AD: 53 55        SRE  ($55),Y
 68AF: 50 45        BVC  $68F6
-68B1: 52           ???  
+68B1: 52           JAM  
 68B2: 49 4F        EOR  #$4F
-68B4: 52           ???  
-68B5: B7           ???  
-68B6: 0B           ???  
+68B4: 52           JAM  
+68B5: B7 0B        LAX  $0B,Y
 68B7: 20 54 4F     JSR  $4F54
 68BA: 20 59 4F     JSR  $4F59
 68BD: 55 52        EOR  $52,X
@@ -15211,164 +12773,139 @@
 68C6: 55 53        EOR  $53,X
 68C8: 20 53 45     JSR  $4553
 68CB: 4C 46 2E     JMP  $2E46
-68CE: 22           ???  
-68CF: B7           ???  
-68D0: 0E 20 FF     ASL  $FF20
-68D3: B7           ???  
-68D4: 17           ???  
-68D5: 20 48 49     JSR  $4948
-68D8: 4E 44 55     LSR  $5544
+68CE: 22           JAM  
+68CF: B7 0E        LAX  $0E,Y
+68D1: 20 FF B7     JSR  $B7FF
+68D4: 17 20        SLO  $20,X
+68D6: 48           PHA  
+68D7: 49 4E        EOR  #$4E
+68D9: 44 55        NOP  $55
 68DB: 20 50 52     JSR  $5250
-68DE: 4F           ???  
-68DF: 56 45        LSR  $45,X
-68E1: 52           ???  
-68E2: 42           ???  
-68E3: FF           ???  
-68E4: 20 20 22     JSR  $2220
+68DE: 4F 56 45     SRE  $4556
+68E1: 52           JAM  
+68E2: 42           JAM  
+68E3: FF 20 20     ISB  $2020,X
+68E6: 22           JAM  
 68E7: 49 4E        EOR  #$4E
 68E9: 20 54 48     JSR  $4854
 68EC: 45 20        EOR  $20
 68EE: 46 49        LSR  $49
-68F0: 47           ???  
-68F1: 48           PHA  
-68F2: 54           ???  
-68F3: 20 46 4F     JSR  $4F46
-68F6: 52           ???  
+68F0: 47 48        SRE  $48
+68F2: 54 20        NOP  $20,X
+68F4: 46 4F        LSR  $4F
+68F6: 52           JAM  
 68F7: 20 53 55     JSR  $5553
-68FA: 52           ???  
+68FA: 52           JAM  
 68FB: 56 49        LSR  $49,X
 68FD: 56 41        LSR  $41,X
 68FF: 4C 2C 20     JMP  $202C
 6902: 41 20        EOR  ($20,X)
-6904: 54           ???  
-6905: 49 45        EOR  #$45
-6907: 20 4F 52     JSR  $524F
-690A: B7           ???  
+6904: 54 49        NOP  $49,X
+6906: 45 20        EOR  $20
+6908: 4F 52 B7     SRE  $B752
 690B: 05 20        ORA  $20
-690D: 53           ???  
-690E: 50 4C        BVC  $695C
-6910: 49 54        EOR  #$54
+690D: 53 50        SRE  ($50),Y
+690F: 4C 49 54     JMP  $5449
 6912: 20 44 45     JSR  $4544
-6915: 43           ???  
-6916: 49 53        EOR  #$53
-6918: 49 4F        EOR  #$4F
-691A: 4E 20 53     LSR  $5320
-691D: 49 4D        EOR  #$4D
-691F: 50 4C        BVC  $696D
+6915: 43 49        SRE  ($49,X)
+6917: 53 49        SRE  ($49),Y
+6919: 4F 4E 20     SRE  $204E
+691C: 53 49        SRE  ($49),Y
+691E: 4D 50 4C     EOR  $4C50
 6921: 59 20 57     EOR  $5720,Y
 6924: 49 4C        EOR  #$4C
 6926: 4C 20 4E     JMP  $4E20
-6929: 4F           ???  
-692A: 54           ???  
-692B: 20 44 4F     JSR  $4F44
+6929: 4F 54 20     SRE  $2054
+692C: 44 4F        NOP  $4F
 692E: 2E 22 20     ROL  $2022
 6931: 20 FF B7     JSR  $B7FF
-6934: 14           ???  
-6935: 20 4D 45     JSR  $454D
-6938: 52           ???  
+6934: 14 20        NOP  $20,X
+6936: 4D 45 52     EOR  $5245
 6939: 4C 45 20     JMP  $2045
 693C: 4C 2E 20     JMP  $202E
 693F: 4D 45 41     EOR  $4145
-6942: 43           ???  
-6943: 48           PHA  
+6942: 43 48        SRE  ($48,X)
 6944: 41 4D        EOR  ($4D,X)
-6946: FF           ???  
-6947: 20 20 22     JSR  $2220
-694A: 53           ???  
-694B: 45 4C        EOR  $4C
-694D: 46 20        LSR  $20
-694F: 54           ???  
-6950: 52           ???  
+6946: FF 20 20     ISB  $2020,X
+6949: 22           JAM  
+694A: 53 45        SRE  ($45),Y
+694C: 4C 46 20     JMP  $2046
+694F: 54 52        NOP  $52,X
 6951: 55 53        EOR  $53,X
-6953: 54           ???  
-6954: 20 49 53     JSR  $5349
-6957: B7           ???  
-6958: 1B           ???  
+6953: 54 20        NOP  $20,X
+6955: 49 53        EOR  #$53
+6957: B7 1B        LAX  $1B,Y
 6959: 20 54 48     JSR  $4854
 695C: 45 20        EOR  $20
 695E: 45 53        EOR  $53
-6960: 53           ???  
-6961: 45 4E        EOR  $4E
-6963: 43           ???  
-6964: 45 20        EOR  $20
-6966: 4F           ???  
-6967: 46 20        LSR  $20
-6969: 48           PHA  
-696A: 45 52        EOR  $52
-696C: 4F           ???  
-696D: 49 53        EOR  #$53
+6960: 53 45        SRE  ($45),Y
+6962: 4E 43 45     LSR  $4543
+6965: 20 4F 46     JSR  $464F
+6968: 20 48 45     JSR  $4548
+696B: 52           JAM  
+696C: 4F 49 53     SRE  $5349
 696F: 4D 2E 22     EOR  $222E
-6972: B7           ???  
-6973: 0D 20 FF     ORA  $FF20
-6976: B7           ???  
+6972: B7 0D        LAX  $0D,Y
+6974: 20 FF B7     JSR  $B7FF
 6977: 11 20        ORA  ($20),Y
-6979: 52           ???  
+6979: 52           JAM  
 697A: 41 4C        EOR  ($4C,X)
 697C: 50 48        BVC  $69C6
 697E: 20 57 41     JSR  $4157
 6981: 4C 44 4F     JMP  $4F44
 6984: 20 45 4D     JSR  $4D45
 6987: 45 52        EOR  $52
-6989: 53           ???  
-698A: 4F           ???  
+6989: 53 4F        SRE  ($4F),Y
 698B: 4E FF 20     LSR  $20FF
 698E: 20 22 47     JSR  $4722
-6991: 52           ???  
+6991: 52           JAM  
 6992: 45 41        EOR  $41
-6994: 54           ???  
-6995: 4E 45 53     LSR  $5345
-6998: 53           ???  
-6999: 20 4C 49     JSR  $494C
-699C: 45 53        EOR  $53
-699E: 20 4E 4F     JSR  $4F4E
-69A1: 54           ???  
+6994: 54 4E        NOP  $4E,X
+6996: 45 53        EOR  $53
+6998: 53 20        SRE  ($20),Y
+699A: 4C 49 45     JMP  $4549
+699D: 53 20        SRE  ($20),Y
+699F: 4E 4F 54     LSR  $544F
 69A2: 20 49 4E     JSR  $4E49
 69A5: 20 42 45     JSR  $4542
 69A8: 49 4E        EOR  #$4E
-69AA: 47           ???  
-69AB: 20 53 54     JSR  $5453
-69AE: 52           ???  
-69AF: 4F           ???  
-69B0: 4E 47 2C     LSR  $2C47
-69B3: B7           ???  
-69B4: 05 20        ORA  $20
-69B6: 42           ???  
-69B7: 55 54        EOR  $54,X
-69B9: 20 49 4E     JSR  $4E49
+69AA: 47 20        SRE  $20
+69AC: 53 54        SRE  ($54),Y
+69AE: 52           JAM  
+69AF: 4F 4E 47     SRE  $474E
+69B2: 2C B7 05     BIT  $05B7
+69B5: 20 42 55     JSR  $5542
+69B8: 54 20        NOP  $20,X
+69BA: 49 4E        EOR  #$4E
 69BC: 20 54 48     JSR  $4854
 69BF: 45 20        EOR  $20
-69C1: 52           ???  
+69C1: 52           JAM  
 69C2: 49 47        EOR  #$47
 69C4: 48           PHA  
-69C5: 54           ???  
-69C6: 20 55 53     JSR  $5355
+69C5: 54 20        NOP  $20,X
+69C7: 55 53        EOR  $53,X
 69C9: 45 20        EOR  $20
-69CB: 4F           ???  
-69CC: 46 20        LSR  $20
-69CE: 53           ???  
-69CF: 54           ???  
-69D0: 52           ???  
+69CB: 4F 46 20     SRE  $2046
+69CE: 53 54        SRE  ($54),Y
+69D0: 52           JAM  
 69D1: 45 4E        EOR  $4E
-69D3: 47           ???  
-69D4: 54           ???  
+69D3: 47 54        SRE  $54
 69D5: 48           PHA  
 69D6: 2E 22 20     ROL  $2022
 69D9: 20 20 FF     JSR  $FF20
-69DC: B7           ???  
-69DD: 12           ???  
+69DC: B7 12        LAX  $12,Y
 69DE: 20 48 45     JSR  $4548
 69E1: 4E 52 59     LSR  $5952
 69E4: 20 57 41     JSR  $4157
-69E7: 52           ???  
-69E8: 44           ???  
-69E9: 20 42 45     JSR  $4542
-69EC: 45 43        EOR  $43
-69EE: 48           PHA  
+69E7: 52           JAM  
+69E8: 44 20        NOP  $20
+69EA: 42           JAM  
+69EB: 45 45        EOR  $45
+69ED: 43 48        SRE  ($48,X)
 69EF: 45 52        EOR  $52
-69F1: FF           ???  
-69F2: 20 20 22     JSR  $2220
-69F5: 54           ???  
-69F6: 4F           ???  
+69F1: FF 20 20     ISB  $2020,X
+69F4: 22           JAM  
+69F5: 54 4F        NOP  $4F,X
 69F7: 20 4C 49     JSR  $494C
 69FA: 56 45        LSR  $45,X
 69FC: 20 57 45     JSR  $4557
@@ -15376,131 +12913,113 @@
 6A02: 20 4D 45     JSR  $454D
 6A05: 4E 20 4E     LSR  $4E20
 6A08: 45 45        EOR  $45
-6A0A: 44           ???  
-6A0B: 20 4A 4F     JSR  $4F4A
-6A0E: 59 20 41     EOR  $4120,Y
-6A11: 4E 44 20     LSR  $2044
+6A0A: 44 20        NOP  $20
+6A0C: 4A           LSR  A
+6A0D: 4F 59 20     SRE  $2059
+6A10: 41 4E        EOR  ($4E,X)
+6A12: 44 20        NOP  $20
 6A14: 48           PHA  
-6A15: 4F           ???  
-6A16: 50 45        BVC  $6A5D
-6A18: B7           ???  
-6A19: 05 20        ORA  $20
-6A1B: 43           ???  
-6A1C: 4F           ???  
+6A15: 4F 50 45     SRE  $4550
+6A18: B7 05        LAX  $05,Y
+6A1A: 20 43 4F     JSR  $4F43
 6A1D: 4E 43 45     LSR  $4543
-6A20: 52           ???  
+6A20: 52           JAM  
 6A21: 4E 49 4E     LSR  $4E49
-6A24: 47           ???  
-6A25: 20 54 48     JSR  $4854
+6A24: 47 20        SRE  $20
+6A26: 54 48        NOP  $48,X
 6A28: 45 49        EOR  $49
-6A2A: 52           ???  
+6A2A: 52           JAM  
 6A2B: 20 44 45     JSR  $4544
-6A2E: 53           ???  
-6A2F: 54           ???  
+6A2E: 53 54        SRE  ($54),Y
 6A30: 49 4E        EOR  #$4E
 6A32: 59 2C B7     EOR  $B72C,Y
-6A35: 0F           ???  
-6A36: 20 41 4E     JSR  $4E41
-6A39: 44           ???  
-6A3A: 20 43 4F     JSR  $4F43
+6A35: 0F 20 41     SLO  $4120
+6A38: 4E 44 20     LSR  $2044
+6A3B: 43 4F        SRE  ($4F,X)
 6A3D: 55 52        EOR  $52,X
 6A3F: 41 47        EOR  ($47,X)
 6A41: 45 20        EOR  $20
 6A43: 49 4E        EOR  #$4E
 6A45: 20 46 41     JSR  $4146
-6A48: 43           ???  
-6A49: 49 4E        EOR  #$4E
-6A4B: 47           ???  
-6A4C: 20 49 54     JSR  $5449
+6A48: 43 49        SRE  ($49,X)
+6A4A: 4E 47 20     LSR  $2047
+6A4D: 49 54        EOR  #$54
 6A4F: 2E 22 B7     ROL  $B722
-6A52: 0B           ???  
-6A53: 20 FF B7     JSR  $B7FF
-6A56: 14           ???  
+6A52: 0B 20        ANC  #$20
+6A54: FF B7 14     ISB  $14B7,X
 6A57: 20 4D 49     JSR  $494D
 6A5A: 4C 54 4F     JMP  $4F54
 6A5D: 4E 20 53     LSR  $5320
-6A60: 54           ???  
-6A61: 45 49        EOR  $49
-6A63: 4E 42 45     LSR  $4542
-6A66: 52           ???  
-6A67: 47           ???  
-6A68: FF           ???  
+6A60: 54 45        NOP  $45,X
+6A62: 49 4E        EOR  #$4E
+6A64: 42           JAM  
+6A65: 45 52        EOR  $52
+6A67: 47 FF        SRE  $FF
 6A69: 20 20 22     JSR  $2220
 6A6C: 49 54        EOR  #$54
 6A6E: 20 49 53     JSR  $5349
 6A71: 20 4E 4F     JSR  $4F4E
-6A74: 54           ???  
-6A75: 20 54 48     JSR  $4854
+6A74: 54 20        NOP  $20,X
+6A76: 54 48        NOP  $48,X
 6A78: 45 20        EOR  $20
 6A7A: 4C 45 41     JMP  $4145
 6A7D: 50 20        BVC  $6A9F
 6A7F: 41 54        EOR  ($54,X)
 6A81: 20 54 48     JSR  $4854
 6A84: 45 20        EOR  $20
-6A86: 53           ???  
-6A87: 54           ???  
+6A86: 53 54        SRE  ($54),Y
 6A88: 41 52        EOR  ($52,X)
-6A8A: 54           ???  
-6A8B: 2C B7 08     BIT  $08B7
+6A8A: 54 2C        NOP  $2C,X
+6A8C: B7 08        LAX  $08,Y
 6A8E: 20 42 55     JSR  $5542
-6A91: 54           ???  
-6A92: 20 54 48     JSR  $4854
+6A91: 54 20        NOP  $20,X
+6A93: 54 48        NOP  $48,X
 6A95: 45 20        EOR  $20
-6A97: 53           ???  
-6A98: 54           ???  
+6A97: 53 54        SRE  ($54),Y
 6A99: 45 41        EOR  $41
-6A9B: 44           ???  
-6A9C: 59 20 47     EOR  $4720,Y
-6A9F: 4F           ???  
+6A9B: 44 59        NOP  $59
+6A9D: 20 47 4F     JSR  $4F47
 6AA0: 49 4E        EOR  #$4E
-6AA2: 47           ???  
-6AA3: 20 4F 4E     JSR  $4E4F
-6AA6: B7           ???  
+6AA2: 47 20        SRE  $20
+6AA4: 4F 4E B7     SRE  $B74E
 6AA7: 11 20        ORA  ($20),Y
-6AA9: 54           ???  
-6AAA: 48           PHA  
+6AA9: 54 48        NOP  $48,X
 6AAB: 41 54        EOR  ($54,X)
 6AAD: 20 47 45     JSR  $4547
-6AB0: 54           ???  
-6AB1: 53           ???  
+6AB0: 54 53        NOP  $53,X
 6AB2: 20 54 48     JSR  $4854
 6AB5: 45 52        EOR  $52
 6AB7: 45 2E        EOR  $2E
-6AB9: 22           ???  
-6ABA: B7           ???  
-6ABB: 14           ???  
+6AB9: 22           JAM  
+6ABA: B7 14        LAX  $14,Y
 6ABC: 20 FF B7     JSR  $B7FF
 6ABF: 16 20        ASL  $20,X
-6AC1: 4A           LSR  
-6AC2: 4F           ???  
-6AC3: 48           PHA  
-6AC4: 4E 20 57     LSR  $5720
-6AC7: 41 4E        EOR  ($4E,X)
-6AC9: 41 4D        EOR  ($4D,X)
+6AC1: 4A           LSR  A
+6AC2: 4F 48 4E     SRE  $4E48
+6AC5: 20 57 41     JSR  $4157
+6AC8: 4E 41 4D     LSR  $4D41
 6ACB: 41 4B        EOR  ($4B,X)
 6ACD: 45 52        EOR  $52
-6ACF: FF           ???  
-6AD0: 20 20 22     JSR  $2220
-6AD3: 57           ???  
-6AD4: 48           PHA  
+6ACF: FF 20 20     ISB  $2020,X
+6AD2: 22           JAM  
+6AD3: 57 48        SRE  $48,X
 6AD5: 41 54        EOR  ($54,X)
 6AD7: 45 56        EOR  $56
 6AD9: 45 52        EOR  $52
 6ADB: 20 59 4F     JSR  $4F59
 6ADE: 55 20        EOR  $20,X
-6AE0: 43           ???  
-6AE1: 41 4E        EOR  ($4E,X)
-6AE3: 20 44 4F     JSR  $4F44
-6AE6: 2C B7 14     BIT  $14B7
-6AE9: 20 4F 52     JSR  $524F
-6AEC: 20 44 52     JSR  $5244
+6AE0: 43 41        SRE  ($41,X)
+6AE2: 4E 20 44     LSR  $4420
+6AE5: 4F 2C B7     SRE  $B72C
+6AE8: 14 20        NOP  $20,X
+6AEA: 4F 52 20     SRE  $2052
+6AED: 44 52        NOP  $52
 6AEF: 45 41        EOR  $41
 6AF1: 4D 20 59     EOR  $5920
-6AF4: 4F           ???  
-6AF5: 55 20        EOR  $20,X
-6AF7: 43           ???  
-6AF8: 41 4E        EOR  ($4E,X)
-6AFA: 2C 20 42     BIT  $4220
+6AF4: 4F 55 20     SRE  $2055
+6AF7: 43 41        SRE  ($41,X)
+6AF9: 4E 2C 20     LSR  $202C
+6AFC: 42           JAM  
 6AFD: 45 47        EOR  $47
 6AFF: 49 4E        EOR  #$4E
 6B01: 20 49 54     JSR  $5449
@@ -15508,29 +13027,26 @@
 6B07: 20 42 4F     JSR  $4F42
 6B0A: 4C 44 4E     JMP  $4E44
 6B0D: 45 53        EOR  $53
-6B0F: 53           ???  
-6B10: 20 48 41     JSR  $4148
-6B13: 53           ???  
+6B0F: 53 20        SRE  ($20),Y
+6B11: 48           PHA  
+6B12: 41 53        EOR  ($53,X)
 6B14: 20 47 45     JSR  $4547
 6B17: 4E 49 55     LSR  $5549
-6B1A: 53           ???  
-6B1B: 2C 20 50     BIT  $5020
-6B1E: 4F           ???  
-6B1F: 57           ???  
-6B20: 45 52        EOR  $52
+6B1A: 53 2C        SRE  ($2C),Y
+6B1C: 20 50 4F     JSR  $4F50
+6B1F: 57 45        SRE  $45,X
+6B21: 52           JAM  
 6B22: 2C B7 0D     BIT  $0DB7
 6B25: 20 41 4E     JSR  $4E41
-6B28: 44           ???  
-6B29: 20 4D 41     JSR  $414D
-6B2C: 47           ???  
+6B28: 44 20        NOP  $20
+6B2A: 4D 41 47     EOR  $4741
 6B2D: 49 43        EOR  #$43
 6B2F: 20 49 4E     JSR  $4E49
 6B32: 20 49 54     JSR  $5449
 6B35: 2E 22 B7     ROL  $B722
-6B38: 14           ???  
-6B39: 20 FF B7     JSR  $B7FF
-6B3C: 1E 20 47     ASL  $4720,X
-6B3F: 4F           ???  
+6B38: 14 20        NOP  $20,X
+6B3A: FF B7 1E     ISB  $1EB7,X
+6B3D: 20 47 4F     JSR  $4F47
 6B40: 45 54        EOR  $54
 6B42: 48           PHA  
 6B43: 45 FF        EOR  $FF
@@ -15539,68 +13055,61 @@
 6B4B: 45 20        EOR  $20
 6B4D: 49 53        EOR  #$53
 6B4F: 20 45 49     JSR  $4945
-6B52: 54           ???  
-6B53: 48           PHA  
+6B52: 54 48        NOP  $48,X
 6B54: 45 52        EOR  $52
 6B56: 20 41 20     JSR  $2041
-6B59: 44           ???  
-6B5A: 41 52        EOR  ($52,X)
+6B59: 44 41        NOP  $41
+6B5B: 52           JAM  
 6B5C: 49 4E        EOR  #$4E
-6B5E: 47           ???  
-6B5F: 20 41 44     JSR  $4441
+6B5E: 47 20        SRE  $20
+6B60: 41 44        EOR  ($44,X)
 6B62: 56 45        LSR  $45,X
 6B64: 4E 54 55     LSR  $5554
-6B67: 52           ???  
+6B67: 52           JAM  
 6B68: 45 B7        EOR  $B7
-6B6A: 07           ???  
-6B6B: 20 4F 52     JSR  $524F
-6B6E: 20 4E 4F     JSR  $4F4E
-6B71: 54           ???  
+6B6A: 07 20        SLO  $20
+6B6C: 4F 52 20     SRE  $2052
+6B6F: 4E 4F 54     LSR  $544F
 6B72: 48           PHA  
 6B73: 49 4E        EOR  #$4E
-6B75: 47           ???  
-6B76: 2E 22 B7     ROL  $B722
-6B79: 19 20 FF     ORA  $FF20,Y
-6B7C: B7           ???  
+6B75: 47 2E        SRE  $2E
+6B77: 22           JAM  
+6B78: B7 19        LAX  $19,Y
+6B7A: 20 FF B7     JSR  $B7FF
 6B7D: 18           CLC  
 6B7E: 20 48 45     JSR  $4548
 6B81: 4C 45 4E     JMP  $4E45
 6B84: 20 4B 45     JSR  $454B
 6B87: 4C 4C 45     JMP  $454C
-6B8A: 52           ???  
-6B8B: FF           ???  
-6B8C: 20 20 22     JSR  $2220
+6B8A: 52           JAM  
+6B8B: FF 20 20     ISB  $2020,X
+6B8E: 22           JAM  
 6B8F: 4E 4F 20     LSR  $204F
 6B92: 4E 4F 42     LSR  $424F
 6B95: 4C 45 20     JMP  $2045
-6B98: 54           ???  
-6B99: 48           PHA  
+6B98: 54 48        NOP  $48,X
 6B9A: 49 4E        EOR  #$4E
-6B9C: 47           ???  
-6B9D: 20 43 41     JSR  $4143
+6B9C: 47 20        SRE  $20
+6B9E: 43 41        SRE  ($41,X)
 6BA0: 4E 20 42     LSR  $4220
 6BA3: 45 20        EOR  $20
-6BA5: 44           ???  
-6BA6: 4F           ???  
+6BA5: 44 4F        NOP  $4F
 6BA7: 4E 45 B7     LSR  $B745
 6BAA: 0E 20 57     ASL  $5720
 6BAD: 49 54        EOR  #$54
 6BAF: 48           PHA  
-6BB0: 4F           ???  
-6BB1: 55 54        EOR  $54,X
+6BB0: 4F 55 54     SRE  $5455
 6BB3: 20 52 49     JSR  $4952
-6BB6: 53           ???  
-6BB7: 4B           ???  
-6BB8: 53           ???  
-6BB9: 2E 22 B7     ROL  $B722
-6BBC: 16 20        ASL  $20,X
-6BBE: FF           ???  
-6BBF: B7           ???  
-6BC0: 1B           ???  
-6BC1: 20 4D 4F     JSR  $4F4D
-6BC4: 4E 54 41     LSR  $4154
-6BC7: 49 47        EOR  #$47
-6BC9: 4E 45 FF     LSR  $FF45
+6BB6: 53 4B        SRE  ($4B),Y
+6BB8: 53 2E        SRE  ($2E),Y
+6BBA: 22           JAM  
+6BBB: B7 16        LAX  $16,Y
+6BBD: 20 FF B7     JSR  $B7FF
+6BC0: 1B 20 4D     SLO  $4D20,Y
+6BC3: 4F 4E 54     SRE  $544E
+6BC6: 41 49        EOR  ($49,X)
+6BC8: 47 4E        SRE  $4E
+6BCA: 45 FF        EOR  $FF
 6BCC: 20 20 22     JSR  $2220
 6BCF: 4C 45 54     JMP  $5445
 6BD2: 20 4D 45     JSR  $454D
@@ -15609,15 +13118,13 @@
 6BDB: 59 4F 55     EOR  $554F,Y
 6BDE: 20 54 48     JSR  $4854
 6BE1: 45 20        EOR  $20
-6BE3: 53           ???  
-6BE4: 45 43        EOR  $43
-6BE6: 52           ???  
+6BE3: 53 45        SRE  ($45),Y
+6BE5: 43 52        SRE  ($52,X)
 6BE7: 45 54        EOR  $54
 6BE9: 20 54 48     JSR  $4854
 6BEC: 41 54        EOR  ($54,X)
 6BEE: 20 48 41     JSR  $4148
-6BF1: 53           ???  
-6BF2: B7           ???  
+6BF1: 53 B7        SRE  ($B7),Y
 6BF3: 05 20        ORA  $20
 6BF5: 4C 45 44     JMP  $4445
 6BF8: 20 4D 45     JSR  $454D
@@ -15627,18 +13134,14 @@
 6C04: 41 4C        EOR  ($4C,X)
 6C06: 2E 20 4D     ROL  $4D20
 6C09: 59 20 53     EOR  $5320,Y
-6C0C: 54           ???  
-6C0D: 52           ???  
+6C0C: 54 52        NOP  $52,X
 6C0E: 45 4E        EOR  $4E
-6C10: 47           ???  
-6C11: 54           ???  
+6C10: 47 54        SRE  $54
 6C12: 48           PHA  
 6C13: 20 4C 49     JSR  $494C
 6C16: 45 53        EOR  $53
-6C18: B7           ???  
-6C19: 05 20        ORA  $20
-6C1B: 53           ???  
-6C1C: 4F           ???  
+6C18: B7 05        LAX  $05,Y
+6C1A: 20 53 4F     JSR  $4F53
 6C1D: 4C 45 4C     JMP  $4C45
 6C20: 59 20 49     EOR  $4920,Y
 6C23: 4E 20 4D     LSR  $4D20
@@ -15647,40 +13150,35 @@
 6C2B: 41 43        EOR  ($43,X)
 6C2D: 49 54        EOR  #$54
 6C2F: 59 2E 22     EOR  $222E,Y
-6C32: B7           ???  
-6C33: 0E 20 FF     ASL  $FF20
-6C36: B7           ???  
-6C37: 17           ???  
-6C38: 20 4C 4F     JSR  $4F4C
-6C3B: 55 49        EOR  $49,X
-6C3D: 53           ???  
+6C32: B7 0E        LAX  $0E,Y
+6C34: 20 FF B7     JSR  $B7FF
+6C37: 17 20        SLO  $20,X
+6C39: 4C 4F 55     JMP  $554F
+6C3C: 49 53        EOR  #$53
 6C3E: 20 50 41     JSR  $4150
-6C41: 53           ???  
-6C42: 54           ???  
+6C41: 53 54        SRE  ($54),Y
 6C43: 45 55        EOR  $55
-6C45: 52           ???  
-6C46: FF           ???  
-6C47: 20 20 22     JSR  $2220
-6C4A: 47           ???  
-6C4B: 4F           ???  
+6C45: 52           JAM  
+6C46: FF 20 20     ISB  $2020,X
+6C49: 22           JAM  
+6C4A: 47 4F        SRE  $4F
 6C4C: 20 43 4F     JSR  $4F43
 6C4F: 4E 46 49     LSR  $4946
-6C52: 44           ???  
-6C53: 45 4E        EOR  $4E
-6C55: 54           ???  
-6C56: 4C 59 20     JMP  $2059
-6C59: 49 4E        EOR  #$4E
-6C5B: 20 54 48     JSR  $4854
+6C52: 44 45        NOP  $45
+6C54: 4E 54 4C     LSR  $4C54
+6C57: 59 20 49     EOR  $4920,Y
+6C5A: 4E 20 54     LSR  $5420
+6C5D: 48           PHA  
 6C5E: 45 20        EOR  $20
-6C60: 44           ???  
-6C61: 49 52        EOR  #$52
+6C60: 44 49        NOP  $49
+6C62: 52           JAM  
 6C63: 45 43        EOR  $43
-6C65: 54           ???  
-6C66: 49 4F        EOR  #$4F
-6C68: 4E B7 09     LSR  $09B7
-6C6B: 20 4F 46     JSR  $464F
-6C6E: 20 59 4F     JSR  $4F59
-6C71: 55 52        EOR  $52,X
+6C65: 54 49        NOP  $49,X
+6C67: 4F 4E B7     SRE  $B74E
+6C6A: 09 20        ORA  #$20
+6C6C: 4F 46 20     SRE  $2046
+6C6F: 59 4F 55     EOR  $554F,Y
+6C72: 52           JAM  
 6C73: 20 44 52     JSR  $5244
 6C76: 45 41        EOR  $41
 6C78: 4D 53 2E     EOR  $2E53
@@ -15690,90 +13188,78 @@
 6C83: 45 20        EOR  $20
 6C85: 4C 49 46     JMP  $4649
 6C88: 45 B7        EOR  $B7
-6C8A: 0B           ???  
-6C8B: 20 59 4F     JSR  $4F59
-6C8E: 55 20        EOR  $20,X
-6C90: 48           PHA  
-6C91: 41 56        EOR  ($56,X)
-6C93: 45 20        EOR  $20
-6C95: 49 4D        EOR  #$4D
+6C8A: 0B 20        ANC  #$20
+6C8C: 59 4F 55     EOR  $554F,Y
+6C8F: 20 48 41     JSR  $4148
+6C92: 56 45        LSR  $45,X
+6C94: 20 49 4D     JSR  $4D49
 6C97: 41 47        EOR  ($47,X)
 6C99: 49 4E        EOR  #$4E
 6C9B: 45 44        EOR  $44
 6C9D: 2E 22 B7     ROL  $B722
-6CA0: 12           ???  
+6CA0: 12           JAM  
 6CA1: 20 FF B7     JSR  $B7FF
 6CA4: 11 20        ORA  ($20),Y
 6CA6: 48           PHA  
 6CA7: 45 4E        EOR  $4E
-6CA9: 52           ???  
+6CA9: 52           JAM  
 6CAA: 59 20 44     EOR  $4420,Y
 6CAD: 41 56        EOR  ($56,X)
 6CAF: 49 44        EOR  #$44
 6CB1: 20 54 48     JSR  $4854
-6CB4: 4F           ???  
-6CB5: 52           ???  
-6CB6: 45 41        EOR  $41
-6CB8: 55 FF        EOR  $FF,X
-6CBA: 20 20 22     JSR  $2220
+6CB4: 4F 52 45     SRE  $4552
+6CB7: 41 55        EOR  ($55,X)
+6CB9: FF 20 20     ISB  $2020,X
+6CBC: 22           JAM  
 6CBD: 49 54        EOR  #$54
 6CBF: 20 54 41     JSR  $4154
-6CC2: 4B           ???  
-6CC3: 45 53        EOR  $53
-6CC5: 20 41 20     JSR  $2041
+6CC2: 4B 45        ALR  #$45
+6CC4: 53 20        SRE  ($20),Y
+6CC6: 41 20        EOR  ($20,X)
 6CC8: 50 45        BVC  $6D0F
-6CCA: 52           ???  
-6CCB: 53           ???  
-6CCC: 4F           ???  
+6CCA: 52           JAM  
+6CCB: 53 4F        SRE  ($4F),Y
 6CCD: 4E 20 57     LSR  $5720
 6CD0: 48           PHA  
-6CD1: 4F           ???  
-6CD2: 20 49 53     JSR  $5349
-6CD5: 20 57 49     JSR  $4957
-6CD8: 44           ???  
-6CD9: 45 20        EOR  $20
-6CDB: 41 57        EOR  ($57,X)
+6CD1: 4F 20 49     SRE  $4920
+6CD4: 53 20        SRE  ($20),Y
+6CD6: 57 49        SRE  $49,X
+6CD8: 44 45        NOP  $45
+6CDA: 20 41 57     JSR  $5741
 6CDD: 41 4B        EOR  ($4B,X)
 6CDF: 45 B7        EOR  $B7
 6CE1: 05 20        ORA  $20
-6CE3: 54           ???  
-6CE4: 4F           ???  
+6CE3: 54 4F        NOP  $4F,X
 6CE5: 20 4D 41     JSR  $414D
-6CE8: 4B           ???  
-6CE9: 45 20        EOR  $20
-6CEB: 48           PHA  
-6CEC: 49 53        EOR  #$53
-6CEE: 20 44 52     JSR  $5244
+6CE8: 4B 45        ALR  #$45
+6CEA: 20 48 49     JSR  $4948
+6CED: 53 20        SRE  ($20),Y
+6CEF: 44 52        NOP  $52
 6CF1: 45 41        EOR  $41
 6CF3: 4D 53 20     EOR  $2053
-6CF6: 43           ???  
-6CF7: 4F           ???  
+6CF6: 43 4F        SRE  ($4F,X)
 6CF8: 4D 45 20     EOR  $2045
-6CFB: 54           ???  
-6CFC: 52           ???  
+6CFB: 54 52        NOP  $52,X
 6CFD: 55 45        EOR  $45,X
 6CFF: 2E 22 B7     ROL  $B722
-6D02: 07           ???  
-6D03: 20 FF B7     JSR  $B7FF
-6D06: 18           CLC  
+6D02: 07 20        SLO  $20
+6D04: FF B7 18     ISB  $18B7,X
 6D07: 20 52 4F     JSR  $4F52
-6D0A: 47           ???  
-6D0B: 45 52        EOR  $52
+6D0A: 47 45        SRE  $45
+6D0C: 52           JAM  
 6D0D: 20 42 41     JSR  $4142
-6D10: 42           ???  
-6D11: 53           ???  
-6D12: 4F           ???  
+6D10: 42           JAM  
+6D11: 53 4F        SRE  ($4F),Y
 6D13: 4E FF 20     LSR  $20FF
 6D16: 20 22 43     JSR  $4322
 6D19: 48           PHA  
 6D1A: 41 4E        EOR  ($4E,X)
-6D1C: 43           ???  
-6D1D: 45 20        EOR  $20
-6D1F: 46 41        LSR  $41
+6D1C: 43 45        SRE  ($45,X)
+6D1E: 20 46 41     JSR  $4146
 6D21: 56 4F        LSR  $4F,X
-6D23: 52           ???  
-6D24: 53           ???  
-6D25: 20 54 48     JSR  $4854
+6D23: 52           JAM  
+6D24: 53 20        SRE  ($20),Y
+6D26: 54 48        NOP  $48,X
 6D28: 45 20        EOR  $20
 6D2A: 50 52        BVC  $6D7E
 6D2C: 45 50        EOR  $50
@@ -15781,83 +13267,68 @@
 6D30: 45 44        EOR  $44
 6D32: 20 4D 49     JSR  $494D
 6D35: 4E 44 2E     LSR  $2E44
-6D38: 22           ???  
-6D39: B7           ???  
-6D3A: 04           ???  
+6D38: 22           JAM  
+6D39: B7 04        LAX  $04,Y
 6D3B: 20 FF B7     JSR  $B7FF
-6D3E: 17           ???  
-6D3F: 20 4C 4F     JSR  $4F4C
-6D42: 55 49        EOR  $49,X
-6D44: 53           ???  
+6D3E: 17 20        SLO  $20,X
+6D40: 4C 4F 55     JMP  $554F
+6D43: 49 53        EOR  #$53
 6D45: 20 50 41     JSR  $4150
-6D48: 53           ???  
-6D49: 54           ???  
+6D48: 53 54        SRE  ($54),Y
 6D4A: 45 55        EOR  $55
-6D4C: 52           ???  
-6D4D: FF           ???  
-6D4E: 20 20 22     JSR  $2220
-6D51: 44           ???  
-6D52: 4F           ???  
-6D53: 44           ???  
-6D54: 47           ???  
+6D4C: 52           JAM  
+6D4D: FF 20 20     ISB  $2020,X
+6D50: 22           JAM  
+6D51: 44 4F        NOP  $4F
+6D53: 44 47        NOP  $47
 6D55: 45 20        EOR  $20
 6D57: 41 4E        EOR  ($4E,X)
-6D59: 44           ???  
-6D5A: 20 57 45     JSR  $4557
+6D59: 44 20        NOP  $20
+6D5B: 57 45        SRE  $45,X
 6D5D: 41 56        EOR  ($56,X)
 6D5F: 45 2C        EOR  $2C
-6D61: B7           ???  
-6D62: 18           CLC  
+6D61: B7 18        LAX  $18,Y
 6D63: 20 47 52     JSR  $5247
 6D66: 49 50        EOR  #$50
 6D68: 20 54 48     JSR  $4854
 6D6B: 45 20        EOR  $20
-6D6D: 54           ???  
-6D6E: 48           PHA  
-6D6F: 52           ???  
-6D70: 4F           ???  
-6D71: 54           ???  
-6D72: 54           ???  
+6D6D: 54 48        NOP  $48,X
+6D6F: 52           JAM  
+6D70: 4F 54 54     SRE  $5454
 6D73: 4C 45 2C     JMP  $2C45
-6D76: B7           ???  
-6D77: 16 20        ASL  $20,X
-6D79: 4E 4F 20     LSR  $204F
-6D7C: 4D 49 53     EOR  $5349
-6D7F: 53           ???  
+6D76: B7 16        LAX  $16,Y
+6D78: 20 4E 4F     JSR  $4F4E
+6D7B: 20 4D 49     JSR  $494D
+6D7E: 53 53        SRE  ($53),Y
 6D80: 49 4C        EOR  #$4C
 6D82: 45 53        EOR  $53
 6D84: 20 57 49     JSR  $4957
 6D87: 4C 4C 20     JMP  $204C
-6D8A: 43           ???  
-6D8B: 4F           ???  
+6D8A: 43 4F        SRE  ($4F,X)
 6D8C: 4D 45 2C     EOR  $2C45
-6D8F: B7           ???  
-6D90: 12           ???  
+6D8F: B7 12        LAX  $12,Y
 6D91: 20 54 48     JSR  $4854
 6D94: 45 4E        EOR  $4E
 6D96: 20 41 20     JSR  $2041
 6D99: 4C 4F 54     JMP  $544F
-6D9C: 27           ???  
-6D9D: 4C 4C 2E     JMP  $2E4C
-6DA0: 22           ???  
-6DA1: B7           ???  
-6DA2: 16 20        ASL  $20,X
-6DA4: FF           ???  
-6DA5: B7           ???  
-6DA6: 17           ???  
-6DA7: 20 54 52     JSR  $5254
+6D9C: 27 4C        RLA  $4C
+6D9E: 4C 2E 22     JMP  $222E
+6DA1: B7 16        LAX  $16,Y
+6DA3: 20 FF B7     JSR  $B7FF
+6DA6: 17 20        SLO  $20,X
+6DA8: 54 52        NOP  $52,X
 6DAA: 41 43        EOR  ($43,X)
 6DAC: 59 20 4C     EOR  $4C20,Y
 6DAF: 41 47        EOR  ($47,X)
-6DB1: 52           ???  
-6DB2: 4F           ???  
-6DB3: 4E 45 FF     LSR  $FF45
-6DB6: AD 19 D0     LDA  $D019
-6DB9: 8D 19 D0     STA  $D019
-6DBC: 29 01        AND  #$01
-6DBE: D0 03        BNE  $6DC3
-6DC0: 4C 6E 8F     JMP  $8F6E
-6DC3: E6 1A        INC  $1A
+6DB1: 52           JAM  
+6DB2: 4F 4E 45     SRE  $454E
+6DB5: FF AD 19     ISB  $19AD,X
+6DB8: D0 8D        BNE  $6D47
+6DBA: 19 D0 29     ORA  $29D0,Y
+6DBD: 01 D0        ORA  ($D0,X)
+6DBF: 03 4C        SLO  ($4C,X)
+6DC1: 6E 8F E6     ROR  $E68F
+6DC4: 1A           NOP  
 6DC5: D0 02        BNE  $6DC9
 6DC7: E6 19        INC  $19
 6DC9: AD FA 10     LDA  $10FA
@@ -15900,9 +13371,8 @@
 6E25: AD 01 DC     LDA  $DC01
 6E28: 49 FF        EOR  #$FF
 6E2A: F0 0D        BEQ  $6E39
-6E2C: B7           ???  
-6E2D: 04           ???  
-6E2E: 4A           LSR  
+6E2C: B7 04        LAX  $04,Y
+6E2E: 4A           LSR  A
 6E2F: 29 07        AND  #$07
 6E31: A8           TAY  
 6E32: B9 47 8F     LDA  $8F47,Y
@@ -15940,7 +13410,7 @@
 6E81: BD 4F 11     LDA  $114F,X
 6E84: 8D 12 D0     STA  $D012
 6E87: 8A           TXA  
-6E88: 0A           ASL  
+6E88: 0A           ASL  A
 6E89: AA           TAX  
 6E8A: BD 56 11     LDA  $1156,X
 6E8D: 8D 14 03     STA  $0314
@@ -15953,14 +13423,13 @@
 6EA0: 6C 10 00     JMP  ($0010)
 6EA3: 85 85        STA  $85
 6EA5: 86 85        STX  $85
-6EA7: 87           ???  
-6EA8: 85 86        STA  $86
-6EAA: 85 01        STA  $01
-6EAC: 85 86        STA  $86
-6EAE: 85 87        STA  $87
-6EB0: 85 86        STA  $86
-6EB2: 85 A9        STA  $A9
-6EB4: 00           BRK  
+6EA7: 87 85        SAX  $85
+6EA9: 86 85        STX  $85
+6EAB: 01 85        ORA  ($85,X)
+6EAD: 86 85        STX  $85
+6EAF: 87 85        SAX  $85
+6EB1: 86 85        STX  $85
+6EB3: A9 00        LDA  #$00
 6EB5: 85 1B        STA  $1B
 6EB7: A9 01        LDA  #$01
 6EB9: 85 1E        STA  $1E
@@ -15977,7 +13446,7 @@
 6ECF: 40           RTI  
 6ED0: A2 07        LDX  #$07
 6ED2: 8A           TXA  
-6ED3: 0A           ASL  
+6ED3: 0A           ASL  A
 6ED4: A8           TAY  
 6ED5: BD 97 8F     LDA  $8F97,X
 6ED8: 99 00 D0     STA  $D000,Y
@@ -15990,33 +13459,24 @@
 6EED: CA           DEX  
 6EEE: 10 E2        BPL  $6ED2
 6EF0: 4C 6E 8F     JMP  $8F6E
-6EF3: 97           ???  
-6EF4: BF           ???  
-6EF5: 97           ???  
-6EF6: BF           ???  
-6EF7: 97           ???  
-6EF8: BF           ???  
-6EF9: 97           ???  
-6EFA: BF           ???  
-6EFB: 64           ???  
-6EFC: 64           ???  
-6EFD: 74           ???  
-6EFE: 74           ???  
+6EF3: 97 BF        SAX  $BF,Y
+6EF5: 97 BF        SAX  $BF,Y
+6EF7: 97 BF        SAX  $BF,Y
+6EF9: 97 BF        SAX  $BF,Y
+6EFB: 64 64        NOP  $64
+6EFD: 74 74        NOP  $74,X
 6EFF: 84 84        STY  $84
 6F01: A4 A4        LDY  $A4
 6F03: 0E 0B 01     ASL  $010B
 6F06: 0D 08 02     ORA  $0208
-6F09: 07           ???  
-6F0A: 02           ???  
+6F09: 07 02        SLO  $02
 6F0B: 70 71        BVS  $6F7E
-6F0D: 72           ???  
-6F0E: 73           ???  
-6F0F: 74           ???  
+6F0D: 72           JAM  
+6F0E: 73 74        RRA  ($74),Y
 6F10: 75 76        ADC  $76,X
 6F12: 76 20        ROR  $20,X
-6F14: 54           ???  
-6F15: 6E 20 D6     ROR  $D620
-6F18: 6B           ???  
+6F14: 54 6E        NOP  $6E,X
+6F16: 20 D6 6B     JSR  $6BD6
 6F19: 20 E8 93     JSR  $93E8
 6F1C: 20 76 94     JSR  $9476
 6F1F: 20 21 92     JSR  $9221
@@ -16231,7 +13691,7 @@
 7143: B9 13 92     LDA  $9213,Y
 7146: 8D 18 92     STA  $9218
 7149: 98           TYA  
-714A: 0A           ASL  
+714A: 0A           ASL  A
 714B: A8           TAY  
 714C: B9 D6 2F     LDA  $2FD6,Y
 714F: 85 26        STA  $26
@@ -16243,21 +13703,17 @@
 7159: 01 01        ORA  ($01,X)
 715B: 01 00        ORA  ($00,X)
 715D: 40           RTI  
-715E: 80           ???  
-715F: 00           BRK  
+715E: 80 00        NOP  #$00
 7160: C0 00        CPY  #$00
 7162: 00           BRK  
 7163: 05 0D        ORA  $0D
 7165: 09 0B        ORA  #$0B
-7167: 0A           ASL  
+7167: 0A           ASL  A
 7168: 0D 01 08     ORA  $0801
-716B: 0C           ???  
-716C: 08           PHP  
-716D: 00           BRK  
+716B: 0C 08 00     NOP  $0008
 716E: 00           BRK  
 716F: 01 02        ORA  ($02,X)
-7171: 03           ???  
-7172: 04           ???  
+7171: 03 04        SLO  ($04,X)
 7173: 05 00        ORA  $00
 7175: 00           BRK  
 7176: A5 1A        LDA  $1A
@@ -16265,7 +13721,7 @@
 717A: F0 FC        BEQ  $7178
 717C: 60           RTS  
 717D: A5 1C        LDA  $1C
-717F: 0A           ASL  
+717F: 0A           ASL  A
 7180: 85 17        STA  $17
 7182: AA           TAX  
 7183: BD 15 0C     LDA  $0C15,X
@@ -16285,7 +13741,7 @@
 71A4: A2 03        LDX  #$03
 71A6: 86 14        STX  $14
 71A8: 8A           TXA  
-71A9: 0A           ASL  
+71A9: 0A           ASL  A
 71AA: A8           TAY  
 71AB: B9 B8 11     LDA  $11B8,Y
 71AE: 8D D3 92     STA  $92D3
@@ -16325,7 +13781,7 @@
 7205: B9 B1 11     LDA  $11B1,Y
 7208: 85 0D        STA  $0D
 720A: AD F8 92     LDA  $92F8
-720D: 0A           ASL  
+720D: 0A           ASL  A
 720E: A8           TAY  
 720F: 4C C2 92     JMP  $92C2
 7212: B9 A8 11     LDA  $11A8,Y
@@ -16349,15 +13805,11 @@
 723C: CA           DEX  
 723D: 30 C0        BMI  $71FF
 723F: 4C 4A 92     JMP  $924A
-7242: 0B           ???  
-7243: 00           BRK  
-7244: 0B           ???  
-7245: B7           ???  
+7242: 0B 00        ANC  #$00
+7244: 0B B7        ANC  #$B7
 7246: 06 0A        ASL  $0A
-7248: B7           ???  
-7249: 05 0F        ORA  $0F
-724B: B7           ???  
-724C: 04           ???  
+7248: B7 05        LAX  $05,Y
+724A: 0F B7 04     SLO  $04B7
 724D: 09 B7        ORA  #$B7
 724F: 06 00        ASL  $00
 7251: A2 18        LDX  #$18
@@ -16400,10 +13852,10 @@
 72A3: DE 04 09     DEC  $0904,X
 72A6: D0 6A        BNE  $7312
 72A8: 8A           TXA  
-72A9: 0A           ASL  
+72A9: 0A           ASL  A
 72AA: 85 17        STA  $17
 72AC: A8           TAY  
-72AD: 0A           ASL  
+72AD: 0A           ASL  A
 72AE: 18           CLC  
 72AF: 65 17        ADC  $17
 72B1: 85 17        STA  $17
@@ -16411,7 +13863,7 @@
 72B4: 65 17        ADC  $17
 72B6: 85 17        STA  $17
 72B8: AD FF 08     LDA  $08FF
-72BB: 0A           ASL  
+72BB: 0A           ASL  A
 72BC: AA           TAX  
 72BD: BD 6C 09     LDA  $096C,X
 72C0: 85 04        STA  $04
@@ -16427,8 +13879,8 @@
 72D5: A6 17        LDX  $17
 72D7: B1 02        LDA  ($02),Y
 72D9: 48           PHA  
-72DA: 4A           LSR  
-72DB: 4A           LSR  
+72DA: 4A           LSR  A
+72DB: 4A           LSR  A
 72DC: 84 16        STY  $16
 72DE: A8           TAY  
 72DF: B9 10 09     LDA  $0910,Y
@@ -16461,7 +13913,7 @@
 7321: 60           RTS  
 7322: 18           CLC  
 7323: 60           RTS  
-7324: 0A           ASL  
+7324: 0A           ASL  A
 7325: AA           TAX  
 7326: BD 02 11     LDA  $1102,X
 7329: 85 02        STA  $02
@@ -16481,8 +13933,8 @@
 7345: ED 33 11     SBC  $1133
 7348: E0 01        CPX  #$01
 734A: D0 02        BNE  $734E
-734C: 0A           ASL  
-734D: 0A           ASL  
+734C: 0A           ASL  A
+734D: 0A           ASL  A
 734E: 9D 31 11     STA  $1131,X
 7351: 95 1E        STA  $1E,X
 7353: CA           DEX  
@@ -16530,16 +13982,14 @@
 73B7: A9 00        LDA  #$00
 73B9: 8D 7C 11     STA  $117C
 73BC: 60           RTS  
-73BD: 02           ???  
-73BE: 02           ???  
-73BF: 02           ???  
+73BD: 02           JAM  
+73BE: 02           JAM  
+73BF: 02           JAM  
 73C0: 08           PHP  
 73C1: 08           PHP  
-73C2: B7           ???  
-73C3: 04           ???  
-73C4: 07           ???  
-73C5: 01 01        ORA  ($01,X)
-73C7: 00           BRK  
+73C2: B7 04        LAX  $04,Y
+73C4: 07 01        SLO  $01
+73C6: 01 00        ORA  ($00,X)
 73C8: AD 82 11     LDA  $1182
 73CB: F0 04        BEQ  $73D1
 73CD: A9 01        LDA  #$01
@@ -16593,7 +14043,7 @@
 7442: A9 00        LDA  #$00
 7444: 85 65        STA  $65
 7446: AD 1D 95     LDA  $951D
-7449: 0A           ASL  
+7449: 0A           ASL  A
 744A: 85 57        STA  $57
 744C: 26 65        ROL  $65
 744E: AD 21 95     LDA  $9521
@@ -16610,20 +14060,16 @@
 7466: E0 28        CPX  #$28
 7468: D0 EE        BNE  $7458
 746A: 60           RTS  
-746B: B7           ???  
-746C: 04           ???  
+746B: B7 04        LAX  $04,Y
 746D: 00           BRK  
-746E: 7F           ???  
-746F: 00           BRK  
-7470: 00           BRK  
+746E: 7F 00 00     RRA  $0000,X
 7471: 00           BRK  
-7472: 04           ???  
-7473: 00           BRK  
+7472: 04 00        NOP  $00
 7474: 20 1A CA     JSR  $CA1A
 7477: 20 69 96     JSR  $9669
 747A: 20 6B 95     JSR  $956B
 747D: 60           RTS  
-747E: 0A           ASL  
+747E: 0A           ASL  A
 747F: A8           TAY  
 7480: B9 0B 0D     LDA  $0D0B,Y
 7483: 85 02        STA  $02
@@ -16703,10 +14149,8 @@
 7519: D0 EE        BNE  $7509
 751B: 60           RTS  
 751C: 0E 00 AE     ASL  $AE00
-751F: CB           ???  
-7520: 95 BD        STA  $BD,X
-7522: 43           ???  
-7523: 33           ???  
+751F: CB 95        SBX  #$95
+7521: BD 43 33     LDA  $3343,X
 7524: 18           CLC  
 7525: 69 01        ADC  #$01
 7527: A8           TAY  

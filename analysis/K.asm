@@ -28,7 +28,7 @@
 8717: 8D 59 86     STA  $8659
 871A: BD 30 86     LDA  $8630,X
 871D: 29 3F        AND  #$3F
-871F: 0A           ASL  
+871F: 0A           ASL  A
 8720: 8D 58 86     STA  $8658
 8723: CA           DEX  
 8724: CA           DEX  
@@ -117,7 +117,7 @@
 87E0: 9D 32 86     STA  $8632,X
 87E3: 9D 33 86     STA  $8633,X
 87E6: BD 30 86     LDA  $8630,X
-87E9: 4A           LSR  
+87E9: 4A           LSR  A
 87EA: 90 13        BCC  $87FF
 87EC: 18           CLC  
 87ED: BD 32 86     LDA  $8632,X
@@ -140,7 +140,7 @@
 881B: CA           DEX  
 881C: 60           RTS  
 881D: BD 31 86     LDA  $8631,X
-8820: 2A           ROL  
+8820: 2A           ROL  A
 8821: 7E 31 86     ROR  $8631,X
 8824: 7E 30 86     ROR  $8630,X
 8827: 88           DEY  
@@ -198,8 +198,8 @@
 888F: E8           INX  
 8890: E8           INX  
 8891: A5 FB        LDA  $FB
-8893: 0A           ASL  
-8894: 0A           ASL  
+8893: 0A           ASL  A
+8894: 0A           ASL  A
 8895: 18           CLC  
 8896: 65 FB        ADC  $FB
 8898: 18           CLC  
@@ -322,29 +322,29 @@
 89A8: BC 30 86     LDY  $8630,X
 89AB: B9 00 DC     LDA  $DC00,Y
 89AE: A0 00        LDY  #$00
-89B0: 6A           ROR  
+89B0: 6A           ROR  A
 89B1: B0 02        BCS  $89B5
 89B3: A0 FF        LDY  #$FF
-89B5: 6A           ROR  
+89B5: 6A           ROR  A
 89B6: B0 02        BCS  $89BA
 89B8: A0 01        LDY  #$01
 89BA: 48           PHA  
 89BB: 20 70 88     JSR  $8870
 89BE: 68           PLA  
 89BF: A0 00        LDY  #$00
-89C1: 6A           ROR  
+89C1: 6A           ROR  A
 89C2: B0 02        BCS  $89C6
 89C4: A0 FF        LDY  #$FF
-89C6: 6A           ROR  
+89C6: 6A           ROR  A
 89C7: B0 02        BCS  $89CB
 89C9: A0 01        LDY  #$01
 89CB: 4C 6E 88     JMP  $886E
 89CE: BC 30 86     LDY  $8630,X
 89D1: B9 00 DC     LDA  $DC00,Y
-89D4: 6A           ROR  
-89D5: 6A           ROR  
-89D6: 6A           ROR  
-89D7: 6A           ROR  
+89D4: 6A           ROR  A
+89D5: 6A           ROR  A
+89D6: 6A           ROR  A
+89D7: 6A           ROR  A
 89D8: 29 01        AND  #$01
 89DA: 49 01        EOR  #$01
 89DC: 9D 30 86     STA  $8630,X
@@ -559,8 +559,7 @@
 8BB3: 90 B8        BCC  $8B6D
 8BB5: E0 08        CPX  #$08
 8BB7: 30 58        BMI  $8C11
-8BB9: 80           ???  
-8BBA: A8           TAY  
+8BB9: 80 A8        NOP  #$A8
 8BBB: D0 F8        BNE  $8BB5
 8BBD: 20 48 70     JSR  $7048
 8BC0: 98           TYA  
@@ -574,19 +573,17 @@
 8BC9: 01 01        ORA  ($01,X)
 8BCB: 01 01        ORA  ($01,X)
 8BCD: 01 01        ORA  ($01,X)
-8BCF: 02           ???  
-8BD0: 02           ???  
-8BD1: 02           ???  
-8BD2: 02           ???  
-8BD3: 02           ???  
-8BD4: 02           ???  
-8BD5: 02           ???  
-8BD6: 03           ???  
-8BD7: 03           ???  
-8BD8: 03           ???  
-8BD9: 03           ???  
-8BDA: 03           ???  
-8BDB: 8C 53 86     STY  $8653
+8BCF: 02           JAM  
+8BD0: 02           JAM  
+8BD1: 02           JAM  
+8BD2: 02           JAM  
+8BD3: 02           JAM  
+8BD4: 02           JAM  
+8BD5: 02           JAM  
+8BD6: 03 03        SLO  ($03,X)
+8BD8: 03 03        SLO  ($03,X)
+8BDA: 03 8C        SLO  ($8C,X)
+8BDC: 53 86        SRE  ($86),Y
 8BDE: 8E 52 86     STX  $8652
 8BE1: BD 31 86     LDA  $8631,X
 8BE4: 10 25        BPL  $8C0B
@@ -598,13 +595,11 @@
 8BF3: AE 52 86     LDX  $8652
 8BF6: 4C 0B 8C     JMP  $8C0B
 8BF9: 01 0A        ORA  ($0A,X)
-8BFB: 64           ???  
-8BFC: E8           INX  
+8BFB: 64 E8        NOP  $E8
 8BFD: 10 00        BPL  $8BFF
 8BFF: 00           BRK  
 8C00: 00           BRK  
-8C01: 03           ???  
-8C02: 27           ???  
+8C01: 03 27        SLO  ($27,X)
 8C03: 8E 52 86     STX  $8652
 8C06: A9 01        LDA  #$01
 8C08: 8D 53 86     STA  $8653
@@ -673,7 +668,7 @@
 8C96: 8C 53 86     STY  $8653
 8C99: 20 80 8C     JSR  $8C80
 8C9C: BD 30 86     LDA  $8630,X
-8C9F: 0A           ASL  
+8C9F: 0A           ASL  A
 8CA0: A8           TAY  
 8CA1: B9 28 81     LDA  $8128,Y
 8CA4: 85 61        STA  $61
@@ -696,28 +691,19 @@
 8CC7: 85 D6        STA  $D6
 8CC9: 60           RTS  
 8CCA: FE 01 FD     INC  $FD01,X
-8CCD: 02           ???  
-8CCE: FB           ???  
-8CCF: 04           ???  
-8CD0: F7           ???  
+8CCD: 02           JAM  
+8CCE: FB 04 F7     ISB  $F704,Y
 8CD1: 08           PHP  
-8CD2: EF           ???  
-8CD3: 10 DF        BPL  $8CB4
+8CD2: EF 10 DF     ISB  $DF10
 8CD5: 20 BF 40     JSR  $40BF
-8CD8: 7F           ???  
-8CD9: 80           ???  
-8CDA: FE 01 FD     INC  $FD01,X
-8CDD: 02           ???  
-8CDE: FB           ???  
-8CDF: 04           ???  
-8CE0: F7           ???  
+8CD8: 7F 80 FE     RRA  $FE80,X
+8CDB: 01 FD        ORA  ($FD,X)
+8CDD: 02           JAM  
+8CDE: FB 04 F7     ISB  $F704,Y
 8CE1: 08           PHP  
-8CE2: EF           ???  
-8CE3: 10 DF        BPL  $8CC4
+8CE2: EF 10 DF     ISB  $DF10
 8CE5: 20 BF 40     JSR  $40BF
-8CE8: 7F           ???  
-8CE9: 80           ???  
-8CEA: 00           BRK  
+8CE8: 7F 80 00     RRA  $0080,X
 8CEB: 00           BRK  
 8CEC: 00           BRK  
 8CED: 00           BRK  
@@ -750,7 +736,7 @@
 8D1A: 2D 10 D0     AND  $D010
 8D1D: 8D 2D 86     STA  $862D
 8D20: BD 31 86     LDA  $8631,X
-8D23: 6A           ROR  
+8D23: 6A           ROR  A
 8D24: 68           PLA  
 8D25: 90 06        BCC  $8D2D
 8D27: 0D 2D 86     ORA  $862D
@@ -768,10 +754,10 @@
 8D41: 60           RTS  
 8D42: 98           TYA  
 8D43: 30 05        BMI  $8D4A
-8D45: 0A           ASL  
+8D45: 0A           ASL  A
 8D46: A8           TAY  
 8D47: B9 60 86     LDA  $8660,Y
-8D4A: 0A           ASL  
+8D4A: 0A           ASL  A
 8D4B: A8           TAY  
 8D4C: 60           RTS  
 8D4D: 20 1D 8B     JSR  $8B1D
@@ -803,14 +789,12 @@
 8D82: 20 1D 8B     JSR  $8B1D
 8D85: AC 60 86     LDY  $8660
 8D88: 4C FC 88     JMP  $88FC
-8D8B: FF           ???  
-8D8C: FD 00 64     SBC  $6400,X
-8D8F: 17           ???  
+8D8B: FF FD 00     ISB  $00FD,X
+8D8E: 64 17        NOP  $17
 8D90: 00           BRK  
 8D91: 18           CLC  
 8D92: 00           BRK  
-8D93: 17           ???  
-8D94: 00           BRK  
+8D93: 17 00        SLO  $00,X
 8D95: 18           CLC  
 8D96: 00           BRK  
 8D97: C0 00        CPY  #$00
@@ -916,38 +900,33 @@
 8E73: 96 0C        STX  $0C,Y
 8E75: B1 71        LDA  ($71),Y
 8E77: 00           BRK  
-8E78: 80           ???  
-8E79: EE 01 7D     INC  $7D01
+8E78: 80 EE        NOP  #$EE
+8E7A: 01 7D        ORA  ($7D,X)
 8E7C: 7D 40 00     ADC  $0040,X
-8E7F: 52           ???  
+8E7F: 52           JAM  
 8E80: 00           BRK  
 8E81: EE 01 45     INC  $4501
-8E84: 17           ???  
-8E85: 52           ???  
-8E86: 0A           ASL  
+8E84: 17 52        SLO  $52,X
+8E86: 0A           ASL  A
 8E87: C0 46        CPY  #$46
 8E89: 00           BRK  
-8E8A: 02           ???  
-8E8B: AF           ???  
-8E8C: 67           ???  
-8E8D: 00           BRK  
+8E8A: 02           JAM  
+8E8B: AF 67 00     LAX  $0067
 8E8E: 46 00        LSR  $00
-8E90: 03           ???  
-8E91: A9 67        LDA  #$67
-8E93: 00           BRK  
-8E94: 52           ???  
-8E95: 04           ???  
-8E96: 51 01        EOR  ($01),Y
-8E98: D4           ???  
+8E90: 03 A9        SLO  ($A9,X)
+8E92: 67 00        RRA  $00
+8E94: 52           JAM  
+8E95: 04 51        NOP  $51
+8E97: 01 D4        ORA  ($D4,X)
 8E99: 30 52        BMI  $8EED
 8E9B: 00           BRK  
 8E9C: 51 04        EOR  ($04),Y
-8E9E: D4           ???  
-8E9F: 30 52        BMI  $8EF3
+8E9E: D4 30        NOP  $30,X
+8EA0: 52           JAM  
 8EA1: 00           BRK  
 8EA2: 51 05        EOR  ($05),Y
-8EA4: D4           ???  
-8EA5: BD 30 86     LDA  $8630,X
+8EA4: D4 BD        NOP  $BD,X
+8EA6: 30 86        BMI  $8E2E
 8EA8: C9 80        CMP  #$80
 8EAA: D0 1C        BNE  $8EC8
 8EAC: A9 FE        LDA  #$FE
@@ -1040,10 +1019,10 @@
 8F72: A9 00        LDA  #$00
 8F74: 8D B8 02     STA  $02B8
 8F77: BD 2F 86     LDA  $862F,X
-8F7A: 0A           ASL  
+8F7A: 0A           ASL  A
 8F7B: 8D B5 02     STA  $02B5
 8F7E: A9 00        LDA  #$00
-8F80: 2A           ROL  
+8F80: 2A           ROL  A
 8F81: 8D B6 02     STA  $02B6
 8F84: 20 AD 91     JSR  $91AD
 8F87: AC A8 02     LDY  $02A8
@@ -1111,36 +1090,22 @@
 900E: CA           DEX  
 900F: CA           DEX  
 9010: 60           RTS  
-9011: 14           ???  
-9012: 3C           ???  
+9011: 14 3C        NOP  $3C,X
 9013: 28           PLP  
-9014: 3C           ???  
-9015: 00           BRK  
-9016: 00           BRK  
-9017: 14           ???  
-9018: 3C           ???  
+9014: 3C 00 00     NOP  $0000,X
+9017: 14 3C        NOP  $3C,X
 9019: 28           PLP  
-901A: 3C           ???  
-901B: 00           BRK  
-901C: 00           BRK  
-901D: 14           ???  
-901E: 3C           ???  
+901A: 3C 00 00     NOP  $0000,X
+901D: 14 3C        NOP  $3C,X
 901F: 28           PLP  
-9020: 3C           ???  
-9021: 00           BRK  
-9022: 00           BRK  
-9023: 14           ???  
-9024: 3C           ???  
+9020: 3C 00 00     NOP  $0000,X
+9023: 14 3C        NOP  $3C,X
 9025: 28           PLP  
-9026: 3C           ???  
-9027: 00           BRK  
-9028: 00           BRK  
-9029: 14           ???  
-902A: 3C           ???  
+9026: 3C 00 00     NOP  $0000,X
+9029: 14 3C        NOP  $3C,X
 902B: 28           PLP  
-902C: 3C           ???  
-902D: 20 DC 8E     JSR  $8EDC
-9030: A9 00        LDA  #$00
+902C: 3C 20 DC     NOP  $DC20,X
+902F: 8E A9 00     STX  $00A9
 9032: 85 61        STA  $61
 9034: A9 94        LDA  #$94
 9036: 85 62        STA  $62
@@ -1172,19 +1137,19 @@
 9075: 4C 65 91     JMP  $9165
 9078: A0 0B        LDY  #$0B
 907A: B1 61        LDA  ($61),Y
-907C: 0A           ASL  
-907D: 0A           ASL  
-907E: 0A           ASL  
+907C: 0A           ASL  A
+907D: 0A           ASL  A
+907E: 0A           ASL  A
 907F: A0 03        LDY  #$03
 9081: 71 61        ADC  ($61),Y
 9083: 85 6E        STA  $6E
 9085: 88           DEY  
 9086: B1 61        LDA  ($61),Y
-9088: 4A           LSR  
-9089: 4A           LSR  
-908A: 4A           LSR  
+9088: 4A           LSR  A
+9089: 4A           LSR  A
+908A: 4A           LSR  A
 908B: 85 6D        STA  $6D
-908D: 4A           LSR  
+908D: 4A           LSR  A
 908E: 65 6D        ADC  $6D
 9090: 85 6D        STA  $6D
 9092: A0 01        LDY  #$01
@@ -1207,10 +1172,10 @@
 90B2: 68           PLA  
 90B3: 18           CLC  
 90B4: 69 A0        ADC  #$A0
-90B6: 0A           ASL  
+90B6: 0A           ASL  A
 90B7: 8D B5 02     STA  $02B5
 90BA: A9 00        LDA  #$00
-90BC: 2A           ROL  
+90BC: 2A           ROL  A
 90BD: 8D B6 02     STA  $02B6
 90C0: A4 6E        LDY  $6E
 90C2: B9 BC 02     LDA  $02BC,Y
@@ -1270,19 +1235,19 @@
 9131: 68           PLA  
 9132: 18           CLC  
 9133: 69 02        ADC  #$02
-9135: 0A           ASL  
+9135: 0A           ASL  A
 9136: 8D B5 02     STA  $02B5
 9139: A9 00        LDA  #$00
-913B: 2A           ROL  
+913B: 2A           ROL  A
 913C: 8D B6 02     STA  $02B6
 913F: 68           PLA  
 9140: 69 08        ADC  #$08
 9142: 8D B7 02     STA  $02B7
 9145: 8A           TXA  
-9146: 0A           ASL  
+9146: 0A           ASL  A
 9147: 8D 4E 91     STA  $914E
-914A: 0A           ASL  
-914B: 0A           ASL  
+914A: 0A           ASL  A
+914B: 0A           ASL  A
 914C: 18           CLC  
 914D: 69 00        ADC  #$00
 914F: 69 FC        ADC  #$FC
@@ -1334,20 +1299,20 @@
 91B1: AD B7 02     LDA  $02B7
 91B4: 48           PHA  
 91B5: 29 F8        AND  #$F8
-91B7: 0A           ASL  
+91B7: 0A           ASL  A
 91B8: 26 6C        ROL  $6C
-91BA: 0A           ASL  
+91BA: 0A           ASL  A
 91BB: 26 6C        ROL  $6C
-91BD: 0A           ASL  
+91BD: 0A           ASL  A
 91BE: 26 6C        ROL  $6C
 91C0: 48           PHA  
 91C1: 8D B9 02     STA  $02B9
 91C4: A5 6C        LDA  $6C
 91C6: 8D BA 02     STA  $02BA
 91C9: 68           PLA  
-91CA: 0A           ASL  
+91CA: 0A           ASL  A
 91CB: 26 6C        ROL  $6C
-91CD: 0A           ASL  
+91CD: 0A           ASL  A
 91CE: 26 6C        ROL  $6C
 91D0: 6D B9 02     ADC  $02B9
 91D3: 85 6B        STA  $6B
@@ -1369,12 +1334,8 @@
 91F5: 65 02        ADC  $02
 91F7: 85 6C        STA  $6C
 91F9: 60           RTS  
-91FA: FF           ???  
-91FB: FF           ???  
-91FC: FF           ???  
-91FD: FF           ???  
-91FE: FF           ???  
-91FF: FF           ???  
+91FA: FF FF FF     ISB  $FFFF,X
+91FD: FF FF FF     ISB  $FFFF,X
 9200: 00           BRK  
 9201: 00           BRK  
 9202: 00           BRK  
@@ -1503,172 +1464,101 @@
 927D: 00           BRK  
 927E: 00           BRK  
 927F: 00           BRK  
-9280: FF           ???  
-9281: FF           ???  
-9282: FF           ???  
-9283: FF           ???  
-9284: FF           ???  
-9285: FF           ???  
-9286: FF           ???  
-9287: FF           ???  
-9288: FF           ???  
-9289: FF           ???  
-928A: FF           ???  
-928B: FF           ???  
-928C: FF           ???  
-928D: FF           ???  
-928E: FF           ???  
-928F: FF           ???  
-9290: FF           ???  
-9291: FF           ???  
-9292: FF           ???  
-9293: FF           ???  
-9294: FF           ???  
-9295: FF           ???  
-9296: FF           ???  
-9297: FF           ???  
-9298: FF           ???  
-9299: FF           ???  
-929A: FF           ???  
-929B: FF           ???  
-929C: FF           ???  
-929D: FF           ???  
-929E: FF           ???  
-929F: FF           ???  
-92A0: FF           ???  
-92A1: FF           ???  
-92A2: FF           ???  
-92A3: FF           ???  
-92A4: FF           ???  
-92A5: FF           ???  
-92A6: FF           ???  
-92A7: FF           ???  
-92A8: FF           ???  
-92A9: FF           ???  
-92AA: FF           ???  
-92AB: FF           ???  
-92AC: FF           ???  
-92AD: FF           ???  
-92AE: FF           ???  
-92AF: FF           ???  
-92B0: FF           ???  
-92B1: FF           ???  
-92B2: FF           ???  
-92B3: FF           ???  
-92B4: FF           ???  
-92B5: FF           ???  
-92B6: FF           ???  
-92B7: FF           ???  
-92B8: FF           ???  
-92B9: FF           ???  
-92BA: FF           ???  
-92BB: FF           ???  
-92BC: FF           ???  
-92BD: FF           ???  
-92BE: FF           ???  
-92BF: FF           ???  
-92C0: FF           ???  
-92C1: FF           ???  
-92C2: FF           ???  
-92C3: FF           ???  
-92C4: FF           ???  
-92C5: FF           ???  
-92C6: FF           ???  
-92C7: FF           ???  
-92C8: FF           ???  
-92C9: FF           ???  
-92CA: FF           ???  
-92CB: FF           ???  
-92CC: FF           ???  
-92CD: FF           ???  
-92CE: FF           ???  
-92CF: FF           ???  
-92D0: 65 FE        ADC  $FE
-92D2: 22           ???  
-92D3: 31 22        AND  ($22),Y
-92D5: F2           ???  
-92D6: E2           ???  
-92D7: 91 82        STA  ($82),Y
-92D9: 96 72        STX  $72,Y
-92DB: FA           ???  
-92DC: 32           ???  
-92DD: FC           ???  
-92DE: 31 7E        AND  ($7E),Y
-92E0: 9E           ???  
-92E1: CC 2B A2     CPY  $A22B
-92E4: 31 45        AND  ($45),Y
-92E6: BA           TSX  
-92E7: 3A           ???  
-92E8: 82           ???  
-92E9: 9E           ???  
-92EA: F3           ???  
-92EB: 91 20        STA  ($20),Y
-92ED: B2           ???  
-92EE: DE 31 BA     DEC  $BA31,X
+9280: FF FF FF     ISB  $FFFF,X
+9283: FF FF FF     ISB  $FFFF,X
+9286: FF FF FF     ISB  $FFFF,X
+9289: FF FF FF     ISB  $FFFF,X
+928C: FF FF FF     ISB  $FFFF,X
+928F: FF FF FF     ISB  $FFFF,X
+9292: FF FF FF     ISB  $FFFF,X
+9295: FF FF FF     ISB  $FFFF,X
+9298: FF FF FF     ISB  $FFFF,X
+929B: FF FF FF     ISB  $FFFF,X
+929E: FF FF FF     ISB  $FFFF,X
+92A1: FF FF FF     ISB  $FFFF,X
+92A4: FF FF FF     ISB  $FFFF,X
+92A7: FF FF FF     ISB  $FFFF,X
+92AA: FF FF FF     ISB  $FFFF,X
+92AD: FF FF FF     ISB  $FFFF,X
+92B0: FF FF FF     ISB  $FFFF,X
+92B3: FF FF FF     ISB  $FFFF,X
+92B6: FF FF FF     ISB  $FFFF,X
+92B9: FF FF FF     ISB  $FFFF,X
+92BC: FF FF FF     ISB  $FFFF,X
+92BF: FF FF FF     ISB  $FFFF,X
+92C2: FF FF FF     ISB  $FFFF,X
+92C5: FF FF FF     ISB  $FFFF,X
+92C8: FF FF FF     ISB  $FFFF,X
+92CB: FF FF FF     ISB  $FFFF,X
+92CE: FF FF 65     ISB  $65FF,X
+92D1: FE 22 31     INC  $3122,X
+92D4: 22           JAM  
+92D5: F2           JAM  
+92D6: E2 91        NOP  #$91
+92D8: 82 96        NOP  #$96
+92DA: 72           JAM  
+92DB: FA           NOP  
+92DC: 32           JAM  
+92DD: FC 31 7E     NOP  $7E31,X
+92E0: 9E CC 2B     SHX  $2BCC,Y
+92E3: A2 31        LDX  #$31
+92E5: 45 BA        EOR  $BA
+92E7: 3A           NOP  
+92E8: 82 9E        NOP  #$9E
+92EA: F3 91        ISB  ($91),Y
+92EC: 20 B2 DE     JSR  $DEB2
+92EF: 31 BA        AND  ($BA),Y
 92F1: 29 41        AND  #$41
 92F3: AA           TAX  
-92F4: C3           ???  
-92F5: 93           ???  
+92F4: C3 93        DCP  ($93,X)
 92F6: D8           CLD  
 92F7: 51 75        EOR  ($75),Y
 92F9: 9A           TXS  
 92FA: AA           TAX  
 92FB: F5 91        SBC  $91,X
 92FD: F5 10        SBC  $10,X
-92FF: FC           ???  
-9300: FC           ???  
-9301: F8           SED  
+92FF: FC FC F8     NOP  $F8FC,X
 9302: D8           CLD  
-9303: 5B           ???  
-9304: D5 35        CMP  $35,X
-9306: F7           ???  
-9307: 5D 75 EF     EOR  $EF75,X
+9303: 5B D5 35     SRE  $35D5,Y
+9306: F7 5D        ISB  $5D,X
+9308: 75 EF        ADC  $EF,X
 930A: AA           TAX  
-930B: FC           ???  
-930C: 55 75        EOR  $75,X
+930B: FC 55 75     NOP  $7555,X
 930E: E8           INX  
 930F: AA           TAX  
 9310: 75 95        ADC  $95,X
 9312: AA           TAX  
-9313: FC           ???  
-9314: 57           ???  
-9315: FD F7 5D     SBC  $5DF7,X
+9313: FC 57 FD     NOP  $FD57,X
+9316: F7 5D        ISB  $5D,X
 9318: 75 EF        ADC  $EF,X
 931A: AA           TAX  
-931B: F7           ???  
-931C: ED F5 51     SBC  $51F5
-931F: FC           ???  
-9320: 57           ???  
-9321: 75 E8        ADC  $E8,X
+931B: F7 ED        ISB  $ED,X
+931D: F5 51        SBC  $51,X
+931F: FC 57 75     NOP  $7557,X
+9322: E8           INX  
 9323: AA           TAX  
 9324: 75 95        ADC  $95,X
 9326: AA           TAX  
-9327: FC           ???  
-9328: C0 F7        CPY  #$F7
+9327: FC C0 F7     NOP  $F7C0,X
 932A: 51 F5        EOR  ($F5),Y
-932C: 5F           ???  
-932D: 75 D5        ADC  $D5,X
+932C: 5F 75 D5     SRE  $D575,X
 932F: 51 FC        EOR  ($FC),Y
 9331: F5 F7        SBC  $F7,X
 9333: 51 F5        EOR  ($F5),Y
-9335: 53           ???  
-9336: 75 D5        ADC  $D5,X
-9338: 51 F7        EOR  ($F7),Y
-933A: 57           ???  
+9335: 53 75        SRE  ($75),Y
+9337: D5 51        CMP  $51,X
+9339: F7 57        ISB  $57,X
 933B: 75 93        ADC  $93,X
 933D: AA           TAX  
 933E: F5 55        SBC  $55,X
 9340: 75 9A        ADC  $9A,X
 9342: AA           TAX  
-9343: 1C           ???  
-9344: 55 D8        EOR  $D8,X
+9343: 1C 55 D8     NOP  $D855,X
 9346: 11 51        ORA  ($51),Y
 9348: 9D 85 A0     STA  $A085,X
 934B: 75 99        ADC  $99,X
 934D: AA           TAX  
-934E: FC           ???  
-934F: F2           ???  
-9350: F7           ???  
+934E: FC F2 F7     NOP  $F7F2,X
 9351: 51 F5        EOR  ($F5),Y
 9353: 5E 75 D5     LSR  $D575,X
 9356: 51 FC        EOR  ($FC),Y
@@ -1676,33 +1566,26 @@
 935A: 51 F5        EOR  ($F5),Y
 935C: 51 75        EOR  ($75),Y
 935E: D5 51        CMP  $51,X
-9360: F7           ???  
-9361: 5A           ???  
+9360: F7 5A        ISB  $5A,X
 9362: 75 93        ADC  $93,X
 9364: AA           TAX  
 9365: 75 9A        ADC  $9A,X
 9367: AA           TAX  
 9368: 18           CLC  
 9369: 11 51        ORA  ($51),Y
-936B: 1C           ???  
-936C: 50 D8        BVC  $9346
-936E: 5B           ???  
-936F: D5 75        CMP  $75,X
+936B: 1C 50 D8     NOP  $D850,X
+936E: 5B D5 75     SRE  $75D5,Y
 9371: 99 AA FC     STA  $FCAA,Y
-9374: 5A           ???  
+9374: 5A           NOP  
 9375: 75 96        ADC  $96,X
 9377: AA           TAX  
-9378: FC           ???  
-9379: 57           ???  
-937A: 75 96        ADC  $96,X
-937C: AA           TAX  
-937D: F7           ???  
-937E: 55 35        EOR  $35,X
-9380: D0 A8        BNE  $932A
-9382: D3           ???  
-9383: AB           ???  
-9384: F7           ???  
-9385: 5A           ???  
+9378: FC 57 75     NOP  $7557,X
+937B: 96 AA        STX  $AA,Y
+937D: F7 55        ISB  $55,X
+937F: 35 D0        AND  $D0,X
+9381: A8           TAY  
+9382: D3 AB        DCP  ($AB),Y
+9384: F7 5A        ISB  $5A,X
 9386: 75 9C        ADC  $9C,X
 9388: AA           TAX  
 9389: E4 A8        CPX  $A8
@@ -1713,28 +1596,22 @@
 9393: AA           TAX  
 9394: 35 62        AND  $62,X
 9396: 75 62        ADC  $62,X
-9398: 64           ???  
-9399: 75 65        ADC  $65,X
-939B: 75 67        ADC  $67,X
-939D: 75 64        ADC  $64,X
-939F: 00           BRK  
+9398: 64 75        NOP  $75
+939A: 65 75        ADC  $75
+939C: 67 75        RRA  $75
+939E: 64 00        NOP  $00
 93A0: 65 75        ADC  $75
-93A2: 67           ???  
-93A3: 75 05        ADC  $05,X
-93A5: 78           SEI  
-93A6: 17           ???  
-93A7: 62           ???  
+93A2: 67 75        RRA  $75
+93A4: 05 78        ORA  $78
+93A6: 17 62        SLO  $62,X
 93A8: 75 62        ADC  $62,X
-93AA: 64           ???  
-93AB: 75 65        ADC  $65,X
-93AD: 75 67        ADC  $67,X
-93AF: 75 10        ADC  $10,X
-93B1: 78           SEI  
-93B2: 17           ???  
-93B3: 54           ???  
+93AA: 64 75        NOP  $75
+93AC: 65 75        ADC  $75
+93AE: 67 75        RRA  $75
+93B0: 10 78        BPL  $942A
+93B2: 17 54        SLO  $54,X
 93B4: AA           TAX  
-93B5: 07           ???  
-93B6: 78           SEI  
+93B5: 07 78        SLO  $78
 93B7: 18           CLC  
 93B8: 76 64        ROR  $64,X
 93BA: 75 75        ADC  $75,X
@@ -1769,4 +1646,4 @@
 93F8: 75 95        ADC  $95,X
 93FA: 94 8F        STY  $8F,X
 93FC: 8E 93 92     STX  $9293
-93FF: A5           LDA  $00
+93FF: A5          .BYTE $A5

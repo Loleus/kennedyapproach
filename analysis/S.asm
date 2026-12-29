@@ -24,21 +24,13 @@
 4017: 00           BRK  
 4018: 4E 00 00     LSR  $0000
 401B: 2E 00 00     ROL  $0000
-401E: 3C           ???  
-401F: 00           BRK  
-4020: 00           BRK  
-4021: FC           ???  
-4022: 00           BRK  
-4023: 00           BRK  
-4024: FC           ???  
-4025: 00           BRK  
-4026: 00           BRK  
+401E: 3C 00 00     NOP  $0000,X
+4021: FC 00 00     NOP  $0000,X
+4024: FC 00 00     NOP  $0000,X
 4027: 18           CLC  
 4028: 00           BRK  
 4029: 00           BRK  
-402A: 3C           ???  
-402B: 00           BRK  
-402C: 00           BRK  
+402A: 3C 00 00     NOP  $0000,X
 402D: 7E 00 00     ROR  $0000,X
 4030: 00           BRK  
 4031: 00           BRK  
@@ -80,25 +72,19 @@
 4055: 00           BRK  
 4056: 00           BRK  
 4057: 00           BRK  
-4058: 3C           ???  
-4059: 00           BRK  
-405A: 00           BRK  
-405B: 42           ???  
+4058: 3C 00 00     NOP  $0000,X
+405B: 42           JAM  
 405C: 00           BRK  
 405D: 00           BRK  
 405E: 81 00        STA  ($00,X)
 4060: 00           BRK  
 4061: 66 00        ROR  $00
 4063: 00           BRK  
-4064: 3C           ???  
-4065: 00           BRK  
-4066: 00           BRK  
+4064: 3C 00 00     NOP  $0000,X
 4067: 18           CLC  
 4068: 00           BRK  
 4069: 00           BRK  
-406A: 3C           ???  
-406B: 00           BRK  
-406C: 00           BRK  
+406A: 3C 00 00     NOP  $0000,X
 406D: 7E 00 00     ROR  $0000,X
 4070: 00           BRK  
 4071: 00           BRK  
@@ -140,27 +126,18 @@
 4095: 00           BRK  
 4096: 00           BRK  
 4097: 00           BRK  
-4098: 72           ???  
+4098: 72           JAM  
 4099: 00           BRK  
 409A: 00           BRK  
-409B: 74           ???  
-409C: 00           BRK  
+409B: 74 00        NOP  $00,X
 409D: 00           BRK  
-409E: 3C           ???  
-409F: 00           BRK  
-40A0: 00           BRK  
-40A1: 3F           ???  
-40A2: 00           BRK  
-40A3: 00           BRK  
-40A4: 3F           ???  
-40A5: 00           BRK  
-40A6: 00           BRK  
+409E: 3C 00 00     NOP  $0000,X
+40A1: 3F 00 00     RLA  $0000,X
+40A4: 3F 00 00     RLA  $0000,X
 40A7: 18           CLC  
 40A8: 00           BRK  
 40A9: 00           BRK  
-40AA: 3C           ???  
-40AB: 00           BRK  
-40AC: 00           BRK  
+40AA: 3C 00 00     NOP  $0000,X
 40AD: 7E 00 00     ROR  $0000,X
 40B0: 00           BRK  
 40B1: 00           BRK  
@@ -202,23 +179,15 @@
 40D5: 00           BRK  
 40D6: 00           BRK  
 40D7: 00           BRK  
-40D8: 3C           ???  
-40D9: 00           BRK  
-40DA: 00           BRK  
+40D8: 3C 00 00     NOP  $0000,X
 40DB: 7E 00 00     ROR  $0000,X
-40DE: FF           ???  
-40DF: 00           BRK  
-40E0: 00           BRK  
+40DE: FF 00 00     ISB  $0000,X
 40E1: 7E 00 00     ROR  $0000,X
-40E4: 3C           ???  
-40E5: 00           BRK  
-40E6: 00           BRK  
+40E4: 3C 00 00     NOP  $0000,X
 40E7: 18           CLC  
 40E8: 00           BRK  
 40E9: 00           BRK  
-40EA: 3C           ???  
-40EB: 00           BRK  
-40EC: 00           BRK  
+40EA: 3C 00 00     NOP  $0000,X
 40ED: 7E 00 00     ROR  $0000,X
 40F0: 00           BRK  
 40F1: 00           BRK  
@@ -266,19 +235,15 @@
 411B: 18           CLC  
 411C: 00           BRK  
 411D: 00           BRK  
-411E: 3C           ???  
-411F: 00           BRK  
-4120: 00           BRK  
+411E: 3C 00 00     NOP  $0000,X
 4121: 24 00        BIT  $00
 4123: 00           BRK  
 4124: 7E 00 00     ROR  $0000,X
 4127: 66 00        ROR  $00
 4129: 00           BRK  
-412A: C3           ???  
-412B: 00           BRK  
+412A: C3 00        DCP  ($00,X)
 412C: 00           BRK  
-412D: C3           ???  
-412E: 00           BRK  
+412D: C3 00        DCP  ($00,X)
 412F: 00           BRK  
 4130: 00           BRK  
 4131: 00           BRK  
@@ -324,19 +289,15 @@
 415B: 18           CLC  
 415C: 00           BRK  
 415D: 00           BRK  
-415E: 3C           ???  
-415F: 00           BRK  
-4160: 00           BRK  
+415E: 3C 00 00     NOP  $0000,X
 4161: 24 00        BIT  $00
 4163: 00           BRK  
 4164: 7E 00 00     ROR  $0000,X
 4167: 66 00        ROR  $00
 4169: 00           BRK  
-416A: C3           ???  
-416B: 00           BRK  
+416A: C3 00        DCP  ($00,X)
 416C: 00           BRK  
-416D: C3           ???  
-416E: 00           BRK  
+416D: C3 00        DCP  ($00,X)
 416F: 00           BRK  
 4170: 00           BRK  
 4171: 00           BRK  
@@ -382,19 +343,15 @@
 419B: 18           CLC  
 419C: 00           BRK  
 419D: 00           BRK  
-419E: 3C           ???  
-419F: 00           BRK  
-41A0: 00           BRK  
+419E: 3C 00 00     NOP  $0000,X
 41A1: 24 00        BIT  $00
 41A3: 00           BRK  
 41A4: 7E 00 00     ROR  $0000,X
 41A7: 66 00        ROR  $00
 41A9: 00           BRK  
-41AA: C3           ???  
-41AB: 00           BRK  
+41AA: C3 00        DCP  ($00,X)
 41AC: 00           BRK  
-41AD: C3           ???  
-41AE: 00           BRK  
+41AD: C3 00        DCP  ($00,X)
 41AF: 00           BRK  
 41B0: 00           BRK  
 41B1: 00           BRK  
@@ -438,19 +395,15 @@
 41DB: 18           CLC  
 41DC: 00           BRK  
 41DD: 00           BRK  
-41DE: 3C           ???  
-41DF: 00           BRK  
-41E0: 00           BRK  
+41DE: 3C 00 00     NOP  $0000,X
 41E1: 24 00        BIT  $00
 41E3: 00           BRK  
 41E4: 7E 00 00     ROR  $0000,X
 41E7: 66 00        ROR  $00
 41E9: 00           BRK  
-41EA: C3           ???  
-41EB: 00           BRK  
+41EA: C3 00        DCP  ($00,X)
 41EC: 00           BRK  
-41ED: C3           ???  
-41EE: 00           BRK  
+41ED: C3 00        DCP  ($00,X)
 41EF: 00           BRK  
 41F0: 00           BRK  
 41F1: 00           BRK  
@@ -558,19 +511,15 @@
 425B: 00           BRK  
 425C: 00           BRK  
 425D: 00           BRK  
-425E: 80           ???  
-425F: 80           ???  
-4260: 80           ???  
-4261: 00           BRK  
+425E: 80 80        NOP  #$80
+4260: 80 00        NOP  #$00
 4262: 00           BRK  
 4263: 00           BRK  
 4264: 00           BRK  
 4265: 00           BRK  
 4266: 00           BRK  
-4267: 80           ???  
-4268: 80           ???  
-4269: 80           ???  
-426A: 00           BRK  
+4267: 80 80        NOP  #$80
+4269: 80 00        NOP  #$00
 426B: 00           BRK  
 426C: 00           BRK  
 426D: 00           BRK  
@@ -622,8 +571,8 @@
 429B: 00           BRK  
 429C: 00           BRK  
 429D: 00           BRK  
-429E: 02           ???  
-429F: 02           ???  
+429E: 02           JAM  
+429F: 02           JAM  
 42A0: 00           BRK  
 42A1: 00           BRK  
 42A2: 00           BRK  
@@ -631,8 +580,8 @@
 42A4: 00           BRK  
 42A5: 00           BRK  
 42A6: 00           BRK  
-42A7: 02           ???  
-42A8: 02           ???  
+42A7: 02           JAM  
+42A8: 02           JAM  
 42A9: 00           BRK  
 42AA: 00           BRK  
 42AB: 00           BRK  
@@ -722,173 +671,112 @@
 42FF: 00           BRK  
 4300: 01 07        ORA  ($07,X)
 4302: C0 05        CPY  #$05
-4304: 5F           ???  
-4305: D0 15        BNE  $431C
-4307: 1F           ???  
-4308: F0 04        BEQ  $430E
-430A: 77           ???  
-430B: FC           ???  
+4304: 5F D0 15     SRE  $15D0,X
+4307: 1F F0 04     SLO  $04F0,X
+430A: 77 FC        RRA  $FC,X
 430C: 00           BRK  
 430D: 55 5C        EOR  $5C,X
 430F: 05 7D        ORA  $7D
 4311: 50 15        BVC  $4328
-4313: FF           ???  
-4314: 40           RTI  
-4315: 17           ???  
-4316: FF           ???  
-4317: 00           BRK  
-4318: 3F           ???  
-4319: F7           ???  
-431A: C0 5F        CPY  #$5F
-431C: D5 C0        CMP  $C0,X
-431E: 5F           ???  
-431F: FD 40 17     SBC  $1740,X
-4322: FF           ???  
+4313: FF 40 17     ISB  $1740,X
+4316: FF 00 3F     ISB  $3F00,X
+4319: F7 C0        ISB  $C0,X
+431B: 5F D5 C0     SRE  $C0D5,X
+431E: 5F FD 40     SRE  $40FD,X
+4321: 17 FF        SLO  $FF,X
 4323: 40           RTI  
 4324: 05 7D        ORA  $7D
 4326: 70 03        BVS  $432B
-4328: 5A           ???  
-4329: 7C           ???  
-432A: 0F           ???  
-432B: E8           INX  
-432C: FC           ???  
-432D: 3D A1 FC     AND  $FCA1,X
-4330: 54           ???  
-4331: 07           ???  
-4332: FF           ???  
-4333: 01 CF        ORA  ($CF,X)
-4335: FF           ???  
-4336: 07           ???  
-4337: FF           ???  
+4328: 5A           NOP  
+4329: 7C 0F E8     NOP  $E80F,X
+432C: FC 3D A1     NOP  $A13D,X
+432F: FC 54 07     NOP  $0754,X
+4332: FF 01 CF     ISB  $CF01,X
+4335: FF 07 FF     ISB  $FF07,X
 4338: F5 1F        SBC  $1F,X
 433A: FD D4 07     SBC  $07D4,X
 433D: F5 50        SBC  $50,X
 433F: 00           BRK  
 4340: 01 07        ORA  ($07,X)
 4342: C0 05        CPY  #$05
-4344: 5F           ???  
-4345: D0 15        BNE  $435C
-4347: 1F           ???  
-4348: F0 04        BEQ  $434E
-434A: 77           ???  
-434B: FC           ???  
+4344: 5F D0 15     SRE  $15D0,X
+4347: 1F F0 04     SLO  $04F0,X
+434A: 77 FC        RRA  $FC,X
 434C: 00           BRK  
 434D: 55 5C        EOR  $5C,X
 434F: 05 7D        ORA  $7D
 4351: 50 15        BVC  $4368
-4353: FF           ???  
-4354: 40           RTI  
-4355: 17           ???  
-4356: FF           ???  
-4357: 00           BRK  
-4358: 3F           ???  
-4359: F7           ???  
-435A: C0 5F        CPY  #$5F
-435C: D5 C0        CMP  $C0,X
-435E: 5F           ???  
-435F: FD 40 17     SBC  $1740,X
-4362: FF           ???  
+4353: FF 40 17     ISB  $1740,X
+4356: FF 00 3F     ISB  $3F00,X
+4359: F7 C0        ISB  $C0,X
+435B: 5F D5 C0     SRE  $C0D5,X
+435E: 5F FD 40     SRE  $40FD,X
+4361: 17 FF        SLO  $FF,X
 4363: 40           RTI  
 4364: 05 7D        ORA  $7D
 4366: 70 03        BVS  $436B
 4368: 55 7C        EOR  $7C,X
-436A: 0F           ???  
-436B: D4           ???  
-436C: FC           ???  
+436A: 0F D4 FC     SLO  $FCD4
 436D: 3D 51 FC     AND  $FC51,X
-4370: 54           ???  
-4371: 07           ???  
-4372: FF           ???  
-4373: 01 CF        ORA  ($CF,X)
-4375: FF           ???  
-4376: 07           ???  
-4377: FF           ???  
+4370: 54 07        NOP  $07,X
+4372: FF 01 CF     ISB  $CF01,X
+4375: FF 07 FF     ISB  $FF07,X
 4378: F5 1F        SBC  $1F,X
 437A: FD D4 07     SBC  $07D4,X
 437D: F5 50        SBC  $50,X
 437F: 00           BRK  
 4380: 01 07        ORA  ($07,X)
 4382: C0 05        CPY  #$05
-4384: 5F           ???  
-4385: D0 15        BNE  $439C
-4387: 1F           ???  
-4388: F0 04        BEQ  $438E
-438A: 77           ???  
-438B: FC           ???  
+4384: 5F D0 15     SRE  $15D0,X
+4387: 1F F0 04     SLO  $04F0,X
+438A: 77 FC        RRA  $FC,X
 438C: 00           BRK  
 438D: 55 5C        EOR  $5C,X
 438F: 05 7D        ORA  $7D
 4391: 50 15        BVC  $43A8
-4393: FF           ???  
-4394: 40           RTI  
-4395: 17           ???  
-4396: FF           ???  
-4397: 00           BRK  
-4398: 3F           ???  
-4399: F7           ???  
-439A: C0 5F        CPY  #$5F
-439C: D5 C0        CMP  $C0,X
-439E: 5F           ???  
-439F: FD 40 17     SBC  $1740,X
-43A2: FF           ???  
+4393: FF 40 17     ISB  $1740,X
+4396: FF 00 3F     ISB  $3F00,X
+4399: F7 C0        ISB  $C0,X
+439B: 5F D5 C0     SRE  $C0D5,X
+439E: 5F FD 40     SRE  $40FD,X
+43A1: 17 FF        SLO  $FF,X
 43A3: 40           RTI  
 43A4: 05 7D        ORA  $7D
 43A6: 70 03        BVS  $43AB
 43A8: 55 7C        EOR  $7C,X
-43AA: 0F           ???  
-43AB: D4           ???  
-43AC: FC           ???  
+43AA: 0F D4 FC     SLO  $FCD4
 43AD: 3D 51 FC     AND  $FC51,X
-43B0: 54           ???  
-43B1: 07           ???  
-43B2: FF           ???  
-43B3: 01 CF        ORA  ($CF,X)
-43B5: FF           ???  
-43B6: 07           ???  
-43B7: FF           ???  
+43B0: 54 07        NOP  $07,X
+43B2: FF 01 CF     ISB  $CF01,X
+43B5: FF 07 FF     ISB  $FF07,X
 43B8: F5 1F        SBC  $1F,X
 43BA: FD D4 07     SBC  $07D4,X
 43BD: F5 50        SBC  $50,X
 43BF: 00           BRK  
 43C0: 01 07        ORA  ($07,X)
 43C2: C0 05        CPY  #$05
-43C4: 5F           ???  
-43C5: D0 15        BNE  $43DC
-43C7: 1F           ???  
-43C8: F0 04        BEQ  $43CE
-43CA: 77           ???  
-43CB: FC           ???  
+43C4: 5F D0 15     SRE  $15D0,X
+43C7: 1F F0 04     SLO  $04F0,X
+43CA: 77 FC        RRA  $FC,X
 43CC: 00           BRK  
 43CD: 55 5C        EOR  $5C,X
 43CF: 05 7D        ORA  $7D
 43D1: 50 15        BVC  $43E8
-43D3: FF           ???  
-43D4: 40           RTI  
-43D5: 17           ???  
-43D6: FF           ???  
-43D7: 00           BRK  
-43D8: 3F           ???  
-43D9: F7           ???  
-43DA: C0 5F        CPY  #$5F
-43DC: D5 C0        CMP  $C0,X
-43DE: 5F           ???  
-43DF: FD 40 17     SBC  $1740,X
-43E2: FF           ???  
+43D3: FF 40 17     ISB  $1740,X
+43D6: FF 00 3F     ISB  $3F00,X
+43D9: F7 C0        ISB  $C0,X
+43DB: 5F D5 C0     SRE  $C0D5,X
+43DE: 5F FD 40     SRE  $40FD,X
+43E1: 17 FF        SLO  $FF,X
 43E3: 40           RTI  
 43E4: 05 7D        ORA  $7D
 43E6: 70 03        BVS  $43EB
 43E8: 55 7C        EOR  $7C,X
-43EA: 0F           ???  
-43EB: D4           ???  
-43EC: FC           ???  
+43EA: 0F D4 FC     SLO  $FCD4
 43ED: 3D 51 FC     AND  $FC51,X
-43F0: 54           ???  
-43F1: 07           ???  
-43F2: FF           ???  
-43F3: 01 CF        ORA  ($CF,X)
-43F5: FF           ???  
-43F6: 07           ???  
-43F7: FF           ???  
+43F0: 54 07        NOP  $07,X
+43F2: FF 01 CF     ISB  $CF01,X
+43F5: FF 07 FF     ISB  $FF07,X
 43F8: F5 1F        SBC  $1F,X
 43FA: FD D4 07     SBC  $07D4,X
 43FD: F5 50        SBC  $50,X

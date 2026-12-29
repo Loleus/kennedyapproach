@@ -1,578 +1,319 @@
 C580: 05 02        ORA  $02
 C582: AC FF 00     LDY  $00FF
 C585: 00           BRK  
-C586: FF           ???  
-C587: FF           ???  
-C588: 00           BRK  
+C586: FF FF 00     ISB  $00FF,X
 C589: 00           BRK  
-C58A: FF           ???  
-C58B: FF           ???  
-C58C: 00           BRK  
+C58A: FF FF 00     ISB  $00FF,X
 C58D: 00           BRK  
-C58E: FF           ???  
-C58F: FF           ???  
-C590: 4F           ???  
+C58E: FF FF 4F     ISB  $4FFF,X
 C591: 51 00        EOR  ($00),Y
 C593: 88           DEY  
-C594: 43           ???  
-C595: 47           ???  
-C596: 04           ???  
-C597: 08           PHP  
+C594: 43 47        SRE  ($47,X)
+C596: 04 08        NOP  $08
 C598: 45 3D        EOR  $3D
 C59A: 05 08        ORA  $08
-C59C: 54           ???  
-C59D: 26 02        ROL  $02
-C59F: 2A           ROL  
-C5A0: 54           ???  
-C5A1: 18           CLC  
-C5A2: 03           ???  
-C5A3: 4C 5D 00     JMP  $005D
-C5A6: 02           ???  
+C59C: 54 26        NOP  $26,X
+C59E: 02           JAM  
+C59F: 2A           ROL  A
+C5A0: 54 18        NOP  $18,X
+C5A2: 03 4C        SLO  ($4C,X)
+C5A4: 5D 00 02     EOR  $0200,X
 C5A7: 08           PHP  
 C5A8: 3D EA 03     AND  $03EA,X
-C5AB: 6B           ???  
-C5AC: 2A           ROL  
-C5AD: D7           ???  
-C5AE: 01 88        ORA  ($88,X)
+C5AB: 6B 2A        ARR  #$2A
+C5AD: D7 01        DCP  $01,X
+C5AF: 88           DEY  
 C5B0: 29 C3        AND  #$C3
 C5B2: 06 88        ASL  $88
 C5B4: 31 B8        AND  ($B8),Y
-C5B6: 07           ???  
-C5B7: 48           PHA  
+C5B6: 07 48        SLO  $48
 C5B8: 3D 96 07     AND  $0796,X
 C5BB: 88           DEY  
 C5BC: 3D 8A 03     AND  $038A,X
-C5BF: 0C           ???  
-C5C0: 24 63        BIT  $63
-C5C2: CB           ???  
-C5C3: 28           PLP  
-C5C4: 3A           ???  
+C5BF: 0C 24 63     NOP  $6324
+C5C2: CB 28        SBX  #$28
+C5C4: 3A           NOP  
 C5C5: 50 0A        BVC  $C5D1
 C5C7: 88           DEY  
-C5C8: 27           ???  
-C5C9: 33           ???  
+C5C8: 27 33        RLA  $33
 C5CA: 0D 67 3D     ORA  $3D67
 C5CD: 0E 08 88     ASL  $8808
-C5D0: 33           ???  
-C5D1: 00           BRK  
+C5D0: 33 00        RLA  ($00),Y
 C5D2: 0D 67 13     ORA  $1367
-C5D5: F4           ???  
-C5D6: 09 88        ORA  #$88
-C5D8: 1A           ???  
+C5D5: F4 09        NOP  $09,X
+C5D7: 88           DEY  
+C5D8: 1A           NOP  
 C5D9: EA           NOP  
-C5DA: 0B           ???  
-C5DB: 27           ???  
-C5DC: 13           ???  
-C5DD: E0 51        CPX  #$51
-C5DF: 48           PHA  
+C5DA: 0B 27        ANC  #$27
+C5DC: 13 E0        SLO  ($E0),Y
+C5DE: 51 48        EOR  ($48),Y
 C5E0: 1D C8 0C     ORA  $0CC8,X
 C5E3: 88           DEY  
 C5E4: 05 BB        ORA  $BB
-C5E6: 12           ???  
+C5E6: 12           JAM  
 C5E7: 08           PHP  
-C5E8: 1A           ???  
+C5E8: 1A           NOP  
 C5E9: B4 0B        LDY  $0B,X
-C5EB: 07           ???  
-C5EC: 06 AD        ASL  $AD
-C5EE: 11 0A        ORA  ($0A),Y
+C5EB: 07 06        SLO  $06
+C5ED: AD 11 0A     LDA  $0A11
 C5F0: 16 94        ASL  $94,X
-C5F2: 13           ???  
-C5F3: 88           DEY  
+C5F2: 13 88        SLO  ($88),Y
 C5F4: 16 88        ASL  $88,X
-C5F6: 0F           ???  
-C5F7: 88           DEY  
-C5F8: 1D 7E 14     ORA  $147E,X
-C5FB: 08           PHP  
-C5FC: 1A           ???  
+C5F6: 0F 88 1D     SLO  $1D88
+C5F9: 7E 14 08     ROR  $0814,X
+C5FC: 1A           NOP  
 C5FD: 4E 10 88     LSR  $8810
-C600: 1A           ???  
+C600: 1A           NOP  
 C601: 46 0E        LSR  $0E
 C603: 68           PLA  
 C604: 1D 36 0E     ORA  $0E36,X
-C607: 67           ???  
-C608: 1A           ???  
+C607: 67 1A        RRA  $1A
 C609: 2C 17 08     BIT  $0817
-C60C: 13           ???  
-C60D: 14           ???  
+C60C: 13 14        SLO  ($14),Y
 C60E: 0E 67 FF     ASL  $FF67
-C611: 2A           ROL  
-C612: 0F           ???  
-C613: 28           PLP  
-C614: 0C           ???  
+C611: 2A           ROL  A
+C612: 0F 28 0C     SLO  $0C28
 C615: 25 15        AND  $15
 C617: 08           PHP  
 C618: 1D 1E 14     ORA  $141E,X
 C61B: A8           TAY  
 C61C: 16 10        ASL  $10,X
-C61E: 17           ???  
-C61F: 08           PHP  
-C620: FF           ???  
-C621: FF           ???  
-C622: 00           BRK  
+C61E: 17 08        SLO  $08,X
+C620: FF FF 00     ISB  $00FF,X
 C623: 00           BRK  
-C624: FF           ???  
-C625: FF           ???  
-C626: 00           BRK  
+C624: FF FF 00     ISB  $00FF,X
 C627: 00           BRK  
-C628: FF           ???  
-C629: FF           ???  
-C62A: 00           BRK  
+C628: FF FF 00     ISB  $00FF,X
 C62B: 00           BRK  
-C62C: FF           ???  
-C62D: FF           ???  
-C62E: 00           BRK  
+C62C: FF FF 00     ISB  $00FF,X
 C62F: 00           BRK  
-C630: FF           ???  
-C631: FF           ???  
-C632: 00           BRK  
+C630: FF FF 00     ISB  $00FF,X
 C633: 00           BRK  
-C634: FF           ???  
-C635: FF           ???  
-C636: 00           BRK  
+C634: FF FF 00     ISB  $00FF,X
 C637: 00           BRK  
-C638: FF           ???  
-C639: FF           ???  
-C63A: 00           BRK  
+C638: FF FF 00     ISB  $00FF,X
 C63B: 00           BRK  
-C63C: FF           ???  
-C63D: FF           ???  
-C63E: 00           BRK  
+C63C: FF FF 00     ISB  $00FF,X
 C63F: C8           INY  
-C640: FF           ???  
-C641: B6 00        LDX  $00,Y
+C640: FF B6 00     ISB  $00B6,X
 C643: 00           BRK  
-C644: FF           ???  
-C645: FF           ???  
-C646: 00           BRK  
+C644: FF FF 00     ISB  $00FF,X
 C647: 00           BRK  
-C648: FF           ???  
-C649: FF           ???  
-C64A: 00           BRK  
+C648: FF FF 00     ISB  $00FF,X
 C64B: 00           BRK  
-C64C: FF           ???  
-C64D: FF           ???  
-C64E: 00           BRK  
+C64C: FF FF 00     ISB  $00FF,X
 C64F: 00           BRK  
-C650: FF           ???  
-C651: FF           ???  
-C652: 00           BRK  
+C650: FF FF 00     ISB  $00FF,X
 C653: 00           BRK  
-C654: FF           ???  
-C655: FF           ???  
-C656: 00           BRK  
+C654: FF FF 00     ISB  $00FF,X
 C657: 00           BRK  
-C658: FF           ???  
-C659: FF           ???  
-C65A: 00           BRK  
+C658: FF FF 00     ISB  $00FF,X
 C65B: 00           BRK  
-C65C: FF           ???  
-C65D: FF           ???  
-C65E: 00           BRK  
+C65C: FF FF 00     ISB  $00FF,X
 C65F: 00           BRK  
-C660: FF           ???  
-C661: FF           ???  
-C662: 00           BRK  
+C660: FF FF 00     ISB  $00FF,X
 C663: 01 FF        ORA  ($FF,X)
-C665: FF           ???  
-C666: 00           BRK  
-C667: 00           BRK  
-C668: FF           ???  
-C669: FF           ???  
-C66A: 00           BRK  
+C665: FF 00 00     ISB  $0000,X
+C668: FF FF 00     ISB  $00FF,X
 C66B: 00           BRK  
-C66C: FF           ???  
-C66D: FF           ???  
-C66E: 00           BRK  
+C66C: FF FF 00     ISB  $00FF,X
 C66F: 00           BRK  
-C670: FF           ???  
-C671: FF           ???  
-C672: 00           BRK  
+C670: FF FF 00     ISB  $00FF,X
 C673: 00           BRK  
-C674: FF           ???  
-C675: FF           ???  
-C676: 00           BRK  
+C674: FF FF 00     ISB  $00FF,X
 C677: 00           BRK  
-C678: FF           ???  
-C679: FF           ???  
-C67A: 00           BRK  
+C678: FF FF 00     ISB  $00FF,X
 C67B: 00           BRK  
-C67C: FF           ???  
-C67D: FF           ???  
-C67E: 00           BRK  
+C67C: FF FF 00     ISB  $00FF,X
 C67F: 00           BRK  
-C680: FF           ???  
-C681: FF           ???  
-C682: 00           BRK  
+C680: FF FF 00     ISB  $00FF,X
 C683: 00           BRK  
-C684: FF           ???  
-C685: FF           ???  
-C686: 00           BRK  
+C684: FF FF 00     ISB  $00FF,X
 C687: 00           BRK  
-C688: FF           ???  
-C689: FF           ???  
-C68A: 00           BRK  
+C688: FF FF 00     ISB  $00FF,X
 C68B: 00           BRK  
-C68C: FF           ???  
-C68D: FF           ???  
-C68E: 00           BRK  
+C68C: FF FF 00     ISB  $00FF,X
 C68F: 00           BRK  
-C690: FF           ???  
-C691: FF           ???  
-C692: 00           BRK  
+C690: FF FF 00     ISB  $00FF,X
 C693: 00           BRK  
-C694: FF           ???  
-C695: FF           ???  
-C696: 00           BRK  
+C694: FF FF 00     ISB  $00FF,X
 C697: 00           BRK  
-C698: FF           ???  
-C699: FF           ???  
-C69A: 00           BRK  
+C698: FF FF 00     ISB  $00FF,X
 C69B: 00           BRK  
-C69C: FF           ???  
-C69D: FF           ???  
-C69E: 00           BRK  
+C69C: FF FF 00     ISB  $00FF,X
 C69F: 00           BRK  
-C6A0: FF           ???  
-C6A1: FF           ???  
-C6A2: 00           BRK  
+C6A0: FF FF 00     ISB  $00FF,X
 C6A3: 00           BRK  
-C6A4: FF           ???  
-C6A5: FF           ???  
-C6A6: 00           BRK  
+C6A4: FF FF 00     ISB  $00FF,X
 C6A7: 00           BRK  
-C6A8: FF           ???  
-C6A9: FF           ???  
-C6AA: 00           BRK  
+C6A8: FF FF 00     ISB  $00FF,X
 C6AB: 00           BRK  
-C6AC: FF           ???  
-C6AD: FF           ???  
-C6AE: 00           BRK  
+C6AC: FF FF 00     ISB  $00FF,X
 C6AF: 00           BRK  
-C6B0: FF           ???  
-C6B1: FF           ???  
-C6B2: 00           BRK  
+C6B0: FF FF 00     ISB  $00FF,X
 C6B3: 00           BRK  
-C6B4: FF           ???  
-C6B5: FF           ???  
-C6B6: 00           BRK  
+C6B4: FF FF 00     ISB  $00FF,X
 C6B7: 00           BRK  
-C6B8: FF           ???  
-C6B9: FF           ???  
-C6BA: 00           BRK  
+C6B8: FF FF 00     ISB  $00FF,X
 C6BB: 00           BRK  
-C6BC: FF           ???  
-C6BD: 7F           ???  
-C6BE: 00           BRK  
+C6BC: FF 7F 00     ISB  $007F,X
 C6BF: 68           PLA  
-C6C0: FF           ???  
-C6C1: B6 00        LDX  $00,Y
+C6C0: FF B6 00     ISB  $00B6,X
 C6C3: 00           BRK  
-C6C4: FF           ???  
-C6C5: FF           ???  
-C6C6: 00           BRK  
+C6C4: FF FF 00     ISB  $00FF,X
 C6C7: 00           BRK  
-C6C8: FF           ???  
-C6C9: FF           ???  
-C6CA: 00           BRK  
+C6C8: FF FF 00     ISB  $00FF,X
 C6CB: 00           BRK  
-C6CC: FF           ???  
-C6CD: FF           ???  
-C6CE: 00           BRK  
+C6CC: FF FF 00     ISB  $00FF,X
 C6CF: 00           BRK  
-C6D0: FF           ???  
-C6D1: FF           ???  
-C6D2: 00           BRK  
+C6D0: FF FF 00     ISB  $00FF,X
 C6D3: 00           BRK  
-C6D4: FF           ???  
-C6D5: FF           ???  
-C6D6: 00           BRK  
+C6D4: FF FF 00     ISB  $00FF,X
 C6D7: 00           BRK  
-C6D8: FF           ???  
-C6D9: FF           ???  
-C6DA: 00           BRK  
+C6D8: FF FF 00     ISB  $00FF,X
 C6DB: 00           BRK  
-C6DC: FF           ???  
-C6DD: FF           ???  
-C6DE: 00           BRK  
+C6DC: FF FF 00     ISB  $00FF,X
 C6DF: 00           BRK  
-C6E0: FF           ???  
-C6E1: FF           ???  
-C6E2: 00           BRK  
+C6E0: FF FF 00     ISB  $00FF,X
 C6E3: 01 FF        ORA  ($FF,X)
-C6E5: FF           ???  
-C6E6: 00           BRK  
-C6E7: 00           BRK  
-C6E8: FF           ???  
-C6E9: FF           ???  
-C6EA: 00           BRK  
+C6E5: FF 00 00     ISB  $0000,X
+C6E8: FF FF 00     ISB  $00FF,X
 C6EB: 00           BRK  
-C6EC: FF           ???  
-C6ED: FF           ???  
-C6EE: 00           BRK  
+C6EC: FF FF 00     ISB  $00FF,X
 C6EF: 00           BRK  
-C6F0: FF           ???  
-C6F1: FF           ???  
-C6F2: 00           BRK  
+C6F0: FF FF 00     ISB  $00FF,X
 C6F3: 00           BRK  
-C6F4: FF           ???  
-C6F5: FF           ???  
-C6F6: 00           BRK  
+C6F4: FF FF 00     ISB  $00FF,X
 C6F7: 00           BRK  
-C6F8: FF           ???  
-C6F9: FF           ???  
-C6FA: 00           BRK  
+C6F8: FF FF 00     ISB  $00FF,X
 C6FB: 00           BRK  
-C6FC: FF           ???  
-C6FD: FF           ???  
-C6FE: 00           BRK  
+C6FC: FF FF 00     ISB  $00FF,X
 C6FF: 00           BRK  
 C700: 00           BRK  
 C701: 00           BRK  
-C702: FF           ???  
-C703: FF           ???  
-C704: 00           BRK  
+C702: FF FF 00     ISB  $00FF,X
 C705: 00           BRK  
-C706: FF           ???  
-C707: FF           ???  
-C708: 00           BRK  
+C706: FF FF 00     ISB  $00FF,X
 C709: 00           BRK  
-C70A: FF           ???  
-C70B: FF           ???  
-C70C: 00           BRK  
+C70A: FF FF 00     ISB  $00FF,X
 C70D: 00           BRK  
-C70E: FF           ???  
-C70F: FF           ???  
-C710: 00           BRK  
+C70E: FF FF 00     ISB  $00FF,X
 C711: 00           BRK  
-C712: FF           ???  
-C713: FF           ???  
-C714: 00           BRK  
+C712: FF FF 00     ISB  $00FF,X
 C715: 00           BRK  
-C716: FF           ???  
-C717: FF           ???  
-C718: 00           BRK  
+C716: FF FF 00     ISB  $00FF,X
 C719: 00           BRK  
-C71A: FF           ???  
-C71B: FF           ???  
-C71C: 00           BRK  
+C71A: FF FF 00     ISB  $00FF,X
 C71D: 00           BRK  
-C71E: FF           ???  
-C71F: FF           ???  
-C720: 00           BRK  
+C71E: FF FF 00     ISB  $00FF,X
 C721: 00           BRK  
-C722: FF           ???  
-C723: FF           ???  
-C724: 00           BRK  
+C722: FF FF 00     ISB  $00FF,X
 C725: 00           BRK  
-C726: FF           ???  
-C727: FF           ???  
-C728: 00           BRK  
+C726: FF FF 00     ISB  $00FF,X
 C729: 00           BRK  
-C72A: FF           ???  
-C72B: FF           ???  
-C72C: 00           BRK  
+C72A: FF FF 00     ISB  $00FF,X
 C72D: 00           BRK  
-C72E: FF           ???  
-C72F: FF           ???  
-C730: 00           BRK  
+C72E: FF FF 00     ISB  $00FF,X
 C731: 00           BRK  
-C732: FF           ???  
-C733: FF           ???  
-C734: 00           BRK  
+C732: FF FF 00     ISB  $00FF,X
 C735: 00           BRK  
-C736: FF           ???  
-C737: FF           ???  
-C738: 00           BRK  
+C736: FF FF 00     ISB  $00FF,X
 C739: 00           BRK  
-C73A: FF           ???  
-C73B: FF           ???  
-C73C: 00           BRK  
+C73A: FF FF 00     ISB  $00FF,X
 C73D: 00           BRK  
-C73E: FF           ???  
-C73F: 37           ???  
-C740: 00           BRK  
+C73E: FF 37 00     ISB  $0037,X
 C741: 49 FF        EOR  #$FF
-C743: FF           ???  
-C744: 00           BRK  
-C745: 00           BRK  
-C746: FF           ???  
-C747: FF           ???  
-C748: 00           BRK  
+C743: FF 00 00     ISB  $0000,X
+C746: FF FF 00     ISB  $00FF,X
 C749: 00           BRK  
-C74A: FF           ???  
-C74B: FF           ???  
-C74C: 00           BRK  
+C74A: FF FF 00     ISB  $00FF,X
 C74D: 00           BRK  
-C74E: FF           ???  
-C74F: FF           ???  
-C750: 00           BRK  
+C74E: FF FF 00     ISB  $00FF,X
 C751: 00           BRK  
-C752: FF           ???  
-C753: FF           ???  
-C754: 00           BRK  
+C752: FF FF 00     ISB  $00FF,X
 C755: 00           BRK  
-C756: FF           ???  
-C757: FF           ???  
-C758: 00           BRK  
+C756: FF FF 00     ISB  $00FF,X
 C759: 00           BRK  
-C75A: FF           ???  
-C75B: FF           ???  
-C75C: 00           BRK  
+C75A: FF FF 00     ISB  $00FF,X
 C75D: 00           BRK  
-C75E: FF           ???  
-C75F: FF           ???  
-C760: 00           BRK  
+C75E: FF FF 00     ISB  $00FF,X
 C761: 00           BRK  
-C762: FF           ???  
-C763: FE 00 00     INC  $0000,X
-C766: FF           ???  
-C767: FF           ???  
-C768: 00           BRK  
+C762: FF FE 00     ISB  $00FE,X
+C765: 00           BRK  
+C766: FF FF 00     ISB  $00FF,X
 C769: 00           BRK  
-C76A: FF           ???  
-C76B: FF           ???  
-C76C: 00           BRK  
+C76A: FF FF 00     ISB  $00FF,X
 C76D: 00           BRK  
-C76E: FF           ???  
-C76F: FF           ???  
-C770: 00           BRK  
+C76E: FF FF 00     ISB  $00FF,X
 C771: 00           BRK  
-C772: FF           ???  
-C773: FF           ???  
-C774: 00           BRK  
+C772: FF FF 00     ISB  $00FF,X
 C775: 00           BRK  
-C776: FF           ???  
-C777: FF           ???  
-C778: 00           BRK  
+C776: FF FF 00     ISB  $00FF,X
 C779: 00           BRK  
-C77A: FF           ???  
-C77B: FF           ???  
-C77C: 00           BRK  
+C77A: FF FF 00     ISB  $00FF,X
 C77D: 00           BRK  
-C77E: FF           ???  
-C77F: FF           ???  
-C780: 00           BRK  
+C77E: FF FF 00     ISB  $00FF,X
 C781: 00           BRK  
-C782: FF           ???  
-C783: FF           ???  
-C784: 00           BRK  
+C782: FF FF 00     ISB  $00FF,X
 C785: 00           BRK  
-C786: FF           ???  
-C787: FF           ???  
-C788: 00           BRK  
+C786: FF FF 00     ISB  $00FF,X
 C789: 00           BRK  
-C78A: FF           ???  
-C78B: FF           ???  
-C78C: 00           BRK  
+C78A: FF FF 00     ISB  $00FF,X
 C78D: 00           BRK  
-C78E: FF           ???  
-C78F: FF           ???  
-C790: 00           BRK  
+C78E: FF FF 00     ISB  $00FF,X
 C791: 00           BRK  
-C792: FF           ???  
-C793: FF           ???  
-C794: 00           BRK  
+C792: FF FF 00     ISB  $00FF,X
 C795: 00           BRK  
-C796: FF           ???  
-C797: FF           ???  
-C798: 00           BRK  
+C796: FF FF 00     ISB  $00FF,X
 C799: 00           BRK  
-C79A: FF           ???  
-C79B: FF           ???  
-C79C: 00           BRK  
+C79A: FF FF 00     ISB  $00FF,X
 C79D: 00           BRK  
-C79E: FF           ???  
-C79F: FF           ???  
-C7A0: 00           BRK  
+C79E: FF FF 00     ISB  $00FF,X
 C7A1: 00           BRK  
-C7A2: FF           ???  
-C7A3: FF           ???  
-C7A4: 00           BRK  
+C7A2: FF FF 00     ISB  $00FF,X
 C7A5: 00           BRK  
-C7A6: FF           ???  
-C7A7: FF           ???  
-C7A8: 00           BRK  
+C7A6: FF FF 00     ISB  $00FF,X
 C7A9: 00           BRK  
-C7AA: FF           ???  
-C7AB: FF           ???  
-C7AC: 00           BRK  
+C7AA: FF FF 00     ISB  $00FF,X
 C7AD: 00           BRK  
-C7AE: FF           ???  
-C7AF: FF           ???  
-C7B0: 00           BRK  
+C7AE: FF FF 00     ISB  $00FF,X
 C7B1: 00           BRK  
-C7B2: FF           ???  
-C7B3: FF           ???  
-C7B4: 00           BRK  
+C7B2: FF FF 00     ISB  $00FF,X
 C7B5: 00           BRK  
-C7B6: FF           ???  
-C7B7: FF           ???  
-C7B8: 00           BRK  
+C7B6: FF FF 00     ISB  $00FF,X
 C7B9: 00           BRK  
-C7BA: FF           ???  
-C7BB: FF           ???  
-C7BC: 00           BRK  
-C7BD: 80           ???  
-C7BE: FF           ???  
-C7BF: D7           ???  
-C7C0: 00           BRK  
+C7BA: FF FF 00     ISB  $00FF,X
+C7BD: 80 FF        NOP  #$FF
+C7BF: D7 00        DCP  $00,X
 C7C1: 49 FF        EOR  #$FF
-C7C3: FF           ???  
-C7C4: 00           BRK  
-C7C5: 00           BRK  
-C7C6: FF           ???  
-C7C7: FF           ???  
-C7C8: 00           BRK  
+C7C3: FF 00 00     ISB  $0000,X
+C7C6: FF FF 00     ISB  $00FF,X
 C7C9: 00           BRK  
-C7CA: FF           ???  
-C7CB: FF           ???  
-C7CC: 00           BRK  
+C7CA: FF FF 00     ISB  $00FF,X
 C7CD: 00           BRK  
-C7CE: FF           ???  
-C7CF: FF           ???  
-C7D0: 00           BRK  
+C7CE: FF FF 00     ISB  $00FF,X
 C7D1: 00           BRK  
-C7D2: FF           ???  
-C7D3: FF           ???  
-C7D4: 00           BRK  
+C7D2: FF FF 00     ISB  $00FF,X
 C7D5: 00           BRK  
-C7D6: FF           ???  
-C7D7: FF           ???  
-C7D8: 00           BRK  
+C7D6: FF FF 00     ISB  $00FF,X
 C7D9: 00           BRK  
-C7DA: FF           ???  
-C7DB: FF           ???  
-C7DC: 00           BRK  
+C7DA: FF FF 00     ISB  $00FF,X
 C7DD: 00           BRK  
-C7DE: FF           ???  
-C7DF: FF           ???  
-C7E0: 00           BRK  
+C7DE: FF FF 00     ISB  $00FF,X
 C7E1: 00           BRK  
-C7E2: FF           ???  
-C7E3: FE 00 00     INC  $0000,X
-C7E6: FF           ???  
-C7E7: FF           ???  
-C7E8: 00           BRK  
+C7E2: FF FE 00     ISB  $00FE,X
+C7E5: 00           BRK  
+C7E6: FF FF 00     ISB  $00FF,X
 C7E9: 00           BRK  
-C7EA: FF           ???  
-C7EB: FF           ???  
-C7EC: 00           BRK  
+C7EA: FF FF 00     ISB  $00FF,X
 C7ED: 00           BRK  
-C7EE: FF           ???  
-C7EF: FF           ???  
-C7F0: 00           BRK  
+C7EE: FF FF 00     ISB  $00FF,X
 C7F1: 00           BRK  
-C7F2: FF           ???  
-C7F3: FF           ???  
-C7F4: 00           BRK  
+C7F2: FF FF 00     ISB  $00FF,X
 C7F5: 00           BRK  
-C7F6: FF           ???  
-C7F7: FF           ???  
-C7F8: 00           BRK  
+C7F6: FF FF 00     ISB  $00FF,X
 C7F9: 00           BRK  
-C7FA: FF           ???  
-C7FB: FF           ???  
-C7FC: 00           BRK  
+C7FA: FF FF 00     ISB  $00FF,X
 C7FD: 00           BRK  
-C7FE: FF           ???  
-C7FF: FF           ???  
+C7FE: FF          .BYTE $FF
+C7FF: FF          .BYTE $FF

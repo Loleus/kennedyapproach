@@ -1,75 +1,62 @@
 C580: 01 2C        ORA  ($2C,X)
 C582: 09 28        ORA  #$28
-C584: 2F           ???  
-C585: 21 07        AND  ($07,X)
-C587: 67           ???  
-C588: 3D 16 07     AND  $0716,X
-C58B: 47           ???  
-C58C: 2F           ???  
-C58D: 13           ???  
-C58E: 0A           ASL  
+C584: 2F 21 07     RLA  $0721
+C587: 67 3D        RRA  $3D
+C589: 16 07        ASL  $07,X
+C58B: 47 2F        SRE  $2F
+C58D: 13 0A        SLO  ($0A),Y
 C58F: 68           PLA  
 C590: 25 0F        AND  $0F
-C592: 07           ???  
-C593: 28           PLP  
+C592: 07 28        SLO  $28
 C594: 30 00        BMI  $C596
 C596: 09 88        ORA  #$88
-C598: 0A           ASL  
-C599: F3           ???  
-C59A: 0B           ???  
+C598: 0A           ASL  A
+C599: F3 0B        ISB  ($0B),Y
 C59B: 88           DEY  
 C59C: 08           PHP  
 C59D: F1 09        SBC  ($09),Y
 C59F: 28           PLP  
-C5A0: 1A           ???  
+C5A0: 1A           NOP  
 C5A1: EA           NOP  
-C5A2: 0A           ASL  
+C5A2: 0A           ASL  A
 C5A3: 28           PLP  
 C5A4: 10 E0        BPL  $C586
 C5A6: 09 88        ORA  #$88
 C5A8: 08           PHP  
 C5A9: DD 07 08     CMP  $0807,X
-C5AC: 0F           ???  
-C5AD: D9 09 28     CMP  $2809,Y
-C5B0: 0A           ASL  
-C5B1: C7           ???  
-C5B2: 0C           ???  
+C5AC: 0F D9 09     SLO  $09D9
+C5AF: 28           PLP  
+C5B0: 0A           ASL  A
+C5B1: C7 0C        DCP  $0C
 C5B3: 48           PHA  
 C5B4: 06 BF        ASL  $BF
 C5B6: 09 88        ORA  #$88
 C5B8: 1D A8 0A     ORA  $0AA8,X
 C5BB: 08           PHP  
-C5BC: 0A           ASL  
-C5BD: 77           ???  
-C5BE: 0D A9 0E     ORA  $0EA9
+C5BC: 0A           ASL  A
+C5BD: 77 0D        RRA  $0D,X
+C5BF: A9 0E        LDA  #$0E
 C5C1: 71 0C        ADC  ($0C),Y
 C5C3: 49 1D        EOR  #$1D
-C5C5: 6A           ROR  
+C5C5: 6A           ROR  A
 C5C6: 0E 88 0C     ASL  $0C88
-C5C9: 53           ???  
-C5CA: 0D 47 18     ORA  $1847
-C5CD: 44           ???  
-C5CE: 0C           ???  
+C5C9: 53 0D        SRE  ($0D),Y
+C5CB: 47 18        SRE  $18
+C5CD: 44 0C        NOP  $0C
 C5CF: 29 0D        AND  #$0D
 C5D1: 41 0D        EOR  ($0D,X)
-C5D3: 47           ???  
-C5D4: 0E 31 0F     ASL  $0F31
-C5D7: 27           ???  
-C5D8: 1D 2E 0C     ORA  $0C2E,X
-C5DB: 08           PHP  
+C5D3: 47 0E        SRE  $0E
+C5D5: 31 0F        AND  ($0F),Y
+C5D7: 27 1D        RLA  $1D
+C5D9: 2E 0C 08     ROL  $080C
 C5DC: 0E 2B 0F     ASL  $0F2B
 C5DF: 48           PHA  
-C5E0: 0B           ???  
-C5E1: 23           ???  
+C5E0: 0B 23        ANC  #$23
 C5E2: 0D 47 0F     ORA  $0F47
-C5E5: 17           ???  
-C5E6: 0F           ???  
-C5E7: 27           ???  
-C5E8: 1D 0E 0F     ORA  $0F0E,X
-C5EB: 27           ???  
-C5EC: FF           ???  
-C5ED: 00           BRK  
-C5EE: 00           BRK  
+C5E5: 17 0F        SLO  $0F,X
+C5E7: 27 1D        RLA  $1D
+C5E9: 0E 0F 27     ASL  $270F
+C5EC: FF 00 00     ISB  $0000,X
 C5EF: 00           BRK  
 C5F0: 00           BRK  
 C5F1: 00           BRK  
@@ -128,344 +115,170 @@ C625: 00           BRK
 C626: 00           BRK  
 C627: 16 6F        ASL  $6F,X
 C629: 98           TYA  
-C62A: 04           ???  
-C62B: 00           BRK  
-C62C: E3           ???  
-C62D: D0 0C        BNE  $C63B
-C62F: 00           BRK  
-C630: FF           ???  
+C62A: 04 00        NOP  $00
+C62C: E3 D0        ISB  ($D0,X)
+C62E: 0C 00 FF     NOP  $FF00
 C631: FD 1C 00     SBC  $001C,X
-C634: E3           ???  
-C635: 80           ???  
-C636: 1C           ???  
-C637: 67           ???  
-C638: FF           ???  
-C639: 9C           ???  
-C63A: 7F           ???  
-C63B: 00           BRK  
-C63C: FF           ???  
-C63D: FF           ???  
-C63E: 1C           ???  
-C63F: 04           ???  
-C640: E3           ???  
-C641: 9C           ???  
-C642: 0C           ???  
-C643: 10 9C        BPL  $C5E1
-C645: F3           ???  
-C646: 1C           ???  
-C647: 6F           ???  
-C648: 8C 98 7F     STY  $7F98
-C64B: 00           BRK  
-C64C: E3           ???  
+C634: E3 80        ISB  ($80,X)
+C636: 1C 67 FF     NOP  $FF67,X
+C639: 9C 7F 00     SHY  $007F,X
+C63C: FF FF 1C     ISB  $1CFF,X
+C63F: 04 E3        NOP  $E3
+C641: 9C 0C 10     SHY  $100C,X
+C644: 9C F3 1C     SHY  $1CF3,X
+C647: 6F 8C 98     RRA  $988C
+C64A: 7F 00 E3     RRA  $E300,X
 C64D: 84 1C        STY  $1C
 C64F: 00           BRK  
-C650: E3           ???  
-C651: 94 77        STY  $77,X
-C653: 1C           ???  
-C654: E7           ???  
-C655: 9C           ???  
-C656: 7F           ???  
-C657: 00           BRK  
-C658: FF           ???  
-C659: 9C           ???  
-C65A: 7F           ???  
-C65B: 1C           ???  
-C65C: FF           ???  
-C65D: 9C           ???  
-C65E: 5F           ???  
-C65F: 1C           ???  
-C660: F3           ???  
-C661: 9C           ???  
+C650: E3 94        ISB  ($94,X)
+C652: 77 1C        RRA  $1C,X
+C654: E7 9C        ISB  $9C
+C656: 7F 00 FF     RRA  $FF00,X
+C659: 9C 7F 1C     SHY  $1C7F,X
+C65C: FF 9C 5F     ISB  $5F9C,X
+C65F: 1C F3 9C     NOP  $9CF3,X
 C662: 76 40        ROR  $40,X
-C664: F7           ???  
-C665: 9C           ???  
-C666: 63           ???  
-C667: 1C           ???  
-C668: FF           ???  
-C669: 80           ???  
-C66A: 67           ???  
-C66B: 04           ???  
-C66C: EF           ???  
+C664: F7 9C        ISB  $9C,X
+C666: 63 1C        RRA  ($1C,X)
+C668: FF 80 67     ISB  $6780,X
+C66B: 04 EF        NOP  $EF
 C66D: 94 7F        STY  $7F,X
 C66F: 00           BRK  
-C670: FF           ???  
-C671: 9C           ???  
-C672: 63           ???  
-C673: 14           ???  
-C674: FF           ???  
-C675: 9C           ???  
-C676: 7F           ???  
-C677: 08           PHP  
-C678: E3           ???  
-C679: 9C           ???  
-C67A: 7F           ???  
-C67B: 1C           ???  
-C67C: E3           ???  
-C67D: 9C           ???  
-C67E: 7F           ???  
-C67F: 00           BRK  
-C680: FF           ???  
-C681: 9C           ???  
-C682: 63           ???  
-C683: 1C           ???  
-C684: FF           ???  
-C685: 9C           ???  
-C686: 7F           ???  
-C687: 55 E7        EOR  $E7,X
-C689: 9C           ???  
-C68A: 63           ???  
-C68B: 08           PHP  
-C68C: FF           ???  
-C68D: 80           ???  
-C68E: 63           ???  
+C670: FF 9C 63     ISB  $639C,X
+C673: 14 FF        NOP  $FF,X
+C675: 9C 7F 08     SHY  $087F,X
+C678: E3 9C        ISB  ($9C,X)
+C67A: 7F 1C E3     RRA  $E31C,X
+C67D: 9C 7F 00     SHY  $007F,X
+C680: FF 9C 63     ISB  $639C,X
+C683: 1C FF 9C     NOP  $9CFF,X
+C686: 7F 55 E7     RRA  $E755,X
+C689: 9C 63 08     SHY  $0863,X
+C68C: FF 80 63     ISB  $6380,X
 C68F: 00           BRK  
-C690: F7           ???  
-C691: 80           ???  
-C692: 63           ???  
-C693: 00           BRK  
-C694: FF           ???  
-C695: 94 77        STY  $77,X
+C690: F7 80        ISB  $80,X
+C692: 63 00        RRA  ($00,X)
+C694: FF 94 77     ISB  $7794,X
 C697: 00           BRK  
-C698: FF           ???  
-C699: 9C           ???  
-C69A: 63           ???  
-C69B: 1C           ???  
-C69C: FF           ???  
-C69D: 98           TYA  
-C69E: 63           ???  
-C69F: 1C           ???  
-C6A0: EF           ???  
-C6A1: 9C           ???  
-C6A2: 67           ???  
-C6A3: 04           ???  
-C6A4: 84 9C        STY  $9C
-C6A6: 63           ???  
-C6A7: 00           BRK  
+C698: FF 9C 63     ISB  $639C,X
+C69B: 1C FF 98     NOP  $98FF,X
+C69E: 63 1C        RRA  ($1C,X)
+C6A0: EF 9C 67     ISB  $679C
+C6A3: 04 84        NOP  $84
+C6A5: 9C 63 00     SHY  $0063,X
 C6A8: 8C 7F FF     STY  $FF7F
-C6AB: E7           ???  
-C6AC: 04           ???  
+C6AB: E7 04        ISB  $04
 C6AD: 3E E3 FB     ROL  $FBE3,X
-C6B0: 0C           ???  
-C6B1: 06 E3        ASL  $E3
-C6B3: EF           ???  
-C6B4: 0C           ???  
-C6B5: 67           ???  
-C6B6: E3           ???  
-C6B7: 94 00        STY  $00,X
+C6B0: 0C 06 E3     NOP  $E306
+C6B3: EF 0C 67     ISB  $670C
+C6B6: E3 94        ISB  ($94,X)
+C6B8: 00           BRK  
 C6B9: 60           RTS  
-C6BA: 80           ???  
-C6BB: FF           ???  
+C6BA: 80 FF        NOP  #$FF
 C6BC: 00           BRK  
-C6BD: 1C           ???  
-C6BE: E3           ???  
-C6BF: FA           ???  
+C6BD: 1C E3 FA     NOP  $FAE3,X
 C6C0: 18           CLC  
-C6C1: 63           ???  
-C6C2: E7           ???  
-C6C3: FF           ???  
-C6C4: 67           ???  
-C6C5: 08           PHP  
-C6C6: EF           ???  
-C6C7: 9C           ???  
-C6C8: 7B           ???  
-C6C9: 77           ???  
-C6CA: 80           ???  
-C6CB: FF           ???  
-C6CC: 00           BRK  
-C6CD: 63           ???  
-C6CE: E3           ???  
-C6CF: EB           ???  
-C6D0: 14           ???  
-C6D1: 63           ???  
-C6D2: 80           ???  
-C6D3: E3           ???  
+C6C1: 63 E7        RRA  ($E7,X)
+C6C3: FF 67 08     ISB  $0867,X
+C6C6: EF 9C 7B     ISB  $7B9C
+C6C9: 77 80        RRA  $80,X
+C6CB: FF 00 63     ISB  $6300,X
+C6CE: E3 EB        ISB  ($EB,X)
+C6D0: 14 63        NOP  $63,X
+C6D2: 80 E3        NOP  #$E3
 C6D4: 00           BRK  
-C6D5: 63           ???  
-C6D6: 80           ???  
-C6D7: E3           ???  
-C6D8: 00           BRK  
-C6D9: 63           ???  
-C6DA: 80           ???  
-C6DB: F7           ???  
-C6DC: 00           BRK  
-C6DD: 63           ???  
-C6DE: A0 E3        LDY  #$E3
-C6E0: 10 63        BPL  $C745
-C6E2: DC           ???  
-C6E3: 83           ???  
-C6E4: 00           BRK  
-C6E5: 63           ???  
-C6E6: 80           ???  
+C6D5: 63 80        RRA  ($80,X)
+C6D7: E3 00        ISB  ($00,X)
+C6D9: 63 80        RRA  ($80,X)
+C6DB: F7 00        ISB  $00,X
+C6DD: 63 A0        RRA  ($A0,X)
+C6DF: E3 10        ISB  ($10,X)
+C6E1: 63 DC        RRA  ($DC,X)
+C6E3: 83 00        SAX  ($00,X)
+C6E5: 63 80        RRA  ($80,X)
 C6E7: BA           TSX  
 C6E8: 00           BRK  
-C6E9: 7B           ???  
-C6EA: 9C           ???  
-C6EB: F7           ???  
+C6E9: 7B 9C F7     RRA  $F79C,Y
 C6EC: 00           BRK  
-C6ED: 7F           ???  
-C6EE: 80           ???  
-C6EF: FF           ???  
+C6ED: 7F 80 FF     RRA  $FF80,X
 C6F0: 00           BRK  
-C6F1: 63           ???  
-C6F2: 80           ???  
-C6F3: E3           ???  
-C6F4: 00           BRK  
-C6F5: 67           ???  
-C6F6: 80           ???  
-C6F7: F7           ???  
-C6F8: 00           BRK  
-C6F9: 67           ???  
-C6FA: 9C           ???  
-C6FB: E7           ???  
-C6FC: 10 63        BPL  $C761
-C6FE: 80           ???  
-C6FF: E3           ???  
-C700: 04           ???  
-C701: 63           ???  
-C702: 80           ???  
-C703: E7           ???  
-C704: 10 67        BPL  $C76D
-C706: 80           ???  
-C707: 82           ???  
-C708: 18           CLC  
-C709: 6B           ???  
-C70A: 80           ???  
-C70B: E3           ???  
-C70C: 00           BRK  
-C70D: 63           ???  
-C70E: 88           DEY  
-C70F: E7           ???  
-C710: 1C           ???  
-C711: 63           ???  
-C712: 84 FB        STY  $FB
-C714: 00           BRK  
-C715: 63           ???  
+C6F1: 63 80        RRA  ($80,X)
+C6F3: E3 00        ISB  ($00,X)
+C6F5: 67 80        RRA  $80
+C6F7: F7 00        ISB  $00,X
+C6F9: 67 9C        RRA  $9C
+C6FB: E7 10        ISB  $10
+C6FD: 63 80        RRA  ($80,X)
+C6FF: E3 04        ISB  ($04,X)
+C701: 63 80        RRA  ($80,X)
+C703: E7 10        ISB  $10
+C705: 67 80        RRA  $80
+C707: 82 18        NOP  #$18
+C709: 6B 80        ARR  #$80
+C70B: E3 00        ISB  ($00,X)
+C70D: 63 88        RRA  ($88,X)
+C70F: E7 1C        ISB  $1C
+C711: 63 84        RRA  ($84,X)
+C713: FB 00 63     ISB  $6300,Y
 C716: 98           TYA  
-C717: E3           ???  
-C718: 00           BRK  
-C719: 63           ???  
-C71A: 9C           ???  
-C71B: E2           ???  
-C71C: 00           BRK  
-C71D: 6F           ???  
-C71E: 9C           ???  
-C71F: E3           ???  
+C717: E3 00        ISB  ($00,X)
+C719: 63 9C        RRA  ($9C,X)
+C71B: E2 00        NOP  #$00
+C71D: 6F 9C E3     RRA  $E39C
 C720: 00           BRK  
-C721: 63           ???  
-C722: 94 E3        STY  $E3,X
-C724: 77           ???  
-C725: 77           ???  
-C726: 9C           ???  
-C727: FF           ???  
-C728: EF           ???  
-C729: 18           CLC  
+C721: 63 94        RRA  ($94,X)
+C723: E3 77        ISB  ($77,X)
+C725: 77 9C        RRA  $9C,X
+C727: FF EF 18     ISB  $18EF,X
 C72A: 84 84        STY  $84
-C72C: 63           ???  
-C72D: 50 8C        BVC  $C6BB
-C72F: 80           ???  
-C730: 7F           ???  
+C72C: 63 50        RRA  ($50,X)
+C72E: 8C 80 7F     STY  $7F80
 C731: 7D 9C 98     ADC  $989C,X
-C734: 63           ???  
-C735: 00           BRK  
-C736: 9C           ???  
-C737: E7           ???  
-C738: 7F           ???  
+C734: 63 00        RRA  ($00,X)
+C736: 9C E7 7F     SHY  $7FE7,X
 C739: 1E FF 80     ASL  $80FF,X
-C73C: 7F           ???  
-C73D: 7F           ???  
-C73E: 9C           ???  
+C73C: 7F 7F 9C     RRA  $9C7F,X
 C73F: 84 63        STY  $63
-C741: 1C           ???  
-C742: 9C           ???  
-C743: 90 1C        BCC  $C761
-C745: 73           ???  
-C746: 9C           ???  
-C747: EF           ???  
-C748: 0C           ???  
-C749: 18           CLC  
-C74A: FF           ???  
-C74B: 80           ???  
-C74C: 63           ???  
-C74D: 04           ???  
-C74E: 9C           ???  
+C741: 1C 9C 90     NOP  $909C,X
+C744: 1C 73 9C     NOP  $9C73,X
+C747: EF 0C 18     ISB  $180C
+C74A: FF 80 63     ISB  $6380,X
+C74D: 04 9C        NOP  $9C
 C74F: 90 73        BCC  $C7C4
-C751: 1C           ???  
-C752: F7           ???  
-C753: 9C           ???  
-C754: 67           ???  
-C755: 1C           ???  
-C756: FF           ???  
-C757: 80           ???  
-C758: 7F           ???  
-C759: 1C           ???  
-C75A: FF           ???  
-C75B: 9C           ???  
-C75C: 7F           ???  
-C75D: 1C           ???  
-C75E: DF           ???  
-C75F: 9C           ???  
-C760: 73           ???  
-C761: 1C           ???  
-C762: F7           ???  
-C763: C0 77        CPY  #$77
-C765: 1C           ???  
-C766: E3           ???  
-C767: 9C           ???  
-C768: 7F           ???  
-C769: 00           BRK  
-C76A: E7           ???  
+C751: 1C F7 9C     NOP  $9CF7,X
+C754: 67 1C        RRA  $1C
+C756: FF 80 7F     ISB  $7F80,X
+C759: 1C FF 9C     NOP  $9CFF,X
+C75C: 7F 1C DF     RRA  $DF1C,X
+C75F: 9C 73 1C     SHY  $1C73,X
+C762: F7 C0        ISB  $C0,X
+C764: 77 1C        RRA  $1C,X
+C766: E3 9C        ISB  ($9C,X)
+C768: 7F 00 E7     RRA  $E700,X
 C76B: 8C 6F 14     STY  $146F
-C76E: FF           ???  
-C76F: 80           ???  
-C770: 7F           ???  
-C771: 1C           ???  
-C772: E3           ???  
-C773: 94 7F        STY  $7F,X
-C775: 1C           ???  
-C776: FF           ???  
+C76E: FF 80 7F     ISB  $7F80,X
+C771: 1C E3 94     NOP  $94E3,X
+C774: 7F 1C FF     RRA  $FF1C,X
 C777: 88           DEY  
-C778: 63           ???  
-C779: 1C           ???  
-C77A: FF           ???  
-C77B: 9C           ???  
-C77C: 73           ???  
-C77D: 1C           ???  
-C77E: FF           ???  
-C77F: 80           ???  
-C780: 7F           ???  
-C781: 1C           ???  
-C782: E3           ???  
-C783: 9C           ???  
-C784: 7F           ???  
-C785: 1C           ???  
-C786: FF           ???  
-C787: D5 67        CMP  $67,X
-C789: 1C           ???  
-C78A: E7           ???  
-C78B: 8C 7F 00     STY  $007F
-C78E: F3           ???  
-C78F: 80           ???  
-C790: 77           ???  
+C778: 63 1C        RRA  ($1C,X)
+C77A: FF 9C 73     ISB  $739C,X
+C77D: 1C FF 80     NOP  $80FF,X
+C780: 7F 1C E3     RRA  $E31C,X
+C783: 9C 7F 1C     SHY  $1C7F,X
+C786: FF D5 67     ISB  $67D5,X
+C789: 1C E7 8C     NOP  $8CE7,X
+C78C: 7F 00 F3     RRA  $F300,X
+C78F: 80 77        NOP  #$77
 C791: 00           BRK  
-C792: E3           ???  
-C793: 80           ???  
-C794: 7F           ???  
-C795: 14           ???  
-C796: F7           ???  
-C797: 80           ???  
-C798: 7F           ???  
-C799: 1C           ???  
-C79A: E3           ???  
-C79B: 9D 7F 18     STA  $187F,X
-C79E: E3           ???  
-C79F: 9C           ???  
-C7A0: 7F           ???  
-C7A1: 1C           ???  
-C7A2: E7           ???  
-C7A3: 84 04        STY  $04
-C7A5: 1C           ???  
-C7A6: E3           ???  
-C7A7: 80           ???  
+C792: E3 80        ISB  ($80,X)
+C794: 7F 14 F7     RRA  $F714,X
+C797: 80 7F        NOP  #$7F
+C799: 1C E3 9D     NOP  $9DE3,X
+C79C: 7F 18 E3     RRA  $E318,X
+C79F: 9C 7F 1C     SHY  $1C7F,X
+C7A2: E7 84        ISB  $84
+C7A4: 04 1C        NOP  $1C
+C7A6: E3 80        ISB  ($80,X)
 C7A8: 00           BRK  
 C7A9: 00           BRK  
 C7AA: 00           BRK  
@@ -492,21 +305,13 @@ C7BE: 00           BRK
 C7BF: 00           BRK  
 C7C0: 4E 00 00     LSR  $0000
 C7C3: 2E 00 00     ROL  $0000
-C7C6: 3C           ???  
-C7C7: 00           BRK  
-C7C8: 00           BRK  
-C7C9: FC           ???  
-C7CA: 00           BRK  
-C7CB: 00           BRK  
-C7CC: FC           ???  
-C7CD: 00           BRK  
-C7CE: 00           BRK  
+C7C6: 3C 00 00     NOP  $0000,X
+C7C9: FC 00 00     NOP  $0000,X
+C7CC: FC 00 00     NOP  $0000,X
 C7CF: 18           CLC  
 C7D0: 00           BRK  
 C7D1: 00           BRK  
-C7D2: 3C           ???  
-C7D3: 00           BRK  
-C7D4: 00           BRK  
+C7D2: 3C 00 00     NOP  $0000,X
 C7D5: 7E 00 00     ROR  $0000,X
 C7D8: 00           BRK  
 C7D9: 00           BRK  
