@@ -87,4 +87,13 @@ class KACPU(BaseCPU):
         if self.cia_tb_count <= 0:
             self.cia_tb_count += self.cia_tb_latch
             self.cia_icr |= 0x01
+        # deliver CIA Timer A IRQ when pending, unmasked (I=0), and the
+        # timer is freshly expired (count wrapped -> underflow window)
+        if self.cia_icr & 0x01 and not self.I and self.cia_tb_count > 0x8000:
+            self.cia_icr &= 0xFE
+            self.push(self.PC >> 8); self.push(self.PC & 0xFF)
+            self.push((self.N << 7) | (self.V << 6) | 0x20 | (self.Z << 1) | self.C)
+            self.I = 1
+            self.PC = self.rd(0xFFFE) | (self.rd(0xFFFF) << 8)
+            return
         super().step()

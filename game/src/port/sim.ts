@@ -21,20 +21,31 @@ const SPAWN_INTERVAL = [30, 22, 16, 12, 9];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
-const CLOCK_RATE = 1; // game clock runs in real time
+// Engine tick (measured from the original): every 5 CIA-A IRQs the
+// simulation advances — game clock +2s (digits at $0400 via $8C7B) and
+// every aircraft moves. IRQ latch $4295 cycles at PAL 985248 Hz
+// (T.PRG $835D) => one tick = 5*17045/985248 s ~= 86.5 ms real time.
+const TICK_S = 5 * 0x4295 / 985248;
+const CLOCK_PER_TICK = 2; // game seconds per tick
+const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
 
 // ---------------- radar ----------------
 export interface Aircraft {
   id: number; slot: number; callsign: string; orig: string; dest: string; destIsAirport: boolean;
   // x = icon-left px (original (b0-6)*2), y = record b1 px.  The drawn
-  // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/100.
+  // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/62.5.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
   cmdHd: number | null; cmdAlt: number | null; state: string;
   entered: boolean; // true once any part of the icon has been on screen
+  turnAcc: number; // b-units travelled toward the next 45° turn step
 }
 
-const AC_SPEEDS: Record<string, number> = { LIGHT: 0.9, PROP: 1.2, JET: 1.5, CONCORDE: 2.0 };
-export const TYPE_KTS: Record<string, number> = { LIGHT: 140, PROP: 230, JET: 450, CONCORDE: 1200 };
+// Speeds in b-units per engine tick (manual: light planes 2, jets 4,
+// Concorde 8 miles per minute; 1 grid dot = 8 b-units). The engine
+// measures the jet at exactly 1 b-unit/tick, so ratios give 0.5/1/2.
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.5, JET: 1.0, CONCORDE: 2.0 };
+// manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
+export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
 
 // ---- board data recovered from the game PRGs (board_data.json) ----
 // charset: X.PRG body[0:2048] — 256 glyphs stored as 8 row planes:
@@ -89,9 +100,11 @@ const DETAIL_PATS = Uint8Array.from(BD.sprites.O);
 const SLED = Uint8Array.from(BD.sprites.sled);
 const SLED_BASE = 0x8FB0;
 
-// altitude trim (original $6D): (b2>>3)+(b2>>4), b2 = altitude/100
+// altitude byte b2: 16 units per 1000 ft (engine: +2 b2/tick at jet
+// speed = 1000 ft per grid dot) -> b2 = alt/62.5 (80 = 5000 ft entry).
+// altitude trim (original $6D): (b2>>3)+(b2>>4)
 function trimOfAlt(alt: number): number {
-  const b2 = Math.max(0, Math.min(255, Math.round(alt / 100)));
+  const b2 = Math.max(0, Math.min(255, Math.round(alt * 16 / 1000)));
   return (b2 >> 3) + (b2 >> 4);
 }
 // drawn icon centre in screen px: icon is 24x7 at (x, y-trim-5)
@@ -106,7 +119,7 @@ function iconCenter(a: Aircraft): { x: number; y: number } {
 // static radar stations; sprite 0 is the selection cursor.
 // Type -> sprite size group (original record byte11): 0 large, 1 medium,
 // 2 small. Heading bucket byte3 has math angle (b3-4)*45deg (b3=4: east).
-const TYPE_GRP: Record<string, number> = { LIGHT: 2, PROP: 1, JET: 1, CONCORDE: 0 };
+const TYPE_GRP: Record<string, number> = { LIGHT: 2, JET: 1, CONCORDE: 0 };
 // Entry lines recovered from the original record dumps ($9400 records):
 // anchors (x=icon-left=(b0-6)*2, y=b1, hd=(270-45*b3)%360) from
 // pre-staged (b10=FF) and active records — ATL x88/184/232 + h100,
@@ -134,12 +147,12 @@ const ENTRIES: Record<string, { x: number; y: number; hd: number }[]> = {
     { x: 170, y: 155, hd: 135 }, { x: 192, y: 156, hd: 270 },
   ],
 };
-const SPAWN_ALT: Record<string, number> = { LIGHT: 2500, PROP: 5000, JET: 8000, CONCORDE: 8000 };
+const SPAWN_ALT_FT = 5000; // manual: incoming aircraft always enter at 5000 ft (b2=80)
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
 const STATIONS: Record<string, Record<number, Station>> = {
-  ATL: {3:{x:305,y:100,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:265,y:161,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:114,y:162,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:178,y:162,col:1,ex:0,ey:0,prio:1,mc:0}},
+  ATL: {3:{x:305,y:101,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:265,y:162,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:114,y:162,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:178,y:162,col:1,ex:0,ey:0,prio:1,mc:0}},
   FTW: {3:{x:305,y:100,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:233,y:161,col:7,ex:0,ey:0,prio:1,mc:0}, 5:{x:185,y:121,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:82,y:162,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:146,y:162,col:1,ex:0,ey:0,prio:1,mc:0}},
   DEN: {3:{x:305,y:148,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:185,y:193,col:7,ex:0,ey:0,prio:1,mc:0}},
   DCA: {3:{x:65,y:209,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:265,y:137,col:7,ex:0,ey:0,prio:1,mc:0}, 5:{x:249,y:201,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:66,y:138,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:130,y:138,col:1,ex:0,ey:0,prio:1,mc:0}},
@@ -155,7 +168,9 @@ export class KennedyRadar {
   bank: number; bmpBase: number; screenBase: number;
   aircraft: Aircraft[] = [];
   nextId = 1;
-  clockSec = 0; // game seconds since 01:00:00
+  clockSec = 6600; // game seconds; engine clock starts at 01:50:00 (measured)
+  tickAcc = 0;
+  animT = 0; // real seconds; station sprite pointers cycle every 3 IRQs
   selectedId: number | null = null;
   spawnT = 4;
   skill: number;
@@ -214,9 +229,12 @@ export class KennedyRadar {
     let slot = 1; while (used.has(slot)) slot++;
     const entries = ENTRIES[this.airport.code] ?? ENTRIES['ATL'];
     if (!entries.length) return;
-    const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
-    const type = types[(Math.random() * types.length) | 0];
-    const alt = SPAWN_ALT[type] ?? 8000;
+    // type mix (record dumps: grp1 jets dominate 39/42; light planes are
+    // "November" flights, Concordes are Air France — mostly at New York)
+    const roll = Math.random();
+    const concordeP = this.airport.code === 'NYC' ? 0.25 : 0.08;
+    const type = roll < 0.15 ? 'LIGHT' : roll < 0.15 + concordeP ? 'CONCORDE' : 'JET';
+    const alt = SPAWN_ALT_FT;
     const trim = trimOfAlt(alt);
     // walk back along the heading until the icon is fully off-screen
     // (icon spans x..x+23, top = y-trim-5 .. +6); try entries in random
@@ -253,10 +271,13 @@ export class KennedyRadar {
       if (!opp) continue;
       const sameLine = Math.abs(a.x - x) < 8 || Math.abs(a.y - y) < 8;
       if (sameLine && Math.abs(a.alt - spawnAlt) < 1000) {
-        spawnAlt = spawnAlt >= 7000 ? spawnAlt - 3000 : spawnAlt + 3000;
+        spawnAlt = spawnAlt >= 5000 ? spawnAlt - 1000 : spawnAlt + 1000;
       }
     }
-    const cs = AIRLINES[(Math.random() * AIRLINES.length) | 0] + String(100 + ((Math.random() * 900) | 0));
+    const csNum = String(100 + ((Math.random() * 900) | 0));
+    const cs = type === 'LIGHT' ? 'N' + csNum
+      : type === 'CONCORDE' ? 'AF' + csNum
+      : AIRLINES[(Math.random() * AIRLINES.length) | 0] + csNum;
     const destIsAirport = Math.random() < 0.45;
     this.aircraft.push({
       id: this.nextId++, slot, callsign: cs,
@@ -266,7 +287,7 @@ export class KennedyRadar {
       alt: spawnAlt,
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null,
       state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
-      entered: false,
+      entered: false, turnAcc: 0,
     });
   }
 
@@ -301,9 +322,19 @@ export class KennedyRadar {
 
   update(dt: number): void {
     if (this.paused) return;
-    this.clockSec += dt * CLOCK_RATE;
     this.msgT -= dt;
-    this.spawnT -= dt;
+    this.animT += dt;
+    this.tickAcc += dt;
+    while (this.tickAcc >= TICK_S) {
+      this.tickAcc -= TICK_S;
+      this.stepTick();
+    }
+  }
+
+  // one engine tick (5 IRQs): clock +2 game-seconds, aircraft move
+  stepTick(): void {
+    this.clockSec += CLOCK_PER_TICK;
+    this.spawnT -= CLOCK_PER_TICK;
     if (this.spawnT <= 0) { this.spawn(); this.spawnT = SPAWN_INTERVAL[this.skill - 1] * (0.7 + Math.random() * 0.6); }
     const ap = this.airport.airport;
     const axis = ap.vertical ? 0 : 90;
@@ -319,19 +350,32 @@ export class KennedyRadar {
           a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, a.alt);
         } else { a.cmdHd = a.hd; a.cmdAlt = a.alt; }
       }
-      // turn toward target heading
-      const tHd = a.cmdHd !== null ? a.cmdHd : a.hd;
-      let diff = ((tHd - a.hd + 540) % 360) - 180;
-      const turn = 12 * dt;
-      a.hd = (a.hd + Math.max(-turn, Math.min(turn, diff)) + 360) % 360;
-      // altitude toward target
+      // Movement in b-units per tick (1 b0-unit = 2 px, 1 b1-unit =
+      // 1 px; 1 grid dot = 8 b-units = 16x8 px). Engine headings are
+      // the 8 compass points; a turn steps 45° per grid dot travelled
+      // (manual: turning radius 1.5 mi). Diagonal components are
+      // normalized in b-space (engine $8A2F vector scaling).
+      const u = a.speed;
+      const q45 = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
+      const target45 = q45(a.cmdHd ?? a.hd);
+      let h45 = q45(a.hd);
+      if (target45 !== h45) {
+        a.turnAcc += u;
+        while (a.turnAcc >= 8 && target45 !== h45) {
+          a.turnAcc -= 8;
+          const cw = ((target45 - h45) % 8 + 8) % 8; // clockwise 45° steps
+          h45 = (h45 + (cw <= 4 ? 1 : -1) + 8) % 8; // shortest way; 180° -> right
+        }
+        if (target45 === h45) a.turnAcc = 0;
+      }
+      a.hd = h45 * 45;
+      const r = a.hd * Math.PI / 180;
+      a.x += Math.sin(r) * u * 2;
+      a.y -= Math.cos(r) * u;
+      // climb/descent: 1000 ft per grid dot (125 ft per b-unit)
       const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
       const dAlt = tAlt - a.alt;
-      a.alt += Math.max(-300 * dt, Math.min(300 * dt, dAlt));
-      // move
-      const r = a.hd * Math.PI / 180;
-      a.x += Math.sin(r) * a.speed * dt;
-      a.y -= Math.cos(r) * a.speed * dt;
+      a.alt += Math.max(-FT_PER_UNIT * u, Math.min(FT_PER_UNIT * u, dAlt));
       const trimNow = trimOfAlt(a.alt);
       const topNow = a.y - trimNow - 5;
       if (!a.entered && a.x + 24 >= 0 && a.x < 320 && topNow < 200 && topNow + 7 >= 0) a.entered = true;
@@ -364,10 +408,12 @@ export class KennedyRadar {
         const a = this.aircraft[i], b = this.aircraft[j];
         if (a.state === 'DONE' || b.state === 'DONE') continue;
         const ca = iconCenter(a), cb = iconCenter(b);
-        const d = Math.hypot(ca.x - cb.x, ca.y - cb.y);
+        // separation in grid dots (manual: <3 mi apart at <1000 ft apart
+        // is a conflict); 1 dot = 16 px horizontally, 8 px vertically
+        const dDots = Math.hypot((ca.x - cb.x) / 16, (ca.y - cb.y) / 8);
         const dAlt = Math.abs(a.alt - b.alt);
-        if (d < 13 && dAlt < 1000) { conflict = true; this.stats.conflictMin += dt * CLOCK_RATE / 60; }
-        if (d < 4.5 && dAlt < 500) {
+        if (dDots < 3 && dAlt < 1000) { conflict = true; this.stats.conflictMin += CLOCK_PER_TICK / 60; }
+        if (dDots < 0.4 && dAlt < 500) {
           a.state = 'DONE'; b.state = 'DONE';
           this.stats.crashes += 2; this.say('CRASH');
         }
@@ -444,11 +490,20 @@ export class KennedyRadar {
   prepareFrame(): void {
     this.work.set(this.clean);
     this.color.set(this.colorClean);
+    // station sprite pointers (screen+$3F8) cycle every 3 IRQs in the
+    // engine IRQ (T.PRG $83D7): variants base+0..3 of shapes $20/$24/
+    // $28 and the $2C-$2F blobs rotate — this is what gives the VOR
+    // marker its circle-in-circle animation frames.
+    {
+      const v = Math.floor(this.animT / (3 * 0x4295 / 985248)) % 4;
+      const ptrs = [0xFD, 0x2C + ((1 + v) & 3), 0x2C + v, 0x20 + v, 0x24 + v, 0x24 + v, 0x28 + v, 0x28 + v];
+      for (let i = 0; i < 8; i++) this.work[this.screenBase + 0x3F8 + i] = ptrs[i];
+    }
     const codes = this.stageCodes;
     codes.set(this.templateCodes);
     // clock: row 0, cols 0-7 (HH:MM:SS), yellow on blue (template color 7)
     {
-      const t = 3600 + Math.floor(this.clockSec);
+      const t = Math.floor(this.clockSec);
       const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
       const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
       const ss = String(t % 60).padStart(2, '0');
@@ -478,6 +533,9 @@ export class KennedyRadar {
       this.barValue(1, sel.orig);
       this.barValue(2, sel.dest);
       this.barValue(3, String(Math.round(sel.alt / 100) * 100));
+    } else {
+      // nothing selected: the value fields are blank (tape PNG evidence)
+      this.barValue(0, ''); this.barValue(1, ''); this.barValue(2, ''); this.barValue(3, '');
     }
     // radio message strip, row 4: message-font codes, white (color 1)
     if (this.msgT > 0 && this.msg) {
@@ -525,7 +583,7 @@ export class KennedyRadar {
   // drawn into the bitmap by prepareFrame() (labels live in the <M>.PRG
   // template codes); this snapshot mirrors the same values.
   statusBar(): { clock: string; demo: boolean; id: string; orig: string; dest: string; alt: string; msg: string } {
-    const t = 3600 + Math.floor(this.clockSec);
+    const t = Math.floor(this.clockSec);
     const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
     const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
     const ss = String(t % 60).padStart(2, '0');
@@ -552,14 +610,16 @@ export class KennedyRadar {
     // sits trim pixels above the ground position (altitude byte2).
     let cx = 0, cy = 0, cursorOn = false;
     if (sel) {
-      const cen = iconCenter(sel); // drawn glyph centre (px)
-      const centreX = cen.x;
-      const centreY = cen.y;
-      // never let the cursor fly off the top: while the glyph is still
-      // under the status bar (or off-screen) the cursor stays hidden
-      cursorOn = centreY >= 34 && centreY <= 199 && centreX >= -6 && centreX <= 326;
-      cx = centreX + 15; // rect centre col 9.5 -> +24-9.5 ~ +15
-      cy = Math.max(51, Math.min(247, centreY + 48));  // rect centre row 3 -> +51-3 = +48
+      // P.PRG sprite-0 shape is a hollow 20x7 rect at sprite-local
+      // cols 0..19, rows 0..6. Frame the 24x7 icon glyph with it:
+      // rect left = icon-left + 2, rect top = icon top (zB7).
+      // VIC sprite reg = screen px + (24, 51) (vic.ts).
+      const trim = trimOfAlt(sel.alt);
+      const zB5 = Math.round(sel.x / 2) * 2;
+      const zB7 = Math.round(sel.y) - trim - 5;
+      cursorOn = zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
+      cx = zB5 + 2 + 24;
+      cy = zB7 + 51;
     }
     out.push(cursorOn
       ? { x: cx, y: cy, on: true, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }
@@ -621,7 +681,7 @@ export class KennedyRadar {
   exitSelected(): void {
     const a = this.selected(); if (!a) return;
     a.cmdHd = (Math.atan2(160 - a.x, -(100 - a.y)) * 180 / Math.PI + 360) % 360;
-    a.cmdAlt = Math.max(a.alt, 3000);
+    a.cmdAlt = 4000; // manual: aircraft exit the area at 4000 ft
     a.destIsAirport = false;
     this.ack(a);
   }
