@@ -37,12 +37,13 @@ const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // original.  Aircraft speeds and station animation below are
 // derived separately (manual mi/min verified by trace; sprite
 // pointers cycle every 5-6 frames in the trace).
-// NOTE: the traced engine pace (2.6 real-s per game-second) made
-// the port effectively frozen in wall-clock time (spawn every
-// ~1-2 min, a JET's 45° turn step every ~40 s).  TICK_S only sets
-// the wall-clock rate — every mechanic is per-tick — so it is tuned
-// to 0.52 s for playability (deviation, tick domain unchanged).
-const TICK_S = 0.52;
+// NOTE: the traced engine pace is 2.6 real-s per game-second.
+// 0.52 was tried and feels frantic (clock races, planes streak);
+// 1.3 s — game time running at ~0.77x real time — keeps the calm
+// original feel while heading changes land within seconds thanks
+// to the halved turn radius below.  TICK_S only sets the
+// wall-clock rate; every mechanic is per-tick (deviation noted).
+const TICK_S = 1.3;
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
