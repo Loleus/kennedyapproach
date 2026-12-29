@@ -463,7 +463,7 @@ export default function App() {
             <div className="ctl-label">ALTITUDE</div>
             <div className="btn-row tight">
               <button className="btn" onClick={cmd((r) => r.altitudeSelected(-500))}>▼ 500</button>
-              {[1000, 2000, 3000, 4000].map((ft) => (
+              {[1000, 2000, 3000, 4000, 6000, 8000].map((ft) => (
                 <button key={ft} className="btn small" onClick={cmd((r) => r.setAltitudeSelected(ft))}>{ft / 1000}k</button>
               ))}
               <button className="btn" onClick={cmd((r) => r.altitudeSelected(500))}>▲ 500</button>

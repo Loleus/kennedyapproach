@@ -9,7 +9,7 @@ import type { VicRegs, SpriteReg } from './vic';
 
 export { RADARS };
 
-const SPAWN_INTERVAL = [60, 45, 34, 25, 18];
+const SPAWN_INTERVAL = [30, 22, 16, 12, 9];
 const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
@@ -45,6 +45,18 @@ const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
 // Type -> sprite size group (original record byte11): 0 large, 1 medium,
 // 2 small. Heading bucket byte3 has math angle (b3-4)*45deg (b3=4: east).
 const TYPE_GRP: Record<string, number> = { LIGHT: 2, PROP: 1, JET: 1, CONCORDE: 0 };
+// Airway corridors (px) recovered from the original record dumps
+// (ka_demo1 WAS: verticals x=72/216, horizontals y=84/156;
+// ka_atlanta1 ATL: x=88/184/232, tape ATL: y=100; ka_offer2 FTW: y=132;
+// ka_offer3 DEN: x=152). Aircraft fly straight along corridors.
+// Cruise altitude by type (record byte2 in hundreds of ft; jets 80=8000ft).
+const CORRIDORS: Record<string, { v: number[]; h: number[] }> = {
+  ATL: { v: [88, 184, 232], h: [100] },
+  FTW: { v: [], h: [132] },
+  DEN: { v: [152], h: [] },
+  DCA: { v: [72, 216], h: [84, 156] },
+};
+const SPAWN_ALT: Record<string, number> = { LIGHT: 2500, PROP: 5000, JET: 8000, CONCORDE: 8000 };
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -103,38 +115,48 @@ export class KennedyRadar {
     this.entryPoints = (ICON_RECTS[airport.code] ?? []).map(([x0, y0, x1, y1]) => ({
       x: ((x0 + x1) / 2) * 8 + 4, y: ((y0 + y1) / 2) * 8 + 4,
     }));
-    for (let i = 0; i < 3; i++) this.spawn();
+    for (let i = 0; i < MAX_AC[skill - 1]; i++) this.spawn(true); // scope opens with traffic enroute, as in the original
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
 
-  spawn(): void {
+  spawn(atStart = false): void {
     if (this.aircraft.length >= MAX_AC[this.skill - 1]) return;
     const ap = this.airport.airport;
-    // Aircraft enter at a map entry point and fly straight in toward
-    // the airport (75%) or straight out of the sector (25%).
-    let ep = this.entryPoints[(Math.random() * this.entryPoints.length) | 0];
-    if (!ep) ep = { x: ap.x, y: ap.y };
-    for (let tries = 0; tries < 4; tries++) {
-      if (!this.aircraft.some(a => Math.hypot(a.x - ep.x, a.y - ep.y) < 26)) break;
-      ep = this.entryPoints[(Math.random() * this.entryPoints.length) | 0] ?? ep;
+    // Generator from the original dumps: aircraft appear at corridor
+    // ends (or map entry points) and fly straight along the airway at
+    // cruise altitude; they leave at the far end or land when vectored.
+    const cor = CORRIDORS[this.airport.code] ?? { v: [], h: [] };
+    const specs: { x: number; y: number; hd: number }[] = [];
+    for (const x of cor.v) { specs.push({ x, y: 44, hd: 180 }); specs.push({ x, y: 188, hd: 0 }); }
+    for (const y of cor.h) { specs.push({ x: 12, y, hd: 90 }); specs.push({ x: 308, y, hd: 270 }); }
+    for (const ep of this.entryPoints) {
+      const toAp = (Math.atan2(ap.x - ep.x, -(ap.y - ep.y)) * 180 / Math.PI + 360) % 360;
+      specs.push({ x: ep.x, y: ep.y, hd: toAp });
+      specs.push({ x: ep.x, y: ep.y, hd: (toAp + 180) % 360 });
     }
-    const inbound = Math.random() < 0.75;
-    const toAp = (Math.atan2(ap.x - ep.x, -(ap.y - ep.y)) * 180 / Math.PI + 360) % 360;
-    const hd = ((inbound ? toAp : toAp + 180) + (Math.random() * 12 - 6) + 360) % 360;
-    const r = hd * Math.PI / 180;
-    const back = Math.random() * 12 + (this.aircraft.some(a => Math.hypot(a.x - ep.x, a.y - ep.y) < 26) ? 34 : 0); // appear just before the entry point, fly through it
-    const x = ep.x - Math.sin(r) * back;
-    const y = ep.y + Math.cos(r) * back;
+    if (!specs.length) return;
+    const spec = specs[(Math.random() * specs.length) | 0];
+    const r = spec.hd * Math.PI / 180;
+    let x = spec.x, y = spec.y;
+    if (atStart) {
+      const t = 16 + Math.random() * 110; // already enroute when the scope opens
+      x += Math.sin(r) * t; y -= Math.cos(r) * t;
+    } else {
+      const back = Math.random() * 10;
+      x -= Math.sin(r) * back; y += Math.cos(r) * back;
+    }
     const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
     const type = types[(Math.random() * types.length) | 0];
     const cs = AIRLINES[(Math.random() * AIRLINES.length) | 0] + String(100 + ((Math.random() * 900) | 0));
+    const destIsAirport = Math.random() < 0.45;
     this.aircraft.push({
       id: this.nextId++, callsign: cs,
       orig: ORIGS[(Math.random() * ORIGS.length) | 0],
-      destIsAirport: inbound, x, y, hd,
-      alt: 3000 + 500 * ((Math.random() * 5) | 0),
-      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null, state: inbound ? 'INBOUND' : 'OUTBOUND',
+      destIsAirport, x, y, hd: spec.hd,
+      alt: SPAWN_ALT[type] ?? 8000,
+      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null,
+      state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
     });
   }
 
@@ -167,7 +189,7 @@ export class KennedyRadar {
       // altitude toward target
       const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
       const dAlt = tAlt - a.alt;
-      a.alt += Math.max(-90 * dt, Math.min(90 * dt, dAlt));
+      a.alt += Math.max(-300 * dt, Math.min(300 * dt, dAlt));
       // move
       const r = a.hd * Math.PI / 180;
       a.x += Math.sin(r) * a.speed * dt;
@@ -374,12 +396,12 @@ export class KennedyRadar {
   }
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
-    a.cmdAlt = Math.max(0, Math.min(6000, (a.cmdAlt ?? a.alt) + deltaFt));
+    a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
     this.say('ROGER');
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
-    a.cmdAlt = Math.max(0, Math.min(6000, ft));
+    a.cmdAlt = Math.max(0, Math.min(9500, ft));
     this.say('ROGER');
   }
   landSelected(): void {
