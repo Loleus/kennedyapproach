@@ -241,9 +241,20 @@ export class KennedyRadar {
         const base = bmp + ((yy >> 3) * 320) + (yy & 7) + Math.floor(zB5 / 8) * 8;
         for (let i = 0; i <= width; i++) {
           const o = base + i * 8;
-          if (o < bmp || o >= bmp + 0x2000) continue;
-          const bg = this.work[o];
-          this.work[o] = (((b1[i] ^ bg) & b2[i]) ^ bg) & 0xff;
+          if (o >= bmp && o < bmp + 0x2000) {
+            const bg = this.work[o];
+            let nv = (((b1[i] ^ bg) & b2[i]) ^ bg) & 0xff;
+            // Single-colour ink like the original: stamped pixels are
+            // pairs 01/10 rendering with the cell's hi/lo nibbles; on the
+            // original uniform 0xF1 cells both are near-white. Map
+            // pair10 -> pair01 on mask-replaced pixels so the glyph is
+            // one solid hi-nibble colour everywhere.
+            const m = b2[i];
+            const repl = (m & 0xaa) | ((m & 0x55) << 1);
+            const p2 = (nv & 0xaa) & ~((nv & 0x55) << 1) & repl;
+            nv = (nv & ~p2) | (p2 >> 1);
+            this.work[o] = nv;
+          }
         }
       }
       p += 2 * width;
@@ -252,7 +263,7 @@ export class KennedyRadar {
 
   fillCell(cx: number, cy: number, loNibble: number, colorVal: number): void {
     const cell = cy * 40 + cx;
-    this.work[this.screenBase + cell] = loNibble & 15;
+    this.work[this.screenBase + cell] = 0xf0 | (loNibble & 15); // hi=F: pair01 stays light (orig. status rows are 0xF4)
     this.color[cell] = colorVal;
     for (let r = 0; r < 8; r++) this.work[this.bmpBase + cell * 8 + r] = 0xAA; // pair 10
   }
