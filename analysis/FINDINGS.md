@@ -191,12 +191,18 @@ Gramatyka strumienia (zweryfikowana bajt-w-bajt na sprzęcie):
   tokeny `[esc][cnt][val]` (run cnt×val, cnt=0→257 obcinane na końcu strony),
   inaczej bajt dosłowny. Bajty $FF w danych są zwykłymi literałami.
 - Przed główną pętlą loader pobiera 47 bajtów cienia VIC ($D000,Y).
-- Reguła wyboru trybu strony w bloku PAGE ($FF/$DF/$97) nadal nie jest
-  odtworzona analitycznie — empiryczne tryby dla wszystkich 254 stron:
-  `analysis/memory/ka_tape1/tape_modes.bin`. Rekonstrukcja: beam-search
-  punktowany regionami dyskowymi + segmenty DFS exact-match + stitching
-  (`tools/tape_stitch.py`) z przypiętymi końcami strumienia, punktowany
-  RAM-em bootu taśmy. Wynik: `analysis/memory/ka_tape1/tape_image.bin`
+- Reguła wyboru trybu strony w bloku PAGE ($008E) — rozwiązana: `ASL $DF`
+  (init $02); gdy bit7 wypadnie (co 8 stron, pierwszy raz strona 6):
+  `ROL $DF` + `DEC $97`. Ale zp $97 to ten sam bajt co operand instrukcji
+  `LSR $FF` pod $0096 — `DEC $97` dekrementuje operand, więc wskaźnik
+  kolejki trybów schodzi w dół strony zerowej: $FF,$FE,$FD,… (bajty kolejki
+  leżą w ogonie bloku dekompresora, zp $E0-$FF). Bit0 kolejkowego bajtu:
+  0=LIT, 1=RAW. Wierny symulator (`tools/tape_unpack.py`, naprawiony)
+  odtwarza wszystkie 254 strony i zużywa strumień co do bajta (47432);
+  empiryczne tryby: `analysis/memory/ka_tape1/tape_modes.bin`.
+  (Droga empiryczna — beam-search + DFS + stitching `tools/tape_stitch.py`
+  punktowany RAM-em bootu — dała ten sam obraz niezależnie.)
+  Wynik: `analysis/memory/ka_tape1/tape_image.bin`
   (md5 `150cdf75e6e1fc7983205af68f25a1ef`) = RAM bootu taśmy poza 703 bajtami
   modyfikowanymi w runtime (rysowanie radaru w szablonach $6000/$E000,
   zmienne SVAR/rekordy, bufory głowy $0200).
