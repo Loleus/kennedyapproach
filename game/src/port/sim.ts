@@ -4,7 +4,7 @@
 // UI (windows/buttons) lives in App.tsx; this module is pure logic +
 // per-frame bitmap preparation (HUD data block drawn into the bitmap).
 
-import { RADARS, OPTIONS, GLYPH, type RadarAirport } from './assets';
+import { RADARS, OPTIONS, GLYPH, ICON_TABLE, ICON_THIRD, ICON_TRAIL, type RadarAirport } from './assets';
 import type { VicRegs, SpriteReg } from './vic';
 
 export { RADARS };
@@ -37,14 +37,14 @@ const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
   DCA: [[28, 7, 30, 10, -6], [21, 16, 26, 19, -6], [28, 21, 29, 24, -6]],
 };
 
-// Aircraft are drawn INTO the bitmap as plane icons (pair3 pixels) using
-// the pattern extracted from the VC64 demo dump, rotated by heading.
-// Sprites 1-7 are static radar stations.
-const TYPE_COLOR: Record<string, number> = { LIGHT: 13, PROP: 3, JET: 7, CONCORDE: 1 };
-// Original icon pattern extracted from the VC64 demo dump bitmap
-// (ka_demo1 ram_05: pair3 pixels with color 7, NE heading; coords rel. center).
-const ICON_PTS: [number, number][] = [[6,-4],[5,-3],[6,-3],[-4,-2],[-3,-2],[-2,-2],[0,-2],[1,-2],[2,-2],[4,-2],[5,-2],[-5,-1],[-1,-1],[3,-1],[4,-1],[-6,0],[-2,0],[2,0],[3,0],[-3,1],[-2,1],[1,1],[2,1],[-4,2],[-3,2],[0,2],[1,2],[-5,3],[-4,3],[-1,3],[0,3],[-6,4],[-5,4],[-1,4]];
-const ICON_NOSE = Math.atan2(-4, 6); // source icon nose angle (NE)
+// Aircraft are drawn INTO the bitmap with the original engine's own
+// blitter (K.asm $8F84): table icon (3x7 cells) + altitude shadow trail
+// ($9108) + per-slot detail blit ($9145), using pattern data recovered
+// from the PRG files (see ICON_TABLE in assets.ts). Sprites 1-7 are
+// static radar stations; sprite 0 is the selection cursor.
+// Type -> sprite size group (original record byte11): 0 large, 1 medium,
+// 2 small. Heading bucket byte3 has math angle (b3-4)*45deg (b3=4: east).
+const TYPE_GRP: Record<string, number> = { LIGHT: 2, PROP: 1, JET: 1, CONCORDE: 0 };
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -214,6 +214,42 @@ export class KennedyRadar {
     this.work[idx] = (this.work[idx] & ~(3 << sh)) | (pair << sh);
   }
 
+  // Faithful port of the $8F84 blitter (K.asm) plus its $9108/$9145
+  // callers: per row, copy width data bytes + width mask bytes, shift
+  // both right by (zB5 & 6) across 4 bytes, then per column
+  // dst = ((dst ^ data) & mask) ^ dst (columns stride 8 bitmap bytes).
+  // zB5/zB7 are the icon origin in pixels (zB5 even, as in record math).
+  stampIcon(pat: ArrayLike<number>, off: number, zB5: number, zB7: number, rows: number, width: number): void {
+    const bmp = this.bmpBase;
+    let p = off;
+    for (let r = 0; r < rows; r++) {
+      const yy = zB7 + r;
+      const b1 = [0, 0, 0, 0], b2 = [0, 0, 0, 0];
+      for (let i = 0; i < width; i++) { b1[i] = pat[p + i]; b2[i] = pat[p + width + i]; }
+      const sh = zB5 & 6;
+      for (let s = 0; s < sh; s++) {
+        for (const buf of [b1, b2]) {
+          let carry = 0;
+          for (let i = 0; i < 4; i++) {
+            const nc = buf[i] & 1;
+            buf[i] = ((buf[i] >> 1) | (carry << 7)) & 0xff;
+            carry = nc;
+          }
+        }
+      }
+      if (yy >= 0 && yy < 200) {
+        const base = bmp + ((yy >> 3) * 320) + (yy & 7) + Math.floor(zB5 / 8) * 8;
+        for (let i = 0; i <= width; i++) {
+          const o = base + i * 8;
+          if (o < bmp || o >= bmp + 0x2000) continue;
+          const bg = this.work[o];
+          this.work[o] = (((b1[i] ^ bg) & b2[i]) ^ bg) & 0xff;
+        }
+      }
+      p += 2 * width;
+    }
+  }
+
   fillCell(cx: number, cy: number, loNibble: number, colorVal: number): void {
     const cell = cy * 40 + cx;
     this.work[this.screenBase + cell] = loNibble & 15;
@@ -250,19 +286,26 @@ export class KennedyRadar {
     // multicolor bitmap (2px pairs). The purple bar rows stay as backdrop.
     // aircraft icons drawn into the bitmap (original engine behaviour);
     // sprite ptrs stay as dumped (0 = cursor, 1-7 = radar stations)
-    for (const a of this.aircraft) {
-      const col = TYPE_COLOR[a.type] ?? 7;
-      const ax = Math.round(a.x), ay = Math.round(a.y);
-      // forward-rotate the extracted NE icon so its nose points along heading
-      const th = (a.hd - 90) * Math.PI / 180 - ICON_NOSE;
-      const cos = Math.cos(th), sin = Math.sin(th);
-      for (const [dx, dy] of ICON_PTS) {
-        const px = ax + Math.round(dx * cos - dy * sin);
-        const py = ay + Math.round(dx * sin + dy * cos);
-        if (px < 0 || px >= 320 || py < 32 || py >= 200) continue;
-        this.setPair(px, py, 3);
-        this.color[(py >> 3) * 40 + (px >> 3)] = col;
+    for (let ai = 0; ai < this.aircraft.length; ai++) {
+      const a = this.aircraft[ai];
+      const grp = TYPE_GRP[a.type] ?? 1;
+      // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
+      const b3 = (((Math.round((270 - a.hd) / 45)) % 8) + 8) % 8;
+      // altitude byte (original byte2, hundreds of ft): trim lifts the icon
+      // and lengths the shadow trail below it ($9108 blit).
+      const b2 = Math.max(0, Math.min(255, Math.round(a.alt / 100)));
+      const trim = (b2 >> 3) + (b2 >> 4);
+      const zB5 = Math.round(a.x / 2) * 2 - 6;
+      const zB7 = Math.round(a.y) - 3 - trim;
+      this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
+      if (trim >= 2) {
+        const rows = trim - 1;
+        const pat = new Uint8Array(rows * 2);
+        const phase = (((28 - 2 * rows) % 6) + 6) % 6; // sled ptr $902D-2*rows, $9011 period 6
+        for (let i = 0; i < pat.length; i++) pat[i] = ICON_TRAIL[(phase + i) % 6];
+        this.stampIcon(pat, 0, zB5 + 8, zB7 + 7, rows, 1);
       }
+      this.stampIcon(ICON_THIRD, (ai % 26) * 10, zB5 + 4, zB7 + 8, 5, 1);
     }
   }
 
