@@ -19,7 +19,11 @@ import boardData from './board_data.json';
 export { RADARS };
 
 const SPAWN_INTERVAL = [30, 22, 16, 12, 9];
-const MAX_AC = [4, 5, 6, 7, 7]; // 7 blip sprites + 1 cursor sprite
+// Concurrent-aircraft caps per skill.  NOTE: the original spawn
+// generator lives in the undecoded W.PRG VM script, so counts are
+// port tuning, not traced values; skill 1 (training) is kept
+// sparse — at most 2 aircraft on scope at once.
+const MAX_AC = [2, 4, 6, 7, 7];
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // Aircraft enter/exit through the gates PRINTED on the current board
 // (city labels at the corridor ends — routes.ts, extracted from
@@ -49,6 +53,7 @@ export interface Aircraft {
   // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/62.5.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
   cmdHd: number | null; cmdAlt: number | null; state: string;
+  cmdTurnDir: number; // stick side for exact-180 orders (+1 right / -1 left / 0 default)
   entered: boolean; // true once any part of the icon has been on screen
   turnAcc: number; // b-units travelled toward the next 45° turn step
   // corridor flight: ROUTE follows the printed airway waypoints
@@ -287,7 +292,7 @@ export class KennedyRadar {
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
 
   spawn(): void {
-    const cap = this.demo ? 10 : MAX_AC[this.skill - 1]; // demo ram_02 shows 8 concurrent
+    const cap = this.demo ? 8 : MAX_AC[this.skill - 1]; // demo ram_02 shows 8 concurrent
     if (this.aircraft.length >= cap) return;
     const board = BOARD_ROUTES[this.airport.code];
     if (!board || !board.gates.length) return;
@@ -461,7 +466,7 @@ export class KennedyRadar {
       dest: destIsAirport ? this.airport.code : gate.label,
       destIsAirport, x, y, hd: hdInit,
       alt: spawnAlt,
-      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt,
+      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt, cmdTurnDir: 0,
       state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
@@ -538,32 +543,40 @@ export class KennedyRadar {
   // deflection orders altitude from the press-point base; full-down
   // to order 0 on an inbound engages landing guidance once (latched).
   integrateStick(): void {
-    if (this.fireBaseHd === null || this.fireBaseAlt === null || this.landLatch) return;
+    if (this.fireBaseHd === null || this.fireBaseAlt === null) return;
     const sa = this.selected();
     // ground taxi states after landing are excluded; taxi-out /
     // takeoff accept the orders (they apply once airborne)
     if (!sa || sa.state === 'ROLLOUT' || sa.state === 'TAXI' || sa.state === 'DONE') return;
-    // ±3 steps max: a ±180° target is ambiguous (engine turns
-    // right), which would circle the wrong way on full stick
-    // dead zone: pressing the aircraft and holding still must not
-    // issue orders from a couple of px of press offset
+    // Heading order anchored at the PRESS: cmdHd = fireBaseHd +
+    // steps*45 stays FIXED while the stick is held, so the arrow
+    // points at the ordered heading and the aircraft settles on
+    // it.  (The previous bounded-lead target recomputed from the
+    // CURRENT heading every call: it receded as the plane turned,
+    // circling forever on any deflection — headings could not be
+    // selected at all.)  ±4 steps = every heading selectable in
+    // one press; cmdTurnDir remembers the stick side for exact
+    // 180° orders (engine shortest-way alone would go right).
+    // Dead zone: pressing and holding still must not issue orders
+    // from a couple of px of press offset.
     const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
-    const steps = Math.max(-3, Math.min(3, Math.round(effDx / 8)));
+    const steps = Math.max(-4, Math.min(4, Math.round(effDx / 8)));
     if (steps !== 0) {
       sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
-      // bounded lead ahead of the CURRENT heading: the target never
-      // races away faster than the aircraft can turn (an accumulating
-      // target aliases against the per-tick turn limit and flips the
-      // turn direction), so a held deflection circles smoothly
-      sa.cmdHd = (((sa.hd + steps * 45) % 360) + 360) % 360;
+      sa.cmdHd = (((this.fireBaseHd + steps * 45) % 360) + 360) % 360;
+      sa.cmdTurnDir = steps > 0 ? 1 : -1;
     }
     const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
     const dAltSt = Math.max(-19, Math.min(19, Math.round(-effDy / 8))) * 500;
     if (dAltSt !== 0) sa.landing = false;
     sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
+    // Reaching zero on an inbound engages landing guidance; any
+    // later vertical deflection cancels it again (dAltSt block
+    // above) — the Y axis must stay responsive for the whole hold
+    // (the old landLatch froze integration after the first touch
+    // of full-down, so altitude could no longer be set at all).
     if (sa.cmdAlt === 0 && sa.destIsAirport) {
       this.maybeLandAtZero(sa);
-      if (sa.landing) this.landLatch = true;
     }
   }
 
@@ -681,23 +694,41 @@ export class KennedyRadar {
         const d = Math.hypot(agx - gx, agy - gy);
         const axisDir = RWY_HD(ap); // one-way: always the same final
         const r = axisDir * Math.PI / 180;
-        const fx = agx - Math.sin(r) * 38, fy = agy + Math.cos(r) * 38; // fix before threshold
-        // steer to the fix until inside the final gate: past the
-        // fix along the axis (window to just beyond the field),
-        // close to the centreline, and roughly facing the runway
-        // direction.  (A plain distance-to-centre switch oscillates
-        // now that the fix is always on the same side.)
+        const fx = agx - Math.sin(r) * 90, fy = agy + Math.cos(r) * 90; // fix before threshold (long final: homing needs room to converge the lateral offset with 45°-quantized headings)
+        // Autoland steering: fly to the fix, then home on a
+        // carrot point on the centreline ahead of the aircraft
+        // (clamped at the touchdown aim).  Headings are quantized
+        // to 45° and turn lag is ~15 ticks/step, so a far carrot
+        // leaves a constant lateral offset (bearing rounds to the
+        // axis heading) while bang-bang step correction oscillates
+        // ±10 px; homing on a near carrot converges the offset
+        // through the touchdown aim point.
+        // Descent to zero is gated on centreline + exact runway
+        // heading + close to the field, so the aircraft touches
+        // down ON the strip; once committed (LANDING state) there
+        // is no go-around — missing the strip at ground level is
+        // a crash (verdict below).
         const dirX = Math.sin(r), dirY = -Math.cos(r);
-        const alongFix = (gx - fx) * dirX + (gy - fy) * dirY;
+        const alongC = (gx - agx) * dirX + (gy - agy) * dirY; // + past centre along rollout
         const lat = (gx - agx) * (-dirY) + (gy - agy) * dirX;
+        const alongFix = alongC + 90;
         const hdDiff = Math.abs(((a.hd - axisDir + 540) % 360) - 180);
-        const onFinal = alongFix >= -6 && alongFix <= 46 && Math.abs(lat) < 20 && hdDiff < 90;
-        a.cmdHd = onFinal ? axisDir
-          : (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
-        // descent profile: only descend to touchdown on the final
-        // gate, aligned — otherwise hold at 500/1500 and manoeuvre
-        // to the fix (no more ground hits off-axis)
-        a.cmdAlt = onFinal && hdDiff < 45 && d < 26 ? 0 : d <= 55 ? 500 : 1500;
+        const inWindow = alongFix >= -6 && alongC <= 20 && Math.abs(lat) < 24 && hdDiff < 90;
+        if (inWindow) {
+          // homing carrot on the centreline, 30 px ahead of the
+          // aircraft's projection, clamped at the touchdown aim
+          const ahead = Math.min(alongC + 16, 8);
+          const ax = agx + dirX * ahead, ay = agy + dirY * ahead;
+          a.cmdHd = (Math.atan2(ax - gx, -(ay - gy)) * 180 / Math.PI + 360) % 360;
+        } else {
+          a.cmdHd = (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
+        }
+        a.cmdTurnDir = 0;
+        // predicted touchdown along-track: descent from the
+        // current altitude travels ~alt/62.5 px along the heading
+        // (+1 px for tick rounding during heading transitions)
+        a.cmdAlt = inWindow && Math.abs(lat) <= 4 && hdDiff < 23 && d < 26 &&
+          alongC + a.alt / 62.5 + 1 <= (STRIP_HALF[this.airport.code] ?? 20) + 3 ? 0 : d <= 55 ? 500 : 1500;
       }
       let topNow = a.y - 5;
       if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
@@ -757,9 +788,9 @@ export class KennedyRadar {
         while (a.turnAcc >= 8 && target45 !== h45) {
           a.turnAcc -= 8;
           const cw = ((target45 - h45) % 8 + 8) % 8; // clockwise 45° steps
-          h45 = (h45 + (cw <= 4 ? 1 : -1) + 8) % 8; // shortest way; 180° -> right
+          h45 = (h45 + (cw < 4 ? 1 : cw > 4 ? -1 : (a.cmdTurnDir < 0 ? -1 : 1)) + 8) % 8; // shortest way; exact 180° follows the order's side (default right)
         }
-        if (target45 === h45) a.turnAcc = 0;
+        if (target45 === h45) { a.turnAcc = 0; a.cmdTurnDir = 0; }
       }
       a.hd = h45 * 45;
       const r = a.hd * Math.PI / 180;
@@ -779,25 +810,32 @@ export class KennedyRadar {
       const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y) - a.y);
       const rwyHd = RWY_HD(ap);
       const dirDiff = Math.abs(((a.hd - rwyHd + 540) % 360) - 180);
-      if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && dirDiff < 60) {
+      const rr = rwyHd * Math.PI / 180;
+      const alongC = ((a.x + 12) - ap.x) * Math.sin(rr) + (a.y - ap.y) * (-Math.cos(rr));
+      const latC = ((a.x + 12) - ap.x) * Math.cos(rr) + (a.y - ap.y) * Math.sin(rr);
+      // Touchdown verdict geometry: ON the strip means inside the
+      // strip rectangle (measured half-length + 3 px, within 4 px
+      // of the centreline) AND aligned exactly with the one-way
+      // runway direction.  Anything else at ground level is a
+      // crash — no sideways (45°-off) landings, no touchdowns
+      // 30 px beside the strip, no endless re-tries: a committed
+      // LANDING descends to the verdict.  (The old code accepted
+      // d<30 px in ANY direction and looped go-arounds until the
+      // plane eventually landed, often sideways.)
+      const onStrip = a.destIsAirport &&
+        Math.abs(alongC) <= (STRIP_HALF[this.airport.code] ?? 20) + 3 &&
+        Math.abs(latC) <= 4 && dirDiff < 23;
+      if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && dirDiff < 23 && Math.abs(latC) <= 4 &&
+          alongC + a.alt / 62.5 + 1 <= (STRIP_HALF[this.airport.code] ?? 20) + 3) {
+        // on final geometry (centreline, runway heading): the
+        // aircraft lands itself from here.  Descending out of the
+        // hold reaches this via guidance (maybeLandAtZero), which
+        // first steers it onto the centreline.
         a.state = 'LANDING'; a.cmdAlt = 0;
-        a.cmdHd = rwyHd;
-      } else if (a.state === 'INBOUND' && a.holding && a.cmdAlt === 0 && a.alt <= 1500 && dirDiff < 90) {
-        // descending to zero out of the holding pattern: capture
-        // the final approach (the oval is centred on the field fix,
-        // so the aircraft is already in the landing geometry; from
-        // here the sequence runs alt -> 0 -> touchdown)
-        a.state = 'LANDING'; a.cmdAlt = 0;
-        a.cmdHd = rwyHd;
-      }
-      if (a.state === 'LANDING' && dGroundAp > 42 && a.alt > 300) {
-        // missed the touchdown zone: go around and re-fly the
-        // approach (guidance re-engages via `landing`) instead of
-        // descending into the ground past the field
-        a.state = 'INBOUND'; a.cmdAlt = 1500; a.landing = true;
+        a.cmdHd = rwyHd; a.cmdTurnDir = 0;
       }
       if (a.state === 'LANDING' && a.alt <= 0) {
-        if (dGroundAp <= 30) {
+        if (onStrip) {
           // touchdown: roll out down the runway, then taxi clear
           // (the aircraft stays on the ground after landing; the
           // flight completion counts when it taxis off)
@@ -809,7 +847,7 @@ export class KennedyRadar {
       } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) {
-          if (a.destIsAirport && dGroundAp < 30 && dirDiff < 60) {
+          if (onStrip) {
             // reached zero over the field aligned (end of the
             // deflection-down sequence): touchdown, as from LANDING
             a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
@@ -1246,14 +1284,20 @@ export class KennedyRadar {
     const d = Math.hypot(agx - gx, agy - gy);
     const axisDir = RWY_HD(ap); // one-way runway direction
     const r = axisDir * Math.PI / 180;
-    const fx = agx - Math.sin(r) * 38, fy = agy + Math.cos(r) * 38; // fix before threshold
+    const fx = agx - Math.sin(r) * 90, fy = agy + Math.cos(r) * 90; // fix before threshold (see guidance)
     const dirX = Math.sin(r), dirY = -Math.cos(r);
-    const alongFix = (gx - fx) * dirX + (gy - fy) * dirY;
+    const alongC = (gx - agx) * dirX + (gy - agy) * dirY;
     const lat = (gx - agx) * (-dirY) + (gy - agy) * dirX;
     const hdDiff = Math.abs(((a.hd - axisDir + 540) % 360) - 180);
-    const onFinal = alongFix >= -6 && alongFix <= 46 && Math.abs(lat) < 20 && hdDiff < 90;
-    a.cmdHd = onFinal ? axisDir
-      : (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
+    const inWindow = alongC + 90 >= -6 && alongC <= 20 && Math.abs(lat) < 24 && hdDiff < 90;
+    if (inWindow) {
+      const ahead = Math.min(alongC + 16, 8);
+      const ax = agx + dirX * ahead, ay = agy + dirY * ahead;
+      a.cmdHd = (Math.atan2(ax - gx, -(ay - gy)) * 180 / Math.PI + 360) % 360;
+    } else {
+      a.cmdHd = (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
+    }
+    a.cmdTurnDir = 0;
     a.cmdAlt = d < 26 ? 0 : d <= 55 ? 500 : 1500;
     this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
   }
