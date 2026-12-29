@@ -4,7 +4,7 @@
 // UI (windows/buttons) lives in App.tsx; this module is pure logic +
 // per-frame bitmap preparation (HUD data block drawn into the bitmap).
 
-import { RADARS, OPTIONS, GLYPH, ICON_TABLE, ICON_THIRD, ICON_TRAIL, type RadarAirport } from './assets';
+import { RADARS, OPTIONS, GLYPH, ICON_TABLE, ICON_MTAIL, ICON_TRAIL, type RadarAirport } from './assets';
 import type { VicRegs, SpriteReg } from './vic';
 
 export { RADARS };
@@ -17,7 +17,7 @@ const CLOCK_RATE = 1; // game clock runs in real time
 
 // ---------------- radar ----------------
 export interface Aircraft {
-  id: number; callsign: string; orig: string; destIsAirport: boolean;
+  id: number; slot: number; callsign: string; orig: string; destIsAirport: boolean;
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
   cmdHd: number | null; cmdAlt: number | null; state: string;
 }
@@ -36,6 +36,9 @@ const ICON_RECTS: Record<string, [number, number, number, number, number][]> = {
   DEN: [[19, 17, 21, 20, -6], [19, 5, 21, 7, -6]],
   DCA: [[28, 7, 30, 10, -6], [21, 16, 26, 19, -6], [28, 21, 29, 24, -6]],
 };
+
+// Full M.PRG icon area ($5992..$5EFC): main entries 0-32 + $9145 detail patterns.
+const ICON_AREA = new Uint8Array([...ICON_TABLE, ...ICON_MTAIL]);
 
 // Aircraft are drawn INTO the bitmap with the original engine's own
 // blitter (K.asm $8F84): table icon (3x7 cells) + altitude shadow trail
@@ -109,13 +112,21 @@ export class KennedyRadar {
         }
       }
     }
-    for (let i = 0; i < MAX_AC[skill - 1]; i++) this.spawn(true); // scope opens with traffic enroute, as in the original
+    // Original init (dumps): the scope opens EMPTY. Aircraft records are
+    // pre-staged inactive at the corridor ends and the generator
+    // activates them one by one at the skill interval — nothing is
+    // enroute at t=0 (ATL/DFW/DEN/WAS first frames show 1-3 aircraft
+    // only after the generator has run; demo attract has 8 after minutes).
+    this.spawnT = SPAWN_INTERVAL[skill - 1];
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
 
-  spawn(atStart = false): void {
-    if (this.aircraft.length >= MAX_AC[this.skill - 1]) return;
+  spawn(): void {
+    const cap = this.demo ? 10 : MAX_AC[this.skill - 1]; // demo ram_02 shows 8 concurrent
+    if (this.aircraft.length >= cap) return;
+    const used = new Set(this.aircraft.map(a => a.slot));
+    let slot = 0; while (used.has(slot)) slot++; // lowest free record slot (0..25)
     // Generator from the original dumps: aircraft appear at corridor
     // ends (or map entry points) and fly straight along the airway at
     // cruise altitude; they leave at the far end or land when vectored.
@@ -129,19 +140,17 @@ export class KennedyRadar {
     const spec = specs[(Math.random() * specs.length) | 0];
     const r = spec.hd * Math.PI / 180;
     let x = spec.x, y = spec.y;
-    if (atStart) {
-      const t = 16 + Math.random() * 110; // already enroute when the scope opens
-      x += Math.sin(r) * t; y -= Math.cos(r) * t;
-    } else {
-      const back = Math.random() * 10;
-      x -= Math.sin(r) * back; y += Math.cos(r) * back;
-    }
+    // Enter from just beyond the edge (behind the status bar for the
+    // top entries) and fly in — the glyph emerges gradually, as in the
+    // original (pre-staged records activate at the corridor ends).
+    const back = Math.random() * 10;
+    x -= Math.sin(r) * back; y += Math.cos(r) * back;
     const types = ['LIGHT', 'PROP', 'JET', 'CONCORDE'];
     const type = types[(Math.random() * types.length) | 0];
     const cs = AIRLINES[(Math.random() * AIRLINES.length) | 0] + String(100 + ((Math.random() * 900) | 0));
     const destIsAirport = Math.random() < 0.45;
     this.aircraft.push({
-      id: this.nextId++, callsign: cs,
+      id: this.nextId++, slot, callsign: cs,
       orig: ORIGS[(Math.random() * ORIGS.length) | 0],
       destIsAirport, x, y, hd: spec.hd,
       alt: SPAWN_ALT[type] ?? 8000,
@@ -225,7 +234,7 @@ export class KennedyRadar {
       }
       // leaving the sector (fully off-screen only: aircraft cross the
       // top status rows and exit at the edges — never vanish mid-map)
-      if (a.x < -18 || a.x > 338 || a.y < -14 || a.y > 214) {
+      if (a.x < -30 || a.x > 350 || a.y < -14 || a.y > 230) {
         if (a.state === 'INBOUND') this.stats.delayMin += 2;
         a.state = 'DONE';
       }
@@ -349,7 +358,12 @@ export class KennedyRadar {
         for (let i = 0; i < pat.length; i++) pat[i] = ICON_TRAIL[(phase + i) % 6];
         this.stampIcon(pat, 0, zB5 + 8, zB7 + 7, rows, 1);
       }
-      this.stampIcon(ICON_THIRD, (ai % 26) * 10, zB5 + 4, zB7 + 8, 5, 1);
+      // $9145 detail mark: pattern index is slot-1 (slot for selected)
+      const thirdIdx = a.id === this.selectedId ? a.slot : a.slot - 1;
+      const thirdOff = 1120 + thirdIdx * 10; // $5DFC area in ICON_AREA coords
+      if (thirdOff >= 0 && thirdOff + 10 <= ICON_AREA.length) {
+        this.stampIcon(ICON_AREA, thirdOff, zB5 + 4, zB7 + 8, 5, 1);
+      }
     }
   }
 
