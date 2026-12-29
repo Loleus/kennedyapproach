@@ -220,13 +220,10 @@ export class KennedyRadar {
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
     // Original init (dumps): the scope opens EMPTY and the generator
-    // activates aircraft within the first seconds of a shift (dump
-    // traces: stamps within ~2 game-seconds, 1-3 aircraft enroute
-    // almost immediately) — the port pre-runs that generator start:
-    // a few aircraft already enroute from the gates (demo: 6), then
-    // the regular skill-interval cadence (next spawn after 2 ticks).
-    const prefill = demo ? 6 : Math.min(3, MAX_AC[skill - 1]);
-    for (let i = 0; i < 80 && this.aircraft.length < prefill; i++) this.spawn();
+    // activates the first aircraft within ~2 ticks (dump traces:
+    // record stamps within ~2 game-seconds of shift start), then
+    // follows the regular skill-interval cadence — planes enter at
+    // the printed gates one at a time, exactly like the original.
     this.spawnT = 2;
   }
 
@@ -559,6 +556,12 @@ export class KennedyRadar {
   }
 
   // ----- bitmap HUD -----
+  setPair(x: number, y: number, pair: number): void {
+    const cell = ((y >> 3) * 40) + (x >> 3);
+    const idx = this.bmpBase + cell * 8 + (y & 7);
+    const sh = 6 - (x & 6);
+    this.work[idx] = (this.work[idx] & ~(3 << sh)) | (pair << sh);
+  }
 
   // Faithful port of the $8F84 blitter (K.asm) plus its $9108/$9145
   // callers: per row, copy width data bytes + width mask bytes, shift
@@ -694,8 +697,9 @@ export class KennedyRadar {
       const zB7 = Math.round(a.y) - trim - 5;
       // slot 0 is the engine's cursor record: no main icon blit ($90E4)
       if (a.slot !== 0) this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
-      if (trim >= 2) {
-        const rows = trim - 1;
+      const trimCmd = a.cmdAlt !== null ? trimOfAlt(a.cmdAlt) : trim;
+      if (trimCmd >= 2) {
+        const rows = trimCmd - 1;
         const off = (0x902D - 2 * rows) - SLED_BASE;
         if (off >= 0) this.stampIcon(SLED, off, zB5 + 8, zB7 + 7, rows, 1);
       }
@@ -703,10 +707,33 @@ export class KennedyRadar {
         this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
       }
     }
-    // No heading arrow: the original shows only the sprite-0
-    // selection rectangle (P.PRG shape, drawn by sprites()).  Command
-    // entry is joystick-style FIRE+direction (beginFire/fireDrag/
-    // endFire below), exactly like the C64 stick.
+    // Heading indicator while FIRE is held on the aircraft (mouse
+    // fireDrag session): a short shaft along the QUANTIZED commanded
+    // heading (45° engine steps), drawn only during the drag — it is
+    // the stick-deflection readout and disappears on release
+    // (transmit).  The original's in-flight heading cue is the icon
+    // glyph itself (heading bucket b3) plus the sprite-0 selection
+    // rectangle; altitude is cued by the trail length above.
+    if (this.fireBaseHd !== null) {
+      const selA = this.selected();
+      if (selA && selA.cmdHd !== null) {
+        const c = iconCenter(selA);
+        const q45 = (((Math.round(selA.cmdHd / 45)) % 8) + 8) % 8;
+        const hdR = q45 * 45 * Math.PI / 180;
+        const dx = Math.sin(hdR), dy = -Math.cos(hdR);
+        const plot = (x: number, y: number) => {
+          if (x >= 0 && x < 320 && y >= 40 && y < 200) this.setPair(x, y, 1);
+        };
+        for (let t = 15; t <= 38; t++) plot(Math.round(c.x + dx * t), Math.round(c.y + dy * t));
+        const tx = c.x + dx * 40, ty = c.y + dy * 40;
+        const base = Math.atan2(dy, dx);
+        for (const sg of [-1, 1]) {
+          const ba = base + sg * (Math.PI - 0.61);
+          for (let t = 0; t <= 9; t++)
+            plot(Math.round(tx + Math.cos(ba) * t), Math.round(ty + Math.sin(ba) * t));
+        }
+      }
+    }
     // No bar redraw after the stamps: the engine expands the bar and
     // THEN stamps the aircraft (K.PRG $902F order), so an icon entering
     // at a top gate stamps across the bar rows exactly like the

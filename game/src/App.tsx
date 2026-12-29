@@ -130,7 +130,7 @@ export default function App() {
   phaseRef.current = phase;
 
   const [rk, setRk] = useState(() => {
-    try { return Math.max(1, Math.min(7, parseInt(localStorage.getItem('ka_rk') || '1', 10) || 1)); }
+    try { return Math.max(1, Math.min(5, parseInt(localStorage.getItem('ka_rk') || '1', 10) || 1)); }
     catch { return 1; }
   });
   const [shiftSkill, setShiftSkill] = useState(1); // offer skill (1..5) of the current/last shift
@@ -321,14 +321,14 @@ export default function App() {
     // 6.PRG l599-622: FP=INT((delayMin+29)/30); fired if crashes>0 or
     // conflict minutes >1 or FP>=45; pay = SL/12 + max(0, 100*(CP-FP))
     // (the EL emergency-landings term has no port counterpart yet, =0);
-    // promotion if !fired, conflictMin<=30 and RK<7 -> RK+1; fired -> RK=1.
+    // promotion if !fired, conflictMin<=30 and RK<5 -> RK+1 (l100 clamps RK to 5); fired -> RK=1.
     const fp = Math.floor((r.stats.delayMin + 29) / 30);
     const fired = r.stats.crashes > 0 || r.stats.conflictMin > 1 || fp >= 45;
     const earned = salaryMoOfRk(rk) + Math.max(0, 100 * (r.stats.landings - fp));
     const verdict = fired ? "YOU'VE BEEN FIRED !" :
       r.stats.crashes === 0 && fp === 0 && r.stats.conflictMin === 0
         ? 'CONGRATULATIONS, NO ERRORS !' : 'GOOD WORK !';
-    const newRk = fired ? 1 : (r.stats.conflictMin <= 30 && rk < 7 ? rk + 1 : rk);
+    const newRk = fired ? 1 : (r.stats.conflictMin <= 30 && rk < 5 ? rk + 1 : rk);
     if (newRk !== rk) {
       setRk(newRk);
       try { localStorage.setItem('ka_rk', String(newRk)); } catch { /* ignore */ }
@@ -456,7 +456,7 @@ export default function App() {
         onFocus={() => focusWin('options')} onClose={() => backToTitle()}
         onMove={(x, y) => setWin('options', { x, y })}>
         <div className="skill-list">
-          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+          {[1, 2, 3, 4, 5].map((n) => (
             <button
               key={n}
               className={`skill-row ${rk === n ? 'on' : ''}`}
