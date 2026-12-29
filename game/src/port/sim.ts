@@ -193,7 +193,6 @@ export class KennedyRadar {
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
   spawnT = 4;
-  spawnedTotal = 0; // successful spawns (first two of a shift are inbound)
   skill: number;
   demo: boolean;
   paused = false;
@@ -270,10 +269,13 @@ export class KennedyRadar {
     const concordeP = this.airport.code === 'NYC' ? 0.25 : 0.08;
     const type = roll < 0.15 ? 'LIGHT' : roll < 0.15 + concordeP ? 'CONCORDE' : 'JET';
     const alt = SPAWN_ALT_FT;
-    // the first aircraft of a shift FLY IN from behind the scope
-    // edge (inbound through a border gate) — never a departure
-    // popping in at the apron as the first thing on screen
-    const destIsAirport = this.spawnedTotal < 2 || Math.random() < 0.45;
+    // Direction is a genuine per-spawn RNG draw, as in the
+    // original generator (no forced first-spawn rule).  0.45 is
+    // the port's inbound share since the record-dump generator
+    // rewrite (2e78e2d); the C64 draw itself lives in the
+    // undecoded W.PRG VM script, so no stronger provenance is
+    // claimed for the value.
+    const destIsAirport = Math.random() < 0.45;
     const gate = board.gates[(Math.random() * board.gates.length) | 0];
     let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return;
@@ -350,11 +352,9 @@ export class KennedyRadar {
       }
     }
     const start = route[0];
-    // departures appear at the apron/terminal (not mid-runway) and
-    // taxi out to the threshold before the takeoff roll (stepTick
-    // TAXI_OUT/TAKEOFF ground states)
     const apG = this.airport.airport;
     let startPt: [number, number];
+    let rollHd = 0; // departure takeoff heading (along the runway axis)
     if (destIsAirport) {
       // start beyond the gate, off-screen, so the aircraft flies
       // in from behind the scope edge instead of popping in at
@@ -363,19 +363,30 @@ export class KennedyRadar {
       const gl = Math.hypot(nx - gx, ny - gy) || 1;
       startPt = [gx - ((nx - gx) / gl) * 26, gy - ((ny - gy) / gl) * 26];
     } else {
-      startPt = apG.vertical ? [apG.x + 16, apG.y + 17] : [apG.x, apG.y + 17 + 16];
+      // departures begin the takeoff roll at the runway threshold
+      // and ALWAYS roll along the runway axis, toward the exit
+      // side (the side route[1] leaves toward); spawn at the far
+      // threshold so the whole roll runs along the strip
+      const fx = apG.x, fy = apG.y + 17; // field ground point
+      if (apG.vertical) {
+        rollHd = route[1][1] >= fy ? 180 : 0;
+        startPt = [fx, fy + (rollHd === 0 ? 30 : -30)];
+      } else {
+        rollHd = route[1][0] >= fx ? 90 : 270;
+        startPt = [fx + (rollHd === 90 ? -30 : 30), fy];
+      }
     }
-    // keep the entry point clear so arrivals never rear-end each other
-    // at the gate / airport (generator retries next tick)
-    // spawn gating: 30 px around the runway threshold (as before the
-    // taxi-out change) — the wide check must NOT sit on the apron
-    // point, which lies under the final-approach path and starved
-    // spawns — plus a tight 16 px apron check against other ground
-    // movements so two departures never overlap on the apron
-    const busy = this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30)
-      || (!destIsAirport && this.aircraft.some(a =>
-           (a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') &&
-           Math.hypot(a.x + 12 - startPt[0], a.y - startPt[1]) <= 16));
+    // spawn gating: arrivals keep their entry gate clear (30 px).
+    // A departure starts ON the runway centreline, so the field
+    // point must be clear of all traffic (a landing guidance
+    // aircraft on short final would otherwise meet the takeoff
+    // roll) and the threshold clear of ground operations.
+    const busy = destIsAirport
+      ? this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30)
+      : this.aircraft.some(a => Math.hypot(a.x + 12 - apG.x, a.y - (apG.y + 17)) <= 34)
+        || this.aircraft.some(a =>
+          (a.state === 'TAKEOFF' || a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT') &&
+          Math.hypot(a.x + 12 - startPt[0], a.y - startPt[1]) <= 26);
     if (busy) return;
     const x = startPt[0] - 12, y = startPt[1]; // record ground point (b0*2, b1)
     // initial heading toward a point 24px along the route (the first
@@ -393,14 +404,13 @@ export class KennedyRadar {
       acc += segLen;
     }
     const hd = (Math.atan2(hx - start[0], -(hy - start[1])) * 180 / Math.PI + 360) % 360;
-    const hdInit = destIsAirport ? hd
-      : ((((Math.round((((Math.atan2(apG.x - startPt[0], -((apG.y + 17) - startPt[1])) * 180 / Math.PI + 360) % 360)) / 45)) % 8) + 8) % 8) * 45;
+    const hdInit = destIsAirport ? hd : rollHd;
     // Entry altitudes (manual + DM=1 spawn records): arrivals enter
-    // at 5000 ft (b2=80) from the gates; departures lift off the
-    // runway AT the airport (record A: b2=2 = 125 ft just airborne
-    // at the field) and climb to their cruise lane (8000/9000/9500
-    // by type) while exiting along the corridor.  Nothing
-    // materializes at cruise altitude.
+    // at 5000 ft (b2=80) from the gates; departures start at the
+    // runway threshold and lift off along the axis (record A:
+    // b2=2 = 125 ft just airborne at the field), then climb to
+    // their cruise lane (8000/9000/9500 by type) while exiting
+    // along the corridor.  Nothing materializes at cruise.
     const CRUISE_ALT: Record<string, number> = { LIGHT: 8000, JET: 9000, CONCORDE: 9500 };
     // arrival entry lanes by type (separated flows, dump evidence);
     // LIGHT enters at the manual's 5000 ft
@@ -420,11 +430,10 @@ export class KennedyRadar {
       destIsAirport, x, y, hd: hdInit,
       alt: spawnAlt,
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt,
-      state: destIsAirport ? 'INBOUND' : 'TAXI_OUT',
+      state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
     });
-    this.spawnedTotal++;
   }
 
   say(msg: string, dur = 1.8): void { this.msg = msg; this.msgT = dur; }
@@ -653,25 +662,12 @@ export class KennedyRadar {
       if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
         // ground movement: after touchdown a decelerating rollout
         // down the runway axis, a right turn off and a short taxi
-        // clear (completion counts at taxi-off); departures taxi
-        // out from the apron to the threshold, then accelerate
-        // down the runway and rotate into the climb (alt 125 ft,
-        // the original departure spawn record)
+        // clear (completion counts at taxi-off); departures spawn
+        // at the threshold and accelerate along the axis, rotating
+        // into the climb (alt 125 ft, the original departure
+        // spawn record)
         a.rollT++;
-        if (a.state === 'TAXI_OUT') {
-          const tx = ap.x, ty = ap.y + 17;
-          const ang = (Math.atan2(tx - (a.x + 12), -(ty - a.y)) * 180 / Math.PI + 360) % 360;
-          a.hd = ((Math.round(ang / 45)) % 8) * 45;
-          const uG = a.speed * 4;
-          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
-          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
-          if (Math.hypot(tx - (a.x + 12), ty - a.y) < 7) {
-            a.state = 'TAKEOFF'; a.rollT = 0;
-            const r0 = a.route[1] ?? a.route[0];
-            const toR = (Math.atan2(r0[0] - ap.x, -(r0[1] - (ap.y + 17))) * 180 / Math.PI + 360) % 360;
-            a.hd = Math.abs(((toR - axis + 540) % 360) - 180) < 90 ? axis : axis + 180;
-          }
-        } else if (a.state === 'TAKEOFF') {
+        if (a.state === 'TAKEOFF') {
           const uG = a.speed * (3 + a.rollT);
           a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
           a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
