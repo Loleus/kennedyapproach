@@ -235,8 +235,21 @@ export default function App() {
         drawCells(lines.clock, 0, 0);
         ctx.fillStyle = '#ffffff';
         drawCells(lines.msg, 0, 1);
-        ctx.fillStyle = '#000000';
+        ctx.fillStyle = '#f0f0f0';
         lines.data.forEach((d, i) => drawCells(d, 10, i));
+        // Per-aircraft tags beside each glyph: callsign + altitude (hundreds ft)
+        const sxScale = canvas.width / 320, syScale = canvas.height / 200;
+        ctx.font = `700 ${Math.round(11 * sxScale)}px "Courier New", ui-monospace, monospace`;
+        for (const a of r.aircraft) {
+          const b2 = Math.max(0, Math.min(255, Math.round(a.alt / 100)));
+          const trim = (b2 >> 3) + (b2 >> 4);
+          const gx = a.x * sxScale, gy = (a.y - trim) * syScale;
+          const txt = `${a.callsign} ${Math.round(a.alt / 100)}`;
+          ctx.fillStyle = 'rgba(0,0,0,0.7)';
+          ctx.fillText(txt, gx + 14 * sxScale + 1, gy - 6 * syScale + 1);
+          ctx.fillStyle = a.id === r.selectedId ? '#ffe66e' : '#ffffff';
+          ctx.fillText(txt, gx + 14 * sxScale, gy - 6 * syScale);
+        }
         ctx.restore();
       }
       raf = requestAnimationFrame(loop);
