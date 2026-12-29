@@ -61,6 +61,7 @@ export interface Aircraft {
   routeDir: number;          // +1 toward the route end (oval hold loops it)
   holding: boolean;          // true once circling the airport-hold oval
   landing: boolean;
+  rollT: number;             // ticks spent in ROLLOUT/TAXI ground states
 }
 
 // Speeds in b-units per game second (one engine tick).  Manual:
@@ -185,6 +186,10 @@ export class KennedyRadar {
   msg = ''; msgT = 0;
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
+  // free selection cursor (original joystick sprite 0, T.PRG $83DB):
+  // frame top-left in screen px while no aircraft is locked by it;
+  // null = cursor hidden (demo attract before first mouse move)
+  cursorFree: { x: number; y: number } | null = null;
   lastDemoMsg = -999; // clockSec of the last demo radio call (throttle)
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
@@ -299,7 +304,7 @@ export class KennedyRadar {
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? null : cruiseAlt,
       state: destIsAirport ? 'INBOUND' : 'OUTBOUND',
       entered: false, turnAcc: 0,
-      mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, landing: false,
+      mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, landing: false, rollT: 0,
     });
   }
 
@@ -456,7 +461,7 @@ export class KennedyRadar {
             a.wp >= Math.max(0, last - 2) &&
             Math.hypot(ap.x - gx, ap.y + 17 - gy) < 90) {
           a.mode = 'MANUAL'; a.landing = true;
-          this.say(`${a.callsign} CLEARED TO LAND`.replace(/^([A-Za-z]+)(\d+)/, '$1 $2'), 3);
+          this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
           this.lastDemoMsg = this.clockSec;
         }
       }
@@ -480,6 +485,26 @@ export class KennedyRadar {
                                 180 - Math.abs(((a.hd - axis) % 180 + 360) % 180));
         a.cmdAlt = d < 26 && axDiff < 45 ? 0 : d <= 55 ? 500 : 1500;
       }
+      let topNow = a.y - 5;
+      if (a.state === 'ROLLOUT' || a.state === 'TAXI') {
+        // ground movement after touchdown: decelerating rollout
+        // down the runway axis, then a right turn off the runway
+        // and a short taxi clear (completion counts at taxi-off)
+        a.rollT++;
+        if (a.state === 'ROLLOUT') {
+          const uG = a.speed * Math.max(2, 6 - a.rollT);
+          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
+          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
+          if (a.rollT >= 5) { a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360; }
+        } else {
+          const uG = a.speed * 2;
+          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
+          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
+          if (a.rollT >= 6) { a.state = 'DONE'; this.stats.landings++; }
+        }
+        a.entered = true;
+        topNow = a.y - 5;
+      } else if (a.state !== 'DONE') {
       // Movement in b-units per tick (1 b0-unit = 2 px, 1 b1-unit =
       // 1 px; 1 grid dot = 8 b-units = 16x8 px). Engine headings are
       // the 8 compass points; a turn steps 45° per grid dot travelled
@@ -507,8 +532,9 @@ export class KennedyRadar {
       const dAlt = tAlt - a.alt;
       a.alt += Math.max(-FT_PER_UNIT * u, Math.min(FT_PER_UNIT * u, dAlt));
       const trimNow = trimOfAlt(a.alt);
-      const topNow = a.y - trimNow - 5;
+      topNow = a.y - trimNow - 5;
       if (!a.entered && a.x + 24 >= 0 && a.x < 320 && topNow < 200 && topNow + 7 >= 0) a.entered = true;
+      } // end airborne movement (ground branch above handles ROLLOUT/TAXI)
       // landing / ground (icon centre vs airport point)
       // ground-point distance to the airport ground point (the icon
       // centre floats trim px above it — landing geometry uses ground)
@@ -525,9 +551,16 @@ export class KennedyRadar {
         a.state = 'INBOUND'; a.cmdAlt = 1500; a.landing = true;
       }
       if (a.state === 'LANDING' && a.alt <= 0) {
-        if (dGroundAp < 30) { this.stats.landings++; this.say('LANDED'); a.state = 'DONE'; }
+        if (dGroundAp < 30) {
+          // touchdown: roll out down the runway, then taxi clear
+          // (the aircraft stays on the ground after landing; the
+          // flight completion counts when it taxis off)
+          a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
+          const csT = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+          this.say(`${csT},LANDING!`, 3);
+        }
         else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
-      } else if (a.alt <= 0 && a.state !== 'LANDING') {
+      } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
       }
@@ -544,6 +577,7 @@ export class KennedyRadar {
       for (let j = i + 1; j < this.aircraft.length; j++) {
         const a = this.aircraft[i], b = this.aircraft[j];
         if (a.state === 'DONE' || b.state === 'DONE') continue;
+        if (a.state === 'ROLLOUT' || a.state === 'TAXI' || b.state === 'ROLLOUT' || b.state === 'TAXI') continue; // ground ops: no airborne conflicts
         const ca = iconCenter(a), cb = iconCenter(b);
         // separation in grid dots (manual: <3 mi apart at <1000 ft apart
         // is a conflict); 1 dot = 16 px horizontally, 8 px vertically
@@ -763,15 +797,23 @@ export class KennedyRadar {
     let cx = 0, cy = 0, cursorOn = false;
     if (sel) {
       // P.PRG sprite-0 shape is a hollow 20x7 rect at sprite-local
-      // cols 0..19, rows 0..6. Frame the 24x7 icon glyph with it:
-      // rect left = icon-left + 2, rect top = icon top (zB7).
+      // cols 0..19, rows 0..6.  Original alignment (T.PRG $83DB +
+      // K.PRG $90E4): sprite screen left = $8662*2-8 = glyph-left+4,
+      // screen top = $8664-6 = glyph-top-1 (glyph-left=(b0-6)*2,
+      // glyph-top=b1-trim-5, $8662=b0, $8664=b1-trim).
       // VIC sprite reg = screen px + (24, 51) (vic.ts).
       const trim = trimOfAlt(this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt); // rect follows the arrow while commanding
       const zB5 = Math.round(sel.x / 2) * 2;
       const zB7 = Math.round(sel.y) - trim - 5;
       cursorOn = zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
-      cx = zB5 + 2 + 24;
-      cy = zB7 + 51;
+      cx = zB5 + 4 + 24;
+      cy = zB7 - 1 + 51;
+    } else if (this.cursorFree) {
+      // free joystick/mouse cursor (T.PRG $83DB): the frame floats
+      // where the player puts it until FIRE selects an aircraft
+      cursorOn = true;
+      cx = this.cursorFree.x + 24;
+      cy = this.cursorFree.y + 51;
     }
     out.push(cursorOn
       ? { x: cx, y: cy, on: true, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }
@@ -788,6 +830,16 @@ export class KennedyRadar {
   }
 
   // ----- external commands (used by React windows / canvas clicks) -----
+  // Move the free cursor (mouse hover; the original joystick cursor
+  // $8662/$8664 moves sprite 0, T.PRG $83DB).  Frame top-left clamps
+  // follow the original: $8662 in [2,$9A] -> screenX = $8662*2-8 in
+  // [-4,300]; $8664 in [$20,$C5] -> screenY = $8664-6 in [26,191].
+  setCursorFree(x: number, y: number): void {
+    this.cursorFree = {
+      x: Math.max(-4, Math.min(300, x - 10)),
+      y: Math.max(26, Math.min(191, y - 3)),
+    };
+  }
   select(a: Aircraft | null): void {
     this.selectedId = a ? a.id : null;
     // selecting does not touch the flight mode: a ROUTE aircraft keeps
@@ -857,6 +909,7 @@ export class KennedyRadar {
     // flying a stepped approach profile down (guidance recomputed
     // every tick in stepTick while `landing` is set)
     const a = this.selected(); if (!a || !a.destIsAirport) return;
+    if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
     a.mode = 'MANUAL'; a.landing = true;
     const ap = this.airport.airport;
     const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y + 17; // ground space
@@ -870,7 +923,26 @@ export class KennedyRadar {
       ? (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360
       : axisDir;
     a.cmdAlt = d < 26 ? 0 : d <= 55 ? 500 : 1500;
-    this.say(`${a.callsign} CLEARED TO LAND`.replace(/^([A-Za-z]+)(\d+)/, '$1 $2'), 3);
+    this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
+  }
+  // HOLD: send an inbound aircraft to hold at the airport fix/VOR
+  // (pilot readback fragment "HOLDING AT VOR", T.PRG $8211 table).
+  // Same oval the engine flies when an inbound reaches the field
+  // without landing clearance (see stepTick ROUTE hold).
+  holdSelected(): void {
+    const a = this.selected(); if (!a || !a.destIsAirport) return;
+    if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
+    const ap = this.airport.airport;
+    const C: [number, number] = [ap.x, ap.y + 17];
+    const oval: [number, number][] = [];
+    for (let k = 0; k <= 10; k++) {
+      const th = k * (Math.PI * 2 / 10);
+      oval.push([C[0] + 30 * Math.cos(th), C[1] + 18 * Math.sin(th)]);
+    }
+    a.mode = 'ROUTE'; a.route = oval; a.wp = 1; a.routeDir = 1; a.holding = true;
+    a.landing = false; a.cmdHd = null; a.cmdAlt = null; a.state = 'INBOUND';
+    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+    this.say(`${cs},HOLDING AT VOR`, 3);
   }
   exitSelected(): void {
     const a = this.selected(); if (!a) return;

@@ -204,7 +204,7 @@ export default function App() {
   // fire (SPACE tap) = transmit, SPACE held = time acceleration
   // (turbo, like the original), TAB = next aircraft, ENTER = land.
   useEffect(() => {
-    const JOY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Tab', 'Enter', 'Backspace', 'F1'];
+    const JOY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Tab', 'Enter', 'Backspace', 'KeyH', 'F1'];
     const onKey = (e: KeyboardEvent) => {
       if (phaseRef.current !== 'radar') return;
       const r = radarRef.current;
@@ -222,6 +222,7 @@ export default function App() {
         case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
         case 'Space': r.turbo = true; if (!e.repeat) r.fireSelected(); break;
         case 'Enter': if (!e.repeat) r.landSelected(); break;
+        case 'KeyH': if (!e.repeat) r.holdSelected(); break;
         case 'Backspace': if (!e.repeat) r.exitSelected(); break;
       }
       pollHud();
@@ -378,8 +379,8 @@ export default function App() {
     if (r.demo) r.demo = false; // any click takes control from the demo
     const { x, y } = canvasPos(e);
     const pick = r.pickNearest(x, y);
-    if (pick) r.select(pick);
-    if (!r.selected()) { pollHud(); return; }
+    if (!pick) { r.select(null); r.setCursorFree(x, y); pollHud(); return; } // FIRE off-aircraft: free cursor stays at the pointer
+    r.select(pick);
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
     planeDragRef.current = { startX: x, startY: y };
     r.beginFire(); // FIRE held on the aircraft
@@ -387,9 +388,10 @@ export default function App() {
   };
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = radarRef.current;
-    const d = planeDragRef.current;
-    if (!r || !d) return;
+    if (!r) return;
     const { x, y } = canvasPos(e);
+    const d = planeDragRef.current;
+    if (!d) { if (phase === 'radar') r.setCursorFree(x, y); return; }
     r.fireDrag(x - d.startX, y - d.startY);
   };
   const onCanvasPointerUp = () => {
@@ -572,6 +574,7 @@ export default function App() {
             <div className="btn-row">
               <button className="btn" onClick={cmd((r) => r.fireSelected())}>📻 TRANSMIT</button>
               <button className="btn primary" disabled={!sel.destIsAirport} onClick={cmd((r) => r.landSelected())}>🛬 LAND</button>
+              <button className="btn" disabled={!sel.destIsAirport} onClick={cmd((r) => r.holdSelected())}>🌀 HOLD (H)</button>
               <button className="btn" onClick={cmd((r) => r.exitSelected())}>EXIT SECTOR →</button>
             </div>
           </div>
