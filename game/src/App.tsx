@@ -455,14 +455,16 @@ export default function App() {
         <p className="blurb">
           You are an air-traffic controller on a busy evening shift.
           Click an aircraft on the radar to select it, then fly it like a C64
-          joystick: left/right = heading, up/down = altitude. Guide inbound
-          flights onto the runway and land them!
+          joystick: hold and drag — left/right = heading, up/down = altitude.
+          Drag the altitude fully down to 0 and the flight is cleared to land.
+          After touchdown, press the rolling aircraft to taxi it off. Guide
+          inbound flights onto the runway and land them!
         </p>
         <div className="btn-row">
           <button className="btn primary big" onClick={goOptions}>▶ START</button>
           <button className="btn" onClick={() => startRadar(0, true)}>DEMO FLIGHT</button>
         </div>
-        <p className="hint">←/→ heading · ↑/↓ altitude · SPACE transmit · hold SPACE = fast time · TAB next plane · ENTER land · F1 pause</p>
+        <p className="hint">mouse: drag = heading/altitude · drag to 0 = LAND · press rolling plane = taxi-off · wheel = altitude · keys: ←/→/↑/↓ · SPACE transmit · TAB next plane · ENTER land · H hold · F1 pause</p>
       </Win>
 
       {/* ---------- OPTIONS ---------- */}

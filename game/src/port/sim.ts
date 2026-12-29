@@ -199,6 +199,7 @@ export class KennedyRadar {
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
+  fireLandCmd = false; // LAND commanded by full-down drag this FIRE hold
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -408,6 +409,10 @@ export class KennedyRadar {
   // from the engine's staging codes): "AM 513,TURN RIGHT->315,CLIMB->2000"
   // — no spaces after commas, "->" glued to the text and the number.
   ack(a: Aircraft): void {
+    // while landing guidance owns the aircraft, the CLEAR->LAND
+    // readback already went out at command time; a generic
+    // heading/altitude ack would only overwrite it
+    if (a.landing) return;
     // Pilot readback built from the T.PRG fragment tables (pointer
     // table $8128, printed by K.PRG $8C93): TURN RIGHT-> (idx 6) /
     // TURN LEFT-> (idx 8) + 3-digit heading numeral ($8230 table:
@@ -1048,15 +1053,27 @@ export class KennedyRadar {
     a.mode = 'MANUAL'; a.landing = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
   }
+  // mouse/joystick sequence completion: an altitude order of
+  // exactly 0 on an inbound aircraft is a LAND command (guidance
+  // owns the profile; CLEAR->LAND readback), not a ground-impact
+  // order — applies to drag, wheel and altitude buttons uniformly
+  private maybeLandAtZero(a: Aircraft): void {
+    if (a.cmdAlt === 0 && a.destIsAirport && !a.landing &&
+        a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
+      this.landSelected();
+    }
+  }
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
+    this.maybeLandAtZero(a);
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
+    this.maybeLandAtZero(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the
   // selection cursor over an aircraft — T.PRG $83DB; pressing FIRE on
@@ -1077,9 +1094,20 @@ export class KennedyRadar {
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
+    this.fireLandCmd = false;
+    // joystick taxi command: pressing FIRE on an aircraft that is
+    // still rolling out after touchdown orders it to taxi off the
+    // runway now (same turn-off the sequence performs automatically
+    // a few ticks later when left alone)
+    if (a.state === 'ROLLOUT') {
+      a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360;
+      const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+      this.say(`${cs},TAXIING`, 3);
+    }
   }
   fireDrag(dxPx: number, dyPx: number): void {
     const a = this.selected(); if (!a || this.fireBaseHd === null || this.fireBaseAlt === null) return;
+    if (this.fireLandCmd) return; // LAND already commanded this hold: guidance owns the aircraft
     const d45 = Math.max(-4, Math.min(4, Math.round(dxPx / 24)));
     if (d45 !== 0) { a.mode = 'MANUAL'; a.landing = false; }
     const base45 = (((Math.round(this.fireBaseHd / 45) * 45) % 360) + 360) % 360;
@@ -1087,11 +1115,22 @@ export class KennedyRadar {
     const dAlt = Math.max(-19, Math.min(19, Math.round(-dyPx / 8))) * 500;
     if (dAlt !== 0) a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAlt));
+    // joystick LAND command: dragging the altitude order all the way
+    // down to 0 on an inbound aircraft = CLEAR->LAND (approach
+    // guidance takes over the profile, like the LAND button).
+    // Sequenced with the mouse alone: select, drag heading/altitude,
+    // drag fully down to land, release to transmit.
+    if (dAlt < 0 && a.cmdAlt === 0) {
+      this.maybeLandAtZero(a);
+      if (a.landing) this.fireLandCmd = true;
+    }
   }
   endFire(): void {
     const a = this.selected();
+    const wasLand = this.fireLandCmd;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
-    if (a) this.ack(a);
+    this.fireLandCmd = false;
+    if (a && !wasLand && a.state !== 'ROLLOUT' && a.state !== 'TAXI') this.ack(a);
   }
   landSelected(): void {
     // steer to an approach fix on the runway axis, then along the axis,
