@@ -35,7 +35,85 @@ export class KennedyScene extends Phaser.Scene {
   }
 
   private createAircraftSprites() {
-    // Create simple aircraft sprites
+    // Create aircraft sprites from real C64 sprite data
+    this.createRealC64AircraftSprites();
+  }
+
+  private createRealC64AircraftSprites() {
+    // Load real C64 sprite data
+    fetch('/src/data/c64SpritesReal.json')
+      .then(response => response.json())
+      .then(data => {
+        // Get the best aircraft sprite from K.PRG
+        const kprg_sprites = data.sprites.filter((s: any) => s.source_file === 'K.PRG');
+        const aircraftSprite = kprg_sprites[4]; // Sprite 5 @ $87E0 - best aircraft candidate
+
+        // Create canvas from sprite data
+        const canvas = this.createSpriteCanvas(aircraftSprite);
+
+        // Create textures for each aircraft type
+        const aircraftTypes = ['light', 'jet', 'concorde'];
+        for (const type of aircraftTypes) {
+          this.textures.addCanvas(`aircraft-${type}`, canvas);
+        }
+      })
+      .catch(error => {
+        console.error('Failed to load real C64 sprites:', error);
+        // Fallback to basic sprites
+        this.createFallbackSprites();
+      });
+  }
+
+  private createSpriteCanvas(sprite: any): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = 24;
+    canvas.height = 21;
+    const ctx = canvas.getContext('2d')!;
+
+    // C64 colors
+    const colors = [
+      0x000000, // Black
+      0xffffff, // White
+      0x880000, // Red
+      0xaaffee, // Cyan
+      0xcc44cc, // Purple
+      0x00cc55, // Green
+      0x0000aa, // Blue
+      0xeeee77, // Yellow
+      0xdd8855, // Orange
+      0x664400, // Brown
+      0xff7777, // Light red
+      0x333333, // Dark grey
+      0x777777, // Grey
+      0xaaffee, // Light green (same as cyan)
+      0x0088ff, // Light blue
+      0xbbbbbb, // Light grey
+    ];
+
+    // Render sprite pixels
+    for (let row = 0; row < 21; row++) {
+      for (let col = 0; col < 24; col++) {
+        const byteIdx = row * 3 + Math.floor(col / 8);
+        const bitIdx = 7 - (col % 8);
+
+        if (byteIdx < sprite.data.length) {
+          const bit = (sprite.data[byteIdx] >> bitIdx) & 1;
+
+          if (bit) {
+            const colorIdx = sprite.id % colors.length;
+            const color = colors[colorIdx];
+            ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+            ctx.fillRect(col, row, 1, 1);
+          }
+        }
+      }
+    }
+
+    return canvas;
+  }
+
+  private createFallbackSprites() {
+    // Fallback to basic sprites if real data fails
     const aircraftTypes = ['light', 'jet', 'concorde'];
 
     for (const type of aircraftTypes) {
