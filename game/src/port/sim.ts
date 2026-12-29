@@ -23,9 +23,11 @@ const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 const ORIGS = ['CHI', 'DAL', 'STL', 'MEM', 'BNA', 'JAN', 'HSV', 'TYS', 'LIT', 'CHA', 'MIA', 'TAM'];
 // Engine tick (measured from the original): every 5 CIA-A IRQs the
 // simulation advances — game clock +2s (digits at $0400 via $8C7B) and
-// every aircraft moves. IRQ latch $4295 cycles at PAL 985248 Hz
-// (T.PRG $835D) => one tick = 5*17045/985248 s ~= 86.5 ms real time.
-const TICK_S = 5 * 0x4295 / 985248;
+// every aircraft moves. The game always runs the slow IRQ mode:
+// latch $852A cycles at PAL 985248 Hz (T.PRG $8328; the $4295 fast-mode
+// setter at $8103/$8342 has no callers) => one tick = 5*34090/985248
+// s ~= 173 ms real time.
+const TICK_S = 5 * 0x852A / 985248;
 const CLOCK_PER_TICK = 2; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
 
@@ -495,7 +497,7 @@ export class KennedyRadar {
     // $28 and the $2C-$2F blobs rotate — this is what gives the VOR
     // marker its circle-in-circle animation frames.
     {
-      const v = Math.floor(this.animT / (3 * 0x4295 / 985248)) % 4;
+      const v = Math.floor(this.animT / (3 * 0x852A / 985248)) % 4;
       const ptrs = [0xFD, 0x2C + ((1 + v) & 3), 0x2C + v, 0x20 + v, 0x24 + v, 0x24 + v, 0x28 + v, 0x28 + v];
       for (let i = 0; i < 8; i++) this.work[this.screenBase + 0x3F8 + i] = ptrs[i];
     }
@@ -557,7 +559,7 @@ export class KennedyRadar {
       const grp = TYPE_GRP[a.type] ?? 1;
       // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
       const b3 = (((Math.round((270 - a.hd) / 45)) % 8) + 8) % 8;
-      // altitude trim (original $6D=(b2>>3)+(b2>>4), b2=alt/100) and the
+      // altitude trim (original $6D=(b2>>3)+(b2>>4), b2=alt/62.5) and the
       // $9054 geometry, byte-for-byte: zB5=(b0-6)*2 = icon-left px,
       // zB7=b1-trim-5.  Main icon 3x7 cells; trail ($9108) at zB5+8 with
       // origin zB7+7 (the main blit leaves $02B7 incremented), pattern
@@ -576,6 +578,13 @@ export class KennedyRadar {
       if (a.slot * 10 + 10 <= DETAIL_PATS.length) {
         this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7 + 8, 5, 1);
       }
+    }
+    // The status bar is redrawn over the stamps: aircraft slide in/out
+    // from behind the blue bar (rows 0-4), never painted across it.
+    for (let cell = 0; cell < 200; cell++) {
+      const code = codes[cell];
+      const dst = this.bmpBase + cell * 8;
+      for (let r = 0; r < 8; r++) this.work[dst + r] = CHARSET[r * 256 + code];
     }
   }
 
