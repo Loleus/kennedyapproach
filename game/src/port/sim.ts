@@ -152,6 +152,31 @@ export class KennedyRadar {
 
   say(msg: string, dur = 1.8): void { this.msg = msg; this.msgT = dur; }
 
+  // Radio message in the original format (demo dump):
+  // "AM513: TURN RIGHT -> 315, CLIMB -> 2000"
+  ack(a: Aircraft): void {
+    const parts: string[] = [];
+    if (a.cmdHd !== null) {
+      const d = ((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180;
+      if (Math.abs(d) >= 1) parts.push(`TURN ${d > 0 ? 'RIGHT' : 'LEFT'} -> ${String(((Math.round(a.cmdHd) % 360) + 360) % 360).padStart(3, '0')}`);
+    }
+    if (a.cmdAlt !== null) {
+      const tgt = Math.round(a.cmdAlt);
+      if (tgt > Math.round(a.alt)) parts.push(`CLIMB -> ${tgt}`);
+      else if (tgt < Math.round(a.alt)) parts.push(`DESCEND -> ${tgt}`);
+    }
+    this.say(parts.length ? `${a.callsign}: ${parts.join(', ')}` : `${a.callsign}: ROGER`, 3);
+  }
+  // joystick fire button: transmit current commands
+  fireSelected(): void { const a = this.selected(); if (a) this.ack(a); }
+  cycleSelection(dir: number): void {
+    if (!this.aircraft.length) return;
+    const i = this.aircraft.findIndex(a => a.id === this.selectedId);
+    const n = this.aircraft.length;
+    const j = i < 0 ? (dir > 0 ? 0 : n - 1) : (((i + dir) % n) + n) % n;
+    this.select(this.aircraft[j]);
+  }
+
   update(dt: number): void {
     if (this.paused) return;
     this.clockSec += dt * CLOCK_RATE;
@@ -301,7 +326,7 @@ export class KennedyRadar {
     // purple status bar rows 0..3
     for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 40; cx++) this.fillCell(cx, cy, 4, 0);
     // HUD text (clock/message/data block) is drawn by the shell as a canvas
-    // overlay from hudLines() — 1x glyphs cannot be read inside the
+    // overlay from statusBar() — 1x glyphs cannot be read inside the
     // multicolor bitmap (2px pairs). The purple bar rows stay as backdrop.
     // aircraft icons drawn into the bitmap (original engine behaviour);
     // sprite ptrs stay as dumped (0 = cursor, 1-7 = radar stations)
@@ -328,24 +353,24 @@ export class KennedyRadar {
     }
   }
 
-  hudLines(): { clock: string; msg: string; data: string[] } {
+  // Original status-bar fields (dumps): clock box + ID/ORIG/DEST/ALT
+  // labels with the selected aircraft's values; labels are drawn by the
+  // shell. `msg` is the radio-message strip below the bar.
+  statusBar(): { clock: string; demo: boolean; id: string; orig: string; dest: string; alt: string; msg: string } {
     const t = 3600 + Math.floor(this.clockSec);
     const hh = String(((t / 3600) | 0) % 24).padStart(2, '0');
     const mm = String(((t / 60) | 0) % 60).padStart(2, '0');
     const ss = String(t % 60).padStart(2, '0');
     const sel = this.selected();
-    let data = ['', '', '', ''];
-    if (sel) {
-      const trend = sel.cmdAlt === null || Math.round(sel.cmdAlt) === Math.round(sel.alt)
-        ? ' ' : sel.cmdAlt > sel.alt ? '>' : '<';
-      data = [
-        `ID:   ${sel.callsign}`,
-        `ORIG: ${sel.orig} ${sel.type}`,
-        `DEST: ${sel.destIsAirport ? this.airport.code : 'EXIT'} HDG ${String(Math.round(sel.cmdHd ?? sel.hd)).padStart(3, '0')}`,
-        `ALT:  ${Math.round(sel.alt / 100) * 100}${trend} SPD ${TYPE_KTS[sel.type] ?? 0}`,
-      ];
-    }
-    return { clock: `${hh}:${mm}:${ss}`, msg: this.msgT > 0 ? this.msg : '', data };
+    return {
+      clock: `${hh}:${mm}:${ss}`,
+      demo: this.demo,
+      id: sel ? sel.callsign : '',
+      orig: sel ? sel.orig : '',
+      dest: sel ? (sel.destIsAirport ? this.airport.code : 'EXIT') : '',
+      alt: sel ? String(Math.round(sel.alt / 100) * 100) : '',
+      msg: this.msgT > 0 ? this.msg : '',
+    };
   }
 
   sprites(): SpriteReg[] {
@@ -357,14 +382,19 @@ export class KennedyRadar {
     // Sprite 0 shape (P.PRG) is a 20x7 rect at the sprite origin:
     // screen rect = (x-24, y-51). Centre it on the drawn glyph, which
     // sits trim pixels above the ground position (altitude byte2).
-    let cx = 0, cy = 0;
+    let cx = 0, cy = 0, cursorOn = false;
     if (sel) {
       const b2 = Math.max(0, Math.min(255, Math.round(sel.alt / 100)));
       const trim = (b2 >> 3) + (b2 >> 4);
-      cx = Math.round(sel.x / 2) * 2 + 15; // rect centre col 9.5 -> +24-9.5 ~ +15
-      cy = Math.round(sel.y) - trim + 48;  // rect centre row 3 -> +51-3 = +48
+      const centreX = Math.round(sel.x / 2) * 2;       // glyph centre (px)
+      const centreY = Math.round(sel.y) - trim;        // glyph centre (px)
+      // never let the cursor fly off the top: while the glyph is still
+      // under the status bar (or off-screen) the cursor stays hidden
+      cursorOn = centreY >= 34 && centreY <= 199 && centreX >= -6 && centreX <= 326;
+      cx = centreX + 15; // rect centre col 9.5 -> +24-9.5 ~ +15
+      cy = Math.max(51, Math.min(247, centreY + 48));  // rect centre row 3 -> +51-3 = +48
     }
-    out.push(sel
+    out.push(cursorOn
       ? { x: cx, y: cy, on: true, mc: false, ex: false, ey: false, prio: false, col: 1, c1: 11, c2: 12 }
       : { ...off });
     // sprites 1..7: static radar stations (dumped positions/shapes)
@@ -387,22 +417,22 @@ export class KennedyRadar {
   turnSelected(deltaDeg: number): void {
     const a = this.selected(); if (!a) return;
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
-    this.say('ROGER');
+    this.ack(a);
   }
   setHeadingSelected(deg: number): void {
     const a = this.selected(); if (!a) return;
     a.cmdHd = ((deg % 360) + 360) % 360;
-    this.say('ROGER');
+    this.ack(a);
   }
   altitudeSelected(deltaFt: number): void {
     const a = this.selected(); if (!a) return;
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
-    this.say('ROGER');
+    this.ack(a);
   }
   setAltitudeSelected(ft: number): void {
     const a = this.selected(); if (!a) return;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
-    this.say('ROGER');
+    this.ack(a);
   }
   landSelected(): void {
     // steer to an approach fix on the runway axis, then along the axis,
@@ -419,14 +449,14 @@ export class KennedyRadar {
       ? (Math.atan2(fx - a.x, -(fy - a.y)) * 180 / Math.PI + 360) % 360
       : axisDir;
     a.cmdAlt = d < 26 ? 0 : d < 70 ? 500 : Math.max(1500, Math.round(a.alt / 500) * 500);
-    this.say('CLEARED TO LAND');
+    this.say(`${a.callsign}: CLEARED TO LAND`, 3);
   }
   exitSelected(): void {
     const a = this.selected(); if (!a) return;
     a.cmdHd = (Math.atan2(160 - a.x, -(100 - a.y)) * 180 / Math.PI + 360) % 360;
     a.cmdAlt = Math.max(a.alt, 3000);
     a.destIsAirport = false;
-    this.say('ROGER');
+    this.ack(a);
   }
   pickNearest(x: number, y: number): Aircraft | null {
     let best: Aircraft | null = null, bd = 14;

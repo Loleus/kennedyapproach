@@ -182,6 +182,37 @@ export default function App() {
     return () => clearInterval(iv);
   }, [phase, pollHud]);
 
+  // ---- joystick-style control, like the C64 original ----
+  // stick left/right = heading, stick up/down = altitude,
+  // fire (SPACE) = transmit, TAB = next aircraft, ENTER = land.
+  useEffect(() => {
+    const JOY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Tab', 'Enter', 'Backspace', 'F1'];
+    const onKey = (e: KeyboardEvent) => {
+      if (phaseRef.current !== 'radar') return;
+      const r = radarRef.current;
+      if (!r || r.demo) return;
+      if (!JOY.includes(e.code)) return;
+      e.preventDefault();
+      if (e.code === 'F1') { r.paused = !r.paused; pollHud(); return; }
+      if (e.code === 'Tab') { if (!e.repeat) r.cycleSelection(e.shiftKey ? -1 : 1); pollHud(); return; }
+      if (!r.selected()) r.cycleSelection(1);
+      switch (e.code) {
+        case 'ArrowLeft': case 'KeyA': r.turnSelected(-15); break;
+        case 'ArrowRight': case 'KeyD': r.turnSelected(15); break;
+        case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
+        case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
+        case 'Space': if (!e.repeat) r.fireSelected(); break;
+        case 'Enter': if (!e.repeat) r.landSelected(); break;
+        case 'Backspace': if (!e.repeat) r.exitSelected(); break;
+      }
+      pollHud();
+    };
+    const onKeyUp = (e: KeyboardEvent) => { if (JOY.includes(e.code)) e.preventDefault(); };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp); };
+  }, [pollHud]);
+
   // ---- render loop ----
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -218,37 +249,33 @@ export default function App() {
       offCtx.putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
-      // HUD text overlay (crisp canvas text over the purple status bar;
-      // the multicolor bitmap cannot render readable 1x glyphs)
+      // Status bar in the original layout/colours (from the C64 dumps):
+      // yellow-on-blue clock box top-left, white ID:/ORIG:/DEST:/ALT:
+      // labels with black values at right, blue radio-message strip
+      // below the bar. No invented text.
       if (phaseRef.current === 'radar' && r) {
-        const lines = r.hudLines();
-        const cell = canvas.width / 40; // 24px at 960x600
-        const drawCells = (text: string, col0: number, row: number) => {
-          for (let i = 0; i < text.length; i++) {
-            ctx.fillText(text[i], (col0 + i) * cell + 3, row * cell + 3);
-          }
-        };
+        const sb = r.statusBar();
+        const cell = canvas.width / 40;
         ctx.save();
-        ctx.font = `700 ${Math.round(cell * 0.78)}px "Courier New", ui-monospace, monospace`;
+        ctx.font = `700 ${Math.round(cell * 0.95)}px "Courier New", ui-monospace, monospace`;
         ctx.textBaseline = 'top';
-        ctx.fillStyle = '#ecec70';
-        drawCells(lines.clock, 0, 0);
-        ctx.fillStyle = '#ffffff';
-        drawCells(lines.msg, 0, 1);
-        ctx.fillStyle = '#f0f0f0';
-        lines.data.forEach((d, i) => drawCells(d, 10, i));
-        // Per-aircraft tags beside each glyph: callsign + altitude (hundreds ft)
-        const sxScale = canvas.width / 320, syScale = canvas.height / 200;
-        ctx.font = `700 ${Math.round(11 * sxScale)}px "Courier New", ui-monospace, monospace`;
-        for (const a of r.aircraft) {
-          const b2 = Math.max(0, Math.min(255, Math.round(a.alt / 100)));
-          const trim = (b2 >> 3) + (b2 >> 4);
-          const gx = a.x * sxScale, gy = (a.y - trim) * syScale;
-          const txt = `${a.callsign} ${Math.round(a.alt / 100)}`;
-          ctx.fillStyle = 'rgba(0,0,0,0.7)';
-          ctx.fillText(txt, gx + 14 * sxScale + 1, gy - 6 * syScale + 1);
-          ctx.fillStyle = a.id === r.selectedId ? '#ffe66e' : '#ffffff';
-          ctx.fillText(txt, gx + 14 * sxScale, gy - 6 * syScale);
+        const at = (text: string, col: number, row: number) => {
+          for (let i = 0; i < text.length; i++) ctx.fillText(text[i], (col + i) * cell + 3, row * cell + 3);
+        };
+        ctx.fillStyle = '#2e2bb9'; // C64 blue clock box, cols 0-7 row 0
+        ctx.fillRect(0, 0, 8 * cell, cell);
+        ctx.fillStyle = '#ecec70'; // yellow
+        at(sb.clock, 0, 0);
+        if (sb.demo) { at('- DEMO -', 0, 1); at('PRESS F7', 0, 2); }
+        ctx.fillStyle = '#ffffff'; // white labels, col 8
+        at('ID:', 8, 0); at('ORIG:', 8, 1); at('DEST:', 8, 2); at('ALT:', 8, 3);
+        ctx.fillStyle = '#000000'; // black values, col 13
+        at(sb.id, 13, 0); at(sb.orig, 13, 1); at(sb.dest, 13, 2); at(sb.alt, 13, 3);
+        if (sb.msg) { // blue radio strip just below the bar (row 4)
+          ctx.fillStyle = '#2e2bb9';
+          ctx.fillRect(0, 4 * cell, canvas.width, cell);
+          ctx.fillStyle = '#ffffff';
+          at(sb.msg, 0, 4);
         }
         ctx.restore();
       }
@@ -278,10 +305,8 @@ export default function App() {
     setEvalData(null);
     setPhase('radar');
     closeWin('welcome'); closeWin('options'); closeWin('offers'); closeWin('eval');
-    const vw = window.innerWidth, vh = window.innerHeight;
-    openWin('aircraft', { x: 14, y: 80 });
-    openWin('control', { x: Math.max(8, vw - 308), y: 80 });
-    openWin('status', { x: Math.max(8, vw - 308), y: Math.max(90, vh - 250) });
+    // no windows auto-open: the scope stays clean, control is by
+    // joystick keys; Traffic/Control/Status are on the toolbar if wanted
     requestAnimationFrame(pollHud);
   }, [skill, closeWin, openWin, pollHud]);
 
@@ -358,14 +383,15 @@ export default function App() {
         onFocus={() => focusWin('welcome')} onMove={(x, y) => setWin('welcome', { x, y })}>
         <p className="blurb">
           You are an air-traffic controller on a busy evening shift.
-          Click an aircraft on the radar (or in the Traffic window), then set its
-          heading and altitude. Guide inbound flights onto the runway and land them!
+          Click an aircraft on the radar to select it, then fly it like a C64
+          joystick: left/right = heading, up/down = altitude. Guide inbound
+          flights onto the runway and land them!
         </p>
         <div className="btn-row">
           <button className="btn primary big" onClick={goOptions}>▶ START</button>
           <button className="btn" onClick={() => startRadar(0, true)}>DEMO FLIGHT</button>
         </div>
-        <p className="hint">Mouse only — no access codes, no typing.</p>
+        <p className="hint">←/→ heading · ↑/↓ altitude · SPACE transmit · TAB next plane · ENTER land · F1 pause</p>
       </Win>
 
       {/* ---------- OPTIONS ---------- */}
