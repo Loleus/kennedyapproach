@@ -1794,16 +1794,17 @@ export class KennedyRadar {
     this.keyDirty = true;
   }
   // W $2B01 adjust loop: while the stick is deflected the serve
-  // loop speaks phrase 8 per iteration; on centre ($2B59) it
-  // speaks phrase 25, then jumps into the $2F67 readback.
-  // Keyboard adaptation: held-arrow repeats tick phrase 8
-  // (rate-limited to ~the phrase length); arrow RELEASE (stick
-  // centre) transmits phrase 25 + readback when the pending
-  // order changed since the last transmit.
+  // loop speaks ESS phrase 8 per iteration ($4695 plain speak in
+  // the current voice — NO $FF squelch bracket, correction 15:
+  // the bracket's 0.41 s pause queued 0.82 s per tick and buried
+  // the confirmation).  On centre ($2B59) the original speaks
+  // phrase 25 then jumps into readback; the port's $80 flush at
+  // the readback head would eat a queued 25, so the release
+  // transmits the readback directly.
   stickTick(): void {
-    if (this.animT - this.lastTickT < 0.32) return;
+    if (this.animT - this.lastTickT < 0.42) return;
     this.lastTickT = this.animT;
-    this.onRadio?.([130, 8, 255, 254]);
+    this.onRadio?.([8, 254]);
   }
   keyReleaseTransmit(): void {
     this.record('keyRel', []);
@@ -1811,7 +1812,6 @@ export class KennedyRadar {
     this.keyDirty = false;
     const a = this.selected();
     if (!a || a.state === 'ROLLOUT' || a.state === 'TAXI') return;
-    this.onRadio?.([130, 25, 255, 254]);
     this.readback(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the

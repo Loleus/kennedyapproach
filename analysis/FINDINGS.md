@@ -1538,3 +1538,27 @@ Also: mouse-drag deflection now ticks ESS phrase 8 from
 already ticked from App keydown) — altitude drags are no longer
 silent.  Tests: `check_clicks` (new), `check_blips` (tick sources),
 `check_stage` (newplane tick), `check_phrase3` deleted; suite green.
+
+## Audio correction 15 — tick chain fixes (DC thump, tick backlog, dead phrase-25)
+
+User audition: selection tick sounded like a quick DC shot;
+parameter changes inaudible (zero), confirmed altitude/heading
+should be audible.  Sim-level probe proved emission (mouse drag:
+phrase-8 ticks + release readback fire), so the faults were in
+the render/queue chain:
+- `blipTick` had no filtering: a raw decaying noise burst reads
+  as a DC thump.  Added a 900 Hz high-pass (the audible artifact
+  is the step edge).
+- `stickTick` emitted `[130,8,255,254]`: the `$FF` bracket adds a
+  0.41 s frag-44 pause per tick (0.82 s of audio per queue entry)
+  — ticks backlogged seconds behind themselves during drags,
+  burying the word and delaying the release readback.  The
+  original `$2B01` loop speaks phrase 8 PLAIN via `$4695` in the
+  current voice.  Ticks are now `[8,254]`, gate 0.32 -> 0.42 s
+  (phrase length + $FE gap, back-to-back like the blocking loop).
+- `keyReleaseTransmit` queued `[130,25,255,254]` before the
+  readback, but the readback's leading `$80` flush stops the
+  queue — the phrase-25 prefix could never sound in the port's
+  span model.  Dropped; release transmits the readback directly
+  (the audible confirmation the user asked for).
+Tests: `check_keyrel` updated; suite green (see run log).

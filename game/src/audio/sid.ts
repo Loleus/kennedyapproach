@@ -442,9 +442,13 @@ class SidVoice {
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
+    // High-pass: the audible artifact is the step EDGE, not a DC
+    // thump (user audition: raw burst sounded like a DC shot).
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 900; hp.Q.value = 0.7;
     const g = this.ctx.createGain();
     g.gain.value = level;
-    src.connect(g); g.connect(this.master);
+    src.connect(hp); hp.connect(g); g.connect(this.master);
     src.start(t);
   }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
