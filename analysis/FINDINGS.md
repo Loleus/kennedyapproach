@@ -435,3 +435,13 @@ User: init/flow must match the C64; no invented rules; the VOR icon is invented 
 - Speech: interrupt+debounce replaced by the original K $8E65 ring semantics — messages are appended and spoken sequentially (one voice, never chopped/overlapping); a $80 code in the stream interrupts; a >10 s backlog drops the new message. Zero non-ESS sound unchanged.
 - Demo autopilot inventions removed: the 1000 ft arrival layering at spawn and the 45 s radio throttle.
 - Tests: check_audio AUDIO-OK (append timing exact, $80 interrupt, no sources from UI no-ops), check_mouse2 PASS (0 at construct -> GRD on tick 1; aim/hold/diag/vert/kbd unchanged), check_speech SPEECH-OK, diag_original_generator ALL PASS (168 checks; schedule and DN assertions updated to pool order + l934 rescale).
+
+## 2026-12-28 (later still): true VOR glyph restored; full mouse stick (no axis lock)
+
+User: restore the true VOR icon; full mouse control still bad; cannot circle (kołować).
+
+- VOR icon: M.PRG entry 32 rendered and identified (filled diamond marker). It is now stamped (white-remapped CURSOR_WHITE) instead of the plane icon while an aircraft circles at the VOR (a.holding), and instead of the arrow while a HOLD command is armed under FIRE. The previous round's removal was wrong — the glyph is the original holding/VOR marker ($902D status patterns, $90E4 slot-0 blit).
+- Mouse axis bug (root cause of "cannot circle"): the dominant-axis LOCK kept whichever axis led first for the whole drag, so a diagonal/vertical first move stranded the stick — a later sideways push never accumulated HOLD and altitude drifted. fireDrag now recomputes the dominant axis on every sample (1.3x lead switches immediately, near-diagonal hysteresis). Full control: axis can switch mid-drag without returning to the dead zone.
+- HOLD accumulation: like the digital stick (SVAR$18 += per serve cycle), ANY sustained x-dominant deflection beyond the 6 px dead zone now counts at ~7/s (threshold 8 ~= 1.1 s), not only |dx|>=28. Quick flick = heading step; sustained push = HOLD latch (transmit at crossing, $2C0D).
+- Circling verified headlessly (check_hold_circle): straight push, diagonal-first-then-sideways, and moderate 12 px push all enter HOLD with the hold radio codes; over 600 ticks the aircraft circles the fix (total rotation -540 deg, distance-to-fix 14..41 px after the join, still INBOUND holding at 5000 ft). Earlier CIRCLE-FAIL was a test artifact (second arrival spawned into the holder) plus the axis bug.
+- Regressions: build OK; check_mouse2 PASS; check_speech SPEECH-OK; check_audio AUDIO-OK; diag_original_generator ALL PASS.

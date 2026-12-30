@@ -11,7 +11,7 @@
 // UI lives in App.tsx (fullscreen C64 screens, no OS windows);
 // this module is pure logic + per-frame bitmap preparation.
 
-import { RADARS, ICON_TABLE, ARROW_TABLE, type RadarAirport } from './assets';
+import { RADARS, ICON_TABLE, ARROW_TABLE, CURSOR_GLYPH, type RadarAirport } from './assets';
 import { BOARD_ROUTES } from './routes';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
@@ -297,11 +297,17 @@ const ARROW_WHITE: number[] = ARROW_TABLE.map((b, i) => {
   for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
   return out;
 });
-// (No cursor/"VOR" glyph is stamped for HOLD-armed command:
-// M.PRG entry 32 is the slot-0 cursor record's glyph, not a
-// holding marker — the port previously invented that use.  The
-// commanded arrow stays up; the strip text and ESS speech carry
-// the HOLD order, as in the original.)
+// Entry-32 glyph (M.PRG), white-remapped like the arrows: the
+// VOR/holding marker.  Stamped instead of the plane icon while
+// the aircraft circles at the VOR, and while a HOLD command is
+// armed under FIRE (the status-pattern selection, $902D tables
+// and the $90E4 slot-0 blit, uses this glyph there).
+const CURSOR_WHITE: number[] = CURSOR_GLYPH.map((b, i) => {
+  if (i % 6 >= 3) return b;
+  let out = 0;
+  for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
+  return out;
+});
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -822,12 +828,13 @@ export class KennedyRadar {
     // every serve cycle, so a BRIEF deflection tap turns the plane
     // while a SUSTAINED sideways push crosses |8| and the hold
     // transmits ($2C0D) — a consequence of the deflection, not of
-    // FIRE.  Mouse adaptation: only EXTREME sideways deflection
-    // (|dx| >= 28, beyond the 3-step heading aim) counts, at
-    // ~7 counts/s, so ordinary heading drags never trigger it and
-    // ~1.1 s at the stop does.  The accumulator is not cleared by
-    // returning to neutral (the original adds 0 when centred).
-    if (this.fireBaseHd !== null && !this.holdArmed && this.stickAxis === 'x' && Math.abs(this.stickDx) >= 28) {
+    // FIRE.  Mouse adaptation: like the digital stick, ANY
+    // sustained sideways deflection counts (x-dominant beyond the
+    // 6 px dead zone), at ~7 counts/s — a quick flick steps the
+    // heading at once, ~1.1 s of sustained push latches HOLD.
+    // The accumulator is not cleared by returning to neutral
+    // (the original adds 0 when centred).
+    if (this.fireBaseHd !== null && !this.holdArmed && this.stickAxis === 'x' && Math.abs(this.stickDx) > 6) {
       this.stickHAcc += Math.sign(this.stickDx) * dt * 7;
       if (Math.abs(this.stickHAcc) >= 8) {
         this.holdDir = Math.sign(this.stickHAcc);
@@ -1483,7 +1490,11 @@ export class KennedyRadar {
       const trimVis = trimOfAlt(visAlt);
       const zB7g = commanding ? Math.round(a.y) - trimVis - 5 : zB7;
       if (a.slot !== 0) {
-        if (commanding) {
+        if (commanding && this.holdArmed) {
+          // HOLD armed under FIRE (SVAR$1E latched by the sideways
+          // accumulation): the entry-32 VOR glyph replaces the arrow.
+          this.stampIcon(CURSOR_WHITE, 0, zB5, zB7g, 7, 3);
+        } else if (commanding) {
           const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
           // ARROW_WHITE remaps the solid 11 pairs to 10 so the
           // arrow renders white (screen-code color 1) like the
@@ -1491,6 +1502,10 @@ export class KennedyRadar {
           // forcing colorRAM nibbles whitened the strip, labels
           // and dots inside the glyph rectangle.
           this.stampIcon(ARROW_WHITE, b3c * 42, zB5, zB7g, 7, 3);
+        } else if (a.holding) {
+          // circling at the VOR (kołowanie): entry-32 VOR glyph
+          // instead of the plane icon, at the actual altitude
+          this.stampIcon(CURSOR_WHITE, 0, zB5, zB7, 7, 3);
         } else {
           this.stampIcon(ICON_TABLE, (grp * 8 + b3) * 42, zB5, zB7, 7, 3);
         }
@@ -1712,14 +1727,17 @@ export class KennedyRadar {
     // press-point base while held up/down)
     this.stickDx = dxPx;
     this.stickDy = dyPx;
-    // dominant-axis lock: first axis to lead by 1.3x owns the drag
-    // until both axes fall back into the dead zone
+    // digital-stick axis: the DOMINANT axis of the current
+    // deflection, recomputed on every sample (a 1.3x lead switches
+    // axis immediately — no persistent lock: the old lock stranded
+    // the stick on whichever axis moved first, so after a
+    // vertical start a sideways push never accumulated HOLD).
+    // Near-diagonal samples keep the previous axis (hysteresis).
     const adx = Math.abs(dxPx), ady = Math.abs(dyPx);
     if (adx <= 6 && ady <= 6) this.stickAxis = null;
-    else if (this.stickAxis === null) {
-      if (adx > ady * 1.3) this.stickAxis = 'x';
-      else if (ady > adx * 1.3) this.stickAxis = 'y';
-    }
+    else if (adx > ady * 1.3) this.stickAxis = 'x';
+    else if (ady > adx * 1.3) this.stickAxis = 'y';
+    else if (this.stickAxis === null) this.stickAxis = adx >= ady ? 'x' : 'y';
   }
   endFire(): void {
     this.record('endFire', []);
