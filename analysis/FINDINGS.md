@@ -1258,3 +1258,25 @@ probe_sid4.py, player mode).  Findings:
   — $C544 init only — so $D418 captures are the complete waveform.)
 - If speech still sounds wrong, next suspect is rate: PAL 9659 Hz vs
   NTSC 10027 Hz (latch $65=101 @ 985248/1022730 Hz) — ~4% pitch.
+
+## Audio correction 4 (user report) — $FF is a V2 TEST carrier: squelch clicks + loud pilot channel; ROGER data verified
+
+- essData phrase 19 (both voices) re-captured with tools/probe_essrig.py:
+  byte-identical to shipped data (7720/7721, 8510/8511 samples). The
+  "roger" phrase was always in the port; inaudible-as-roger because
+  of the missing $FF rendering below.
+- Register map settled from K/N code (7 regs/voice): V3 ctrl $D412,
+  V2 ctrl $D40B, V1 ctrl $D404; AD/SR follow each ctrl. N $C544 zeroes
+  $D40E-$D417 (V3 freq/ctrl/AD/SR + filter) then sets V3 SR $F0 and
+  V3 ctrl $41 (triangle gated, freq 0 = frozen DC carrier).
+- K $8EE0 $FF branch: V2 freq hi $1C, ctrl 0->AD 0->SR $F0->ctrl $81
+  (TEST+gate: constant max output), then N dispatch 44 (frag-44
+  pause at volume 7). $81/$82 set V2 SR $80; $FE clears V2 ctrl.
+  While TEST is on, pilot phrases sum carrier+TEST = (1+env)x:
+  env 1.0 after $FF, 8/15 after voice select. Steps at $FF/$FE
+  (idle volume 7) are squelch keying clicks.
+- Port playRadio now renders this: clicks (0.47x step, 0.22x env
+  changes) and (1+env) gain on phrases under TEST (roger 1.533x;
+  whole pilot answer in contact; emergency builder). $80 flush
+  clears the carrier, like K $8EAC. Tower phrases untouched
+  (direct to master). check_radio.ts added; suite 27/27.

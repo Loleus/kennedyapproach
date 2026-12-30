@@ -10,16 +10,18 @@
 //     streams (frags 0-39,
 //     byte-identical re-capture verified).
 //   - Frags 40-44 (J.PRG entries) are silence pauses (rig-measured
-//     257/513/1025/2049/3969 ticks); K $FF = inaudible tick writes
-//     (V2 PW hi $1C, V3 freq hi $00->$81 on gated voices) then N
-//     plays frag 44.  Codes $80/$81/$82 voice selects and all W
-//     serve/setup writes ($33BC/$3309/$394D/$44B5) touch only
-//     gated/test voices.  CORRECTION (user report + static
-//     re-read): those register writes ARE audible V1 waveforms —
-//     new-aircraft noise blip ($33BC), message key-up saw ($448A),
-//     conflict saw ($394D) and the FIRE-press beep (T $849A) —
-//     rendered faithfully by blip()/conflict() below.  Menus,
-//     evaluation and touchdown/crash remain silent.
+//     257/513/1025/2049/3969 ticks).  K $FF/$FE bracket a pilot
+//     transmission: $FF puts voice 2 in TEST mode (ctrl $81 = max
+//     DC output, SR $F0) and plays frag 44; a following $81/$82
+//     sets V2 sustain $80; $FE clears V2 ctrl.  While TEST is on,
+//     its constant output adds to the V3 carrier sum, so pilot
+//     phrases (e.g. the closing "roger") play louder/harsher and
+//     the on/off steps are audible squelch clicks — rendered in
+//     playRadio (gain 1+env; env 1.0 after $FF, 8/15 after voice
+//     select).  The $448A/$394D V1 snippet saws sit at idle volume
+//     and are not perceived as game sounds (user-verified); only
+//     the $33BC new-plane squelch is rendered.  Menus, evaluation
+//     and touchdown/crash remain silent.
 //
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
@@ -31,8 +33,9 @@
 // K.PRG $8EA5/$8EE0 — codes 0-44 select a phrase, $81/$82 select
 // the pilot voice pitch ($C56F/$C571 = 00/$FF and $64/$FD; each
 // voice is stored as its own captured tick stream and played at
-// rate 1.0, no resampling), $FF is the squelch/noise burst before
-// a new speaker, $FE ends the message and $80 stops the queue.
+// rate 1.0, no resampling), $FF keys the V2 TEST carrier (squelch
+// click + frag-44 pause; pilot phrases ride louder), $FE releases
+// it, and $80 stops the queue (and clears the carrier).
 // A new playRadio call flushes the previous message ($80 stop),
 // like the original builders.
 
@@ -129,6 +132,8 @@ class SidVoice {
   private phraseBufs: (AudioBuffer | null)[][] | null = null;
   private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
   private radioSrcs: AudioBufferSourceNode[] = [];
+  private testCarrier = false; // V2 TEST on (K $FF .. $FE bracket)
+  private testEnv = 1; // V2 sustain level: 1.0 after $FF, 8/15 after $81/$82
   private radioEndAt = 0; // ctx time the queued speech drains at (K $8E65 ring)
 
   private phraseBuffer(idx: number, voice: number): AudioBuffer | null {
@@ -170,9 +175,33 @@ class SidVoice {
     this.radioEndAt = t;
   }
 
+  // Squelch keying click: the audible step when K switches the
+  // V2 TEST carrier (its constant output starts/stops scaling the
+  // idle volume 7).  Short band-limited tick, level ~ the step.
+  private squelchClick(at: number, level: number): void {
+    if (!this.ctx || !this.master) return;
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.round(0.012 * sr));
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const out = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) out[i] = Math.random() * 2 - 1;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = 0.5;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(level, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.012);
+    src.connect(lp); lp.connect(g); g.connect(this.master);
+    src.start(at);
+    this.radioSrcs.push(src);
+    src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
+  }
+
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
-  // 129 ($81) / 130 ($82) voice pitch, 254 ($FE) end, 255 ($FF)
-  // squelch = frag-44 pause.  Phrases are queued back-to-back like the
+  // 129 ($81) / 130 ($82) voice pitch, 254 ($FE) carrier release,
+  // 255 ($FF) squelch = V2 TEST on + frag-44 pause.  Phrases are
+  // queued back-to-back like the
   // CIA2-timer-driven original (the game blocks while speaking).
   playRadio(codes: number[]): void {
     if (!this.radioEnabled || this.muted) return;
@@ -188,14 +217,28 @@ class SidVoice {
     const now = this.ctx.currentTime;
     if (this.radioEndAt - now > 10 && codes[0] !== 128) return;
     let t = Math.max(now + 0.02, this.radioEndAt + 0.02);
+    // V2 TEST-carrier state (K $FF: ctrl $81 + SR $F0; voice select:
+    // SR $80; $FE/$80: ctrl 0).  While on, pilot phrases ride on
+    // carrier + TEST sum = (1+env)x volume-nibble waveform.
+    let testOn = this.testCarrier;
+    let testEnv = this.testEnv;
+    const testLevel = () => (testOn ? testEnv : 0);
+    const setTest = (on: boolean, env: number) => {
+      const d = Math.abs((on ? env : 0) - testLevel());
+      if (d > 0.05) this.squelchClick(t, 0.47 * d);
+      testOn = on;
+      testEnv = env;
+    };
     for (const code of codes) {
-      if (code === 128) { this.stopRadioQueue(); t = this.ctx.currentTime + 0.02; continue; }
-      if (code === 129) { this.radioVoice = 0; continue; }
-      if (code === 130) { this.radioVoice = 1; continue; }
-      if (code === 254) { t += 0.06; continue; }
+      if (code === 128) { this.stopRadioQueue(); testOn = false; testEnv = 1; t = this.ctx.currentTime + 0.02; continue; }
+      if (code === 129) { this.radioVoice = 0; if (testOn) setTest(true, 8 / 15); continue; }
+      if (code === 130) { this.radioVoice = 1; if (testOn) setTest(true, 8 / 15); continue; }
+      if (code === 254) { if (testOn) setTest(false, 1); t += 0.06; continue; }
       if (code === 255) {
-        // $FF squelch: K writes tick registers on gated voices
-        // (inaudible), then N plays frag 44 — a 3969-tick pause.
+        // $FF: K puts V2 into TEST mode (ctrl $81, SR $F0) and
+        // dispatches frag 44.  The TEST step is the squelch click;
+        // following pilot phrases ride on the TEST carrier sum.
+        setTest(true, 1);
         t += PAUSE_TICKS[44] / ESS_RATE;
         continue;
       }
@@ -209,12 +252,20 @@ class SidVoice {
       // consistent pitch/duration across all phrases and voices.
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.master);
+      if (testOn) {
+        const g = this.ctx.createGain();
+        g.gain.value = 1 + testEnv; // V3 carrier + V2 TEST sum
+        src.connect(g); g.connect(this.master);
+      } else {
+        src.connect(this.master);
+      }
       src.start(t);
       this.radioSrcs.push(src);
       src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
       t += buf.duration + 0.035;
     }
+    this.testCarrier = testOn;
+    this.testEnv = testEnv;
     this.radioEndAt = t;
   }
 
