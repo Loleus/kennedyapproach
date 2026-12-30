@@ -812,3 +812,22 @@ its verified airborne movement + documented approximations.
   or not); the selected column is highlighted via colorRAM=7 and the
   detailed selected text stays in row 4 ($46B2).  Selecting a plane to
   command it no longer erases all other columns.
+
+## Detail-letter off-by-one + departure stack (user report)
+
+- The per-slot detail glyph ($9145, O.PRG patterns at $5EFC+10*n)
+  is indexed by the ORIGINAL record index SVAR$32 (0-based:
+  pattern 0 = 'A').  The port stamped pattern `slot` (its own
+  1-based numbering, slot0 reserved for the cursor record), so
+  the screen showed B,C,D... while the bar correctly showed
+  A,B,C... — "no A on the screen, but there is E and F".  Fix:
+  stamp pattern `letterIdx` (= slot-1).  Verified byte-exact
+  against a blank-board render (/tmp/simtest/check_detail_takeoff.ts).
+- Parked departures return to the traced ground STACK: every
+  TAKEOFF record spawns at the single threshold point (ATL
+  (144,124)).  The 24 px de-stack queue superseded the stack but
+  walked waiting departures off the strip end (ATL 2nd at x=168,
+  strip ends 152; FTW 3rd at 160, strip ends 120) — user report:
+  departures lining up outside the airport.  Stacking is the
+  original behaviour; records are told apart by bar column and
+  detail letter, and selection cycles through the stack.

@@ -723,19 +723,16 @@ export class KennedyRadar {
       const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 8);
       rollHd = RWY_HD(this.airport.code);
       const rrad = rollHd * Math.PI / 180;
-      // departures already parked at the threshold queue BEHIND
-      // this one (upwind): stacking every parked record on the
-      // identical point made several aircraft read as one plane
-      // on the scope while the bar counted them all (user report).
-      // The queue step must clear the whole glyph or neighbouring
-      // icons stamp into a single blob on the strip: 24 px (the
-      // icon width) for horizontal rolls, 14 px for DEN's vertical
-      // roll (7 px glyph + trail/detail).
-      const queued = this.aircraft.filter(q => !q.destIsAirport && q.state === 'TAKEOFF').length;
-      const qStep = (rollHd === 90 || rollHd === 270) ? 24 : 14;
-      const qoff = off + queued * qStep;
-      startPt = [Math.max(2, Math.min(318, fx - Math.sin(rrad) * qoff)),
-                 Math.max(45, Math.min(198, fy + Math.cos(rrad) * qoff))];
+      // Parked departures STACK at the one traced threshold point
+      // (e.g. ATL records all at (144,124)): the ground stack.  A
+      // previous de-stack queue stepped each waiting departure
+      // 24 px upwind, which walked them straight off the strip
+      // end (ATL second departure centred at x=168, strip ends
+      // 152) — user report: departures lining up outside the
+      // airport.  Stacking is the original behaviour; the bar
+      // columns and detail letters still distinguish the records.
+      startPt = [Math.max(2, Math.min(318, fx - Math.sin(rrad) * off)),
+                 Math.max(45, Math.min(198, fy + Math.cos(rrad) * off))];
     }
     // No gate-distance gating: in the trace slot 8 appears at
     // (320,124) exactly 64 s after slot 7 at the same gate, with
@@ -1615,8 +1612,12 @@ export class KennedyRadar {
           this.stampIcon(SLED, off, zB5 + 8, zB7g + 7, rows, 1);
         }
       }
-      if (a.slot * 10 + 10 <= DETAIL_PATS.length) {
-        this.stampIcon(DETAIL_PATS, a.slot * 10, zB5 + 16, zB7g + 8, 5, 1);
+      // detail letter = original record index SVAR$32 (0-based):
+      // pattern 0 is 'A'.  Indexing by the port's 1-based slot
+      // stamped every letter one too high (screen B,C,D... while
+      // the bar correctly showed A,B,C... — user report).
+      if (a.letterIdx * 10 + 10 <= DETAIL_PATS.length) {
+        this.stampIcon(DETAIL_PATS, a.letterIdx * 10, zB5 + 16, zB7g + 8, 5, 1);
       }
     }
     // No bar redraw after the stamps: the engine expands the bar and
