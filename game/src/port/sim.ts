@@ -110,6 +110,27 @@ export interface Aircraft {
   rollT: number;             // ticks spent in ROLLOUT/TAXI ground states
 }
 
+// Shift length per skill (6.PRG DATA l31 T%(1..5); BASIC line 939
+// passes V23=T%(S) to the engine): TRAINEE 1h, GRAVEYARD 4h,
+// AFTERNOON 13h, MORNING 8h, PRIME TIME 5h on the game clock.
+export const SHIFT_HOURS = [1, 4, 13, 8, 5];
+
+// Small deterministic PRNG (mulberry32).  The traced generator is
+// fixed (same timetable every shift), so callsigns and departure
+// gates are drawn from a per-shift seeded stream instead of
+// Math.random: a shift replays identically (instant replay of the
+// just-finished shift, 6.PRG l800, depends on this determinism).
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 // Speeds in b-units per game second (one engine tick).  Manual:
 // LIGHT/JET/CONCORDE = 2/4/8 miles per minute; 1 grid dot = 1 mile
 // = 8 b-units => 16/32/64 units/min = 0.267/0.533/1.067 per second.
@@ -266,6 +287,11 @@ const STATIONS: Record<string, Record<number, Station>> = {
   NYC: {3:{x:305,y:100,col:3,ex:0,ey:0,prio:1,mc:0}, 4:{x:249,y:193,col:7,ex:0,ey:0,prio:1,mc:0}, 5:{x:105,y:153,col:7,ex:0,ey:0,prio:1,mc:0}, 6:{x:130,y:194,col:1,ex:0,ey:0,prio:1,mc:0}, 7:{x:194,y:194,col:1,ex:0,ey:0,prio:1,mc:0}},
 };
 
+// One recorded player input for instant replay / saved replay
+// (6.PRG l800/l850: the engine buffers inputs; here they are the
+// public command calls, timestamped by engine tick).
+export interface ReplayEvent { tick: number; op: string; args: (number | string)[] }
+
 export class KennedyRadar {
   airport: RadarAirport;
   clean: Uint8Array;   // pristine 64K
@@ -304,10 +330,77 @@ export class KennedyRadar {
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
   stageCodes: Uint8Array;     // per-frame staging codes (bar dynamics)
-  stats = { landings: 0, crashes: 0, conflictMin: 0, delayMin: 0 };
+  // SVAR statistics (6.PRG l980-982): CP completions, EL emergency
+  // landings, C2 raw conflict counter (CF=INT((C2+29)/30)), CR
+  // crashes, EX bad exits, EE exits with emergency, V20 raw delay
+  // counter (FP=INT((V20+29)/30)).  conflictMin/delayMin are kept as
+  // sec/60 mirrors for the HUD.
+  stats = {
+    landings: 0, crashes: 0, conflictMin: 0, delayMin: 0,
+    conflictSec: 0, delaySec: 0, badExits: 0, emergExits: 0,
+    emergLandings: 0, completions: 0,
+  };
+  shiftEndSec: number; // clockSec at which the shift ends (T%(skill) hours)
+  rng: () => number;   // seeded stream (see mulberry32 above)
+  replaying = false;
+  onEvent: ((e: string) => void) | null = null; // 'radio'|'land'|'crash'|'conflict' -> SID
+
+  // ----- instant replay (6.PRG l800: engine records inputs) -----
+  tickCount = 0; // engine ticks completed (replay event timestamps)
+  recording = false;
+  recorded: ReplayEvent[] = [];
+  replayEvents: ReplayEvent[] | null = null;
+  private replayIdx = 0;
+  private suppressRec = 0;
+  private lastDragRecTick = -1;
+  private record(op: string, args: (number | string)[]): void {
+    if (!this.recording || this.suppressRec > 0) return;
+    if (op === 'fireDrag') { // at most one drag sample per engine tick
+      if (this.tickCount === this.lastDragRecTick) return;
+      this.lastDragRecTick = this.tickCount;
+    }
+    this.recorded.push({ tick: this.tickCount, op, args });
+  }
+  private recOff<T>(fn: () => T): T {
+    this.suppressRec++;
+    try { return fn(); } finally { this.suppressRec--; }
+  }
+  applyReplayEvent(e: ReplayEvent): void {
+    const a = e.args;
+    switch (e.op) {
+      case 'select': { const t = this.aircraft.find(x => x.id === (a[0] as number)); if (t) this.select(t); else this.select(null); break; }
+      case 'cycle': this.cycleSelection(a[0] as number); break;
+      case 'turn': this.turnSelected(a[0] as number); break;
+      case 'setHdg': this.setHeadingSelected(a[0] as number); break;
+      case 'alt': this.altitudeSelected(a[0] as number); break;
+      case 'setAlt': this.setAltitudeSelected(a[0] as number); break;
+      case 'land': this.landSelected(); break;
+      case 'hold': this.holdSelected(); break;
+      case 'exit': this.exitSelected(); break;
+      case 'fire': this.fireSelected(); break;
+      case 'beginFire': this.beginFire(); break;
+      case 'fireDrag': this.fireDrag(a[0] as number, a[1] as number); break;
+      case 'endFire': this.endFire(); break;
+    }
+  }
+  applyDueReplay(): void {
+    if (!this.replayEvents) return;
+    while (this.replayIdx < this.replayEvents.length &&
+           this.replayEvents[this.replayIdx].tick <= this.tickCount) {
+      this.applyReplayEvent(this.replayEvents[this.replayIdx]);
+      this.replayIdx++;
+    }
+  }
 
   constructor(airport: RadarAirport, skill: number, demo: boolean) {
     this.airport = airport; this.skill = skill; this.demo = demo;
+    this.shiftEndSec = this.clockSec + (SHIFT_HOURS[Math.max(1, Math.min(5, skill)) - 1] ?? 1) * 3600;
+    // per-shift seed: same airport+skill replays the same callsign /
+    // departure-gate draws (deterministic generator, as traced)
+    let seed = 0x4B41454F; // 'KAEO'
+    for (const ch of airport.code) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+    seed = (Math.imul(seed ^ (skill * 2654435761), 2654435761)) >>> 0;
+    this.rng = mulberry32(seed || 1);
     this.bank = airport.bank;
     this.bmpBase = airport.bank + airport.charsetRel;
     this.screenBase = airport.bank + airport.screenRel;
@@ -377,7 +470,7 @@ export class KennedyRadar {
     };
     const gate = destIsAirport
       ? entryGate(flight.entry ?? 'EAST')
-      : board.gates[(Math.random() * board.gates.length) | 0];
+      : board.gates[(this.rng() * board.gates.length) | 0];
     let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return false;
     {
@@ -515,8 +608,13 @@ export class KennedyRadar {
     // is b2=2 = 125 ft) — all types enter at 5000 ft
     const ENTRY_ALT: Record<string, number> = { LIGHT: 5000, JET: 5000, CONCORDE: 5000 };
     const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 0;
-    // demo attract only: stack arrivals on free 1000 ft layers so
-    // the autopilot's traffic never shares an altitude in the hold
+    // Demo attract ONLY: stack arrivals on free 1000 ft layers so
+    // the autopilot's traffic never shares an altitude in the hold.
+    // This is part of the demo-autopilot stand-in for the traced
+    // replay film (U.PRG): the film's recorded inputs space the
+    // traffic, the port autopilot cannot — layers keep the attract
+    // mode from being a midair crashfest.  Player shifts never see
+    // this (arrivals keep cmdAlt null at the 5000 ft entry).
     let arrCmdAlt: number | null = null;
     if (this.demo && destIsAirport) {
       for (const L of [0, 1, 2, -1, -2, 3]) {
@@ -526,9 +624,9 @@ export class KennedyRadar {
       }
       if (arrCmdAlt === null) arrCmdAlt = spawnAlt;
     }
-    const csNum = String(100 + ((Math.random() * 900) | 0));
+    const csNum = String(100 + ((this.rng() * 900) | 0));
     const cs = type === 'LIGHT' ? 'N' + csNum
-      : AIRLINES[(Math.random() * AIRLINES.length) | 0] + csNum;
+      : AIRLINES[(this.rng() * AIRLINES.length) | 0] + csNum;
     this.aircraft.push({
       id: this.nextId++, slot, callsign: cs,
       // ORIG/DEST are the gate label printed on THIS board and this
@@ -578,13 +676,14 @@ export class KennedyRadar {
     this.say(parts.length ? `${cs},${parts.join(',')}` : `${cs} SAY HEADING AND ALTITUDE`, 3);
   }
   // joystick fire button: transmit current commands
-  fireSelected(): void { const a = this.selected(); if (a) this.ack(a); }
+  fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
   cycleSelection(dir: number): void {
+    this.record('cycle', [dir]);
     if (!this.aircraft.length) return;
     const i = this.aircraft.findIndex(a => a.id === this.selectedId);
     const n = this.aircraft.length;
     const j = i < 0 ? (dir > 0 ? 0 : n - 1) : (((i + dir) % n) + n) % n;
-    this.select(this.aircraft[j]);
+    this.recOff(() => this.select(this.aircraft[j]));
   }
 
   update(dt: number): void {
@@ -658,6 +757,7 @@ export class KennedyRadar {
 
   // one engine tick: clock +1 game-second, aircraft move
   stepTick(): void {
+    this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
     if (this.clockSec >= this.nextGenClock && this.spawn()) this.nextGenClock += GEN_TICK_S;
@@ -966,12 +1066,13 @@ export class KennedyRadar {
         if (onStrip) {
           // touchdown: roll out down the runway, then taxi clear
           // (the aircraft stays on the ground after landing; the
-          // flight completion counts when it taxis off)
+          // flight completion counts when it taxis off).  No radio
+          // text: "LANDING!" is not a T.PRG fragment (port-invented,
+          // removed) — the SID touchdown sound marks it instead.
           a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
-          const csT = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-          this.say(`${csT},LANDING!`, 3);
+          this.onEvent?.('land');
         }
-        else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
+        else { this.stats.crashes++; this.onEvent?.('crash'); a.state = 'DONE'; }
       } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
         // descended into ground away from airport (only if player commanded 0)
         if (a.cmdAlt === 0) {
@@ -979,17 +1080,29 @@ export class KennedyRadar {
             // reached zero over the field aligned (end of the
             // deflection-down sequence): touchdown, as from LANDING
             a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
-            const csT = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-            this.say(`${csT},LANDING!`, 3);
-          } else { this.stats.crashes++; this.say('CRASH'); a.state = 'DONE'; }
+            this.onEvent?.('land');
+          } else { this.stats.crashes++; this.onEvent?.('crash'); a.state = 'DONE'; }
         }
       }
       // leaving the sector: only after the icon has been on screen,
-      // remove it once fully past an edge (never vanish mid-map)
+      // remove it once fully past an edge (never vanish mid-map).
+      // An inbound that leaves without landing is a BAD EXIT (EX,
+      // 6.PRG l993 — a firing offence, like a crash); the previous
+      // "+2 delay minutes per exit" was invented and is gone.  An
+      // outbound leaving the scope completes its flight (CP); one
+      // leaving on the deck counts as an exit with emergency (EE).
       if (a.entered && (a.x < -28 || a.x > 348 || topNow > 204 || topNow + 7 < 0)) {
-        if (a.state === 'INBOUND') this.stats.delayMin += 2;
+        if (a.state === 'INBOUND') this.stats.badExits++;
+        else if (!a.destIsAirport) {
+          if (a.alt < 1000) this.stats.emergExits++;
+          else this.stats.completions++;
+        }
         a.state = 'DONE';
       }
+      // flight delays (V20 raw counter, FP=INT((V20+29)/30)): an
+      // inbound circling in the hold is being delayed, one raw
+      // second per engine tick it spends holding
+      if (a.destIsAirport && a.holding && a.state === 'INBOUND') this.stats.delaySec += CLOCK_PER_TICK;
     }
     // conflicts / collisions
     let conflict = false;
@@ -1003,16 +1116,19 @@ export class KennedyRadar {
         // is a conflict); 1 dot = 16 px horizontally, 8 px vertically
         const dDots = Math.hypot((ca.x - cb.x) / 16, (ca.y - cb.y) / 8);
         const dAlt = Math.abs(a.alt - b.alt);
-        if (dDots < 3 && dAlt < 1000) { conflict = true; this.stats.conflictMin += CLOCK_PER_TICK / 60; }
+        if (dDots < 3 && dAlt < 1000) { conflict = true; this.stats.conflictSec += CLOCK_PER_TICK; }
         if (dDots < 0.4 && dAlt < 500) {
           a.state = 'DONE'; b.state = 'DONE';
-          this.stats.crashes += 2; this.say('CRASH');
+          this.stats.crashes += 2; this.onEvent?.('crash');
         }
       }
     }
     // the original shows CONFLICT in the bar's left box (row 2), not in
     // the radio strip — see prepareFrame()
+    if (conflict && !this.conflictNow) this.onEvent?.('conflict');
     this.conflictNow = conflict;
+    this.stats.conflictMin = this.stats.conflictSec / 60;
+    this.stats.delayMin = this.stats.delaySec / 60;
     this.aircraft = this.aircraft.filter(a => a.state !== 'DONE');
     if (this.selectedId !== null && !this.aircraft.some(a => a.id === this.selectedId)) this.selectedId = null;
   }
@@ -1314,21 +1430,26 @@ export class KennedyRadar {
     this.setCursorFree(c.x, c.y);
   }
   select(a: Aircraft | null): void {
+    this.record('select', [a ? a.id : -1]);
     this.selectedId = a ? a.id : null;
-    // selecting does not touch the flight mode: a ROUTE aircraft keeps
-    // following its corridor until the player issues a heading order
-    if (a && a.cmdAlt === null) a.cmdAlt = Math.round(a.alt / 500) * 500;
+    // selecting must not touch the aircraft's orders: the previous
+    // version snapped cmdAlt to the nearest 500 ft on selection, so
+    // merely clicking a plane at e.g. 5125 ft started a descent —
+    // invented behaviour, removed.  A ROUTE aircraft keeps following
+    // its corridor until the player issues a heading order.
   }
   selectedOrNull(): Aircraft | null { return this.selected(); }
   // Direction orders are PENDING until FIRE transmits them
   // (joystick semantics): setters only change cmdHd/cmdAlt; the
   // pilot readback happens in fireSelected()/endFire().
   turnSelected(deltaDeg: number): void {
+    this.record('turn', [deltaDeg]);
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false; a.holding = false; // heading order: leave the corridor / the circle
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
   }
   setHeadingSelected(deg: number): void {
+    this.record('setHdg', [deg]);
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false; a.holding = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
@@ -1343,18 +1464,23 @@ export class KennedyRadar {
   // approach guidance engages (explicit sequence end), for stick,
   // wheel and buttons alike
   private maybeLandAtZero(a: Aircraft): void {
-    if (a.cmdAlt === 0 && a.destIsAirport && !a.landing &&
+    if (a.cmdAlt === 0 && !a.landing &&
         a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
-      this.landSelected();
+      // any aircraft ordered to zero engages approach guidance at
+      // the field — landing a departure (dest elsewhere) this way
+      // is the emergency landing counted as EL (6.PRG l998)
+      this.recOff(() => this.landSelected());
     }
   }
   altitudeSelected(deltaFt: number): void {
+    this.record('alt', [deltaFt]);
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
     this.maybeLandAtZero(a);
   }
   setAltitudeSelected(ft: number): void {
+    this.record('setAlt', [ft]);
     const a = this.selected(); if (!a) return;
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
@@ -1379,6 +1505,7 @@ export class KennedyRadar {
   // selects the aircraft under the cursor and anchors the stick
   // neutral point; release only speaks the pilot readback.
   beginFire(): void {
+    this.record('beginFire', []);
     const a = this.selected(); if (!a) return;
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
@@ -1386,6 +1513,7 @@ export class KennedyRadar {
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
   }
   fireDrag(dxPx: number, dyPx: number): void {
+    this.record('fireDrag', [dxPx, dyPx]);
     // record the stick deflection; stepTick integrates it live
     // (continuous turn while held sideways, altitude order from the
     // press-point base while held up/down)
@@ -1393,16 +1521,19 @@ export class KennedyRadar {
     this.stickDy = dyPx;
   }
   endFire(): void {
+    this.record('endFire', []);
     const a = this.selected();
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
     if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') this.ack(a); // release = pilot readback only
   }
   landSelected(): void {
+    this.record('land', []);
     // steer to an approach fix on the runway axis, then along the axis,
     // flying a stepped approach profile down (guidance recomputed
-    // every tick in stepTick while `landing` is set)
-    const a = this.selected(); if (!a || !a.destIsAirport) return;
+    // every tick in stepTick while `landing` is set).  No dest gate:
+    // clearing a departure to land back is an emergency landing (EL).
+    const a = this.selected(); if (!a) return;
     if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
     a.mode = 'MANUAL'; a.landing = true;
     const ap = this.airport.airport;
@@ -1461,6 +1592,7 @@ export class KennedyRadar {
     a.mode = 'ROUTE'; a.route = oval; a.wp = 1; a.routeDir = 1; a.holding = true;
   }
   holdSelected(): void {
+    this.record('hold', []);
     const a = this.selected(); if (!a || !a.destIsAirport) return;
     if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
     // toggle for H key / HOLD button (extra to the stick): pressing
@@ -1472,9 +1604,14 @@ export class KennedyRadar {
     this.say(`${cs},HOLDING AT VOR`, 3);
   }
   exitSelected(): void {
+    this.record('exit', []);
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false;
-    a.cmdHd = (Math.atan2(160 - a.x, -(100 - a.y)) * 180 / Math.PI + 360) % 360;
+    // fly straight out on the current heading (the previous version
+    // aimed at a hardcoded scope-centre point — invented geometry).
+    // In the original there is no exit button: heading orders do
+    // this; Backspace/EXIT is a keyboard adaptation of that.
+    a.cmdHd = a.hd;
     a.cmdAlt = 4000; // manual: aircraft exit the area at 4000 ft
     a.destIsAirport = false;
     this.ack(a);
