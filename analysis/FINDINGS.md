@@ -99,7 +99,7 @@ pętla gry, 5008 zapisów ekranu, pełny stan VIC).
 | $8100/$86E0 | T (teksty) / K (driver sprite) |
 | $95A0 | A-E.PRG parametry lotnisk |
 | $9800 | J.PRG dane mowy ESS (45 fraz: indeks 45×4 B + bloki sterujące + próbki; relokacja z $5000) |
-| $C000 | N.PRG bufor próbek ESS; silnik mowy ESS od $C080 (API $C4CF przez $C080, odtwarzanie przez $D418 co ~9830 Hz, CIA2 Timer A $65) |
+| $C000 | N.PRG bufor próbek ESS; silnik mowy ESS od $C080 (API $C4CF przez $C080, odtwarzanie przez $D418 co tick CIA2 Timer A: latch $65=101 → 985248/102 ≈ 9659 Hz; handler nie pisze co tick — wartość trzymana, więc dump samych zapisów gra ~2× za szybko) |
 | $C580 | U.PRG demo |
 | **$C800-$CBFF** | **S.PRG = 16 DEFINICJI SPRITE'ÓW samolotów** (sloty $20-$2F) |
 | $CC00 | ekran radaru (bank3, bufor A) — **generowany przez silnik** (5008 zapisów) |
@@ -280,6 +280,22 @@ do `game/public/fonts/`). Wcześniejszy wariant Wozzle cofnięty.
 Opcje Audio (Sound, Volume+test, UI/Radio/Alarm sounds) i Graphics
 (Fullscreen, Scale dropdown 960/1440/1920, Smooth scaling,
 Scanlines) — pełne i działające, zapis w localStorage.
+
+### Start zmiany gracza i tempo mowy (2026-12-28)
+
+Batch startowy (sloty 0–3) w śladzie `ka_clk` to stan demo/replay.
+W trybie gracza BASIC l940 wpisuje bajt 10=$FF (nieaktywny) do
+wszystkich 26 slotów tuż przed `USR(MAIN)`, a blok tworzenia
+lotów w W ($2303) jest bramkowany SVAR30=DM (czyli działa tylko
+gdy DM=0). Gracz zaczyna z pustą pulą rekordów; loty pojawiają
+się wyłącznie na tickach generatora (ATL S1: +64…+576 s = 9 lotów
+w zmianie treningowej). Demo zachowuje batch ze śladu.
+
+Mowa ESS: ekstrakcja z sygnaturą czasową ticków CIA2 (9659 Hz)
+daje frazę 1 = 4350 ticków ≈ 0,45 s (wcześniejszy dump samych
+zapisów $D418: 2210 próbek/9830 Hz = 0,22 s — tempo i wysokość
+×~2 za szybkie). Współczynniki głosów $81/$82 liczone per fraza
+z czasów ticków (v0 ≈ 1,08–1,15, v1 ≈ 1,07–1,31).
 
 ### Pudełko konfliktu i prędkość przelotowa (2026-12-28)
 

@@ -30,7 +30,7 @@
 // $FF is the squelch/noise burst before a new speaker, $FE ends
 // the message and $80 stops/clears the queue.
 
-import { ESS_PHRASES, ESS_RATE } from './essData';
+import { ESS_PHRASES, ESS_RATE, ESS_VOICE_RATES } from './essData';
 
 interface ToneOpts { type?: OscillatorType; vol?: number; slideTo?: number }
 
@@ -164,7 +164,7 @@ class SidVoice {
       const v = (i & 1) === 0 ? (b & 0x0F) : (b >> 4) & 0x0F;
       raw[i] = (v - 7.5) / 7.5; // ESS silence sits at volume 7-8
     }
-    // resample 9830 Hz (CIA2 $65-count tick) -> context rate
+    // resample ESS_RATE (CIA2 timer tick, latch $65 -> 9659 Hz) -> ctx rate
     const sr = this.ctx.sampleRate;
     const len = Math.max(1, Math.round((raw.length * sr) / ESS_RATE));
     const buf = this.ctx.createBuffer(1, len, sr);
@@ -226,10 +226,14 @@ class SidVoice {
       if (code < 0 || code >= ESS_PHRASES.length) { t += 0.07; continue; }
       const buf = this.phraseBuffer(code);
       if (!buf) continue;
-      // ESS pitch ($C56F/$C571) is a frame-repeat change: voice 0
-      // ($81: 00/$FF) runs ~1.18x, voice 1 ($82: $64/$FD) ~1.55x
-      // the captured (00/$00) streams, phrase dependent.
-      const rate = this.radioVoice === 1 ? 1.55 : 1.18;
+      // ESS pitch ($C56F/$C571) is a frame-repeat change: the two
+      // voices shorten each phrase by a phrase-dependent factor
+      // (measured tick durations, ESS_VOICE_RATES ~1.07-1.31x).
+      // Buffers are tick-accurate at ESS_RATE, so these rates only
+      // reproduce the $81/$82 shortening, not pitch by resampling
+      // the raw writes (the earlier flat 1.18/1.55 on a write-only
+      // dump ran ~2x too fast and too high).
+      const rate = ESS_VOICE_RATES[this.radioVoice]?.[code] ?? 1.1;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = rate;

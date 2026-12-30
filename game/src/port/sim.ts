@@ -52,9 +52,10 @@ export { RADARS };
 // modeled in this port — DN stays unscaled, as intended.)
 //
 // Hard bound from the record table: $9400-$959F holds 26 records
-// (BASIC l940 initializes slots 0..25); with slot 0 the cursor
-// record, at most 25 aircraft exist at once — the generator
-// waits for a free slot instead of piling up without limit.
+// (BASIC l940 initializes slots 0..25 inactive); at most 25
+// aircraft exist at once — the generator waits for a free slot
+// instead of piling up without limit.  GEN_INIT below is the
+// demo-replay starting state only (see constructor).
 const GEN_TICK_S = 64; // traced ATL/S1 tick (DN=5 -> 2*INT(160/5))
 const MAX_AIRCRAFT = 25;
 type GenFlight = { kind: 'GRD' | 'AIR'; type: 'LIGHT' | 'JET'; entry?: 'EAST' | 'SOUTH' | 'NORTHB' };
@@ -460,10 +461,16 @@ export class KennedyRadar {
     this.colorClean.set(board.colors);
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
-    // Original init (VC64 boot trace): the initial flight batch
-    // already exists at shift start (created by the loader before
-    // the gameplay screen), timetable ticks add one flight every
-    // 64 clock seconds after that.
+    // Initial flight batch: DEMO ONLY.  The attract film (ka_clk
+    // trace) starts with slots 0-3 already active because the
+    // replay supplies that state; the flight-creation block in W
+    // ($2303, gated on SVAR30=DM) runs only in player mode, and
+    // BASIC l940 pokes byte10=$FF (inactive) into all 26 slots
+    // immediately before USR(MAIN) — a player shift starts with
+    // an EMPTY record pool and flights appear only on generator
+    // ticks (trainee ATL: 9 flights in the 600 s shift, first at
+    // +64 clock-s).  Seeding the demo batch into player shifts
+    // gave the instant 4-aircraft queue on the threshold.
     this.genIdx = 0;
     // BASIC l932/l938: DN = 2*S+M+2, interval = 2*INT(160/DN) clock-s
     // (S = this shift's skill at this airport, M = airport index 1..5)
@@ -471,7 +478,7 @@ export class KennedyRadar {
     const dn = 2 * Math.max(1, Math.min(5, skill)) + mIdx + 2;
     this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
     this.nextGenClock = this.clockSec + this.genTickS;
-    for (const f of GEN_INIT) this.spawn(f);
+    if (demo) for (const f of GEN_INIT) this.spawn(f);
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
