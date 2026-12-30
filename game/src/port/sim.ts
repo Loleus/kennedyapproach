@@ -114,7 +114,7 @@ const AIRLINES = ['UN', 'AM', 'DL', 'AF'];
 const CLOCK_PERIOD_S = 58 / 50;
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
-const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
+const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-unit = 62.5 ft)
 
 // ---------------- radar ----------------
 export interface Aircraft {
@@ -126,6 +126,7 @@ export interface Aircraft {
   cmdTurnDir: number; // stick side for exact-180 orders (+1 right / -1 left / 0 default)
   entered: boolean; // true once any part of the icon has been on screen
   turnAcc: number; // b-units travelled toward the next 45° turn step
+  stepT: number; // clock-s since last literal engine position step (steps every 2)
   // corridor flight: ROUTE follows the printed airway waypoints
   // (ground point x+12/y) until the player issues a heading command
   // (MANUAL) — altitude commands keep the route.  `landing` marks
@@ -171,14 +172,20 @@ function lcg888F(seedByte: number): () => number {
 
 // Speeds in b-units per clock-second (1 engine tick = 1 clock-s;
 // 1 b0-unit = 2 px, 1 b1-unit = 1 px, 1 grid dot = 8 b-units).
-// Cruise 0.5 b-units/clock-s: from the manual's JET figure
-// (4 mi/min = 0.533 b-units/s at 1 grid dot = 1 mi), rounded to
-// the engine's binary-friendly step; LIGHT uses the same cruise
-// class in the player pool dumps.  (An earlier revision fitted
-// speeds to the demo-film trace instead — demo playback rates
-// are not engine constants.)  CONCORDE was port-only invention
-// and is deleted: no such type appears in the player records.
+// Cruise is NOT continuous: emulator probes of the real W loop
+// (tools/probe_move.py / probe_class.py / probe_jet.py) show every
+// airborne record stepping exactly 1 b-unit along its heading byte
+// b3 every 2 clock-s, identical for LIGHT and JET records (mean
+// 0.5 b/clock-s per axis — the older continuous model kept the mean
+// but smoothed the step and shortened diagonals).  AC_SPEEDS now
+// only feeds the turn accumulator and the ground-roll analogs.
 const AC_SPEEDS: Record<string, number> = { LIGHT: 0.5, JET: 0.5 };
+
+// Engine heading-byte step vectors U8[b3] in pool (b0,b1) space
+// (y down): b3=0 W, 1 SW, 2 S, 3 SE, 4 E, 5 NE, 6 N, 7 NW.
+const U8: ReadonlyArray<readonly [number, number]> = [
+  [-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1],
+];
 
 // ---- board data recovered from the game PRGs (board_data.json) ----
 // charset: X.PRG body[0:2048] — 256 glyphs stored as 8 row planes:
@@ -754,7 +761,7 @@ export class KennedyRadar {
       // the player/demo orders a climb — then the TAKEOFF roll runs)
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null, cmdTurnDir: 0,
       state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
-      entered: false, turnAcc: 0,
+      entered: false, turnAcc: 0, stepT: 0,
       // All aircraft fly straight at their entry/ordered heading
       // (MANUAL): the engine record steers by heading byte only —
       // no auto-corridor, no auto-hold.  The demo film's autopilot
@@ -1152,12 +1159,11 @@ export class KennedyRadar {
         a.entered = true;
         topNow = a.y - 5;
       } else if (a.state !== 'DONE' && !dwelling) {
-      // Movement in b-units per tick (1 b0-unit = 2 px, 1 b1-unit =
-      // 1 px; 1 grid dot = 8 b-units = 16x8 px). Engine headings are
-      // the 8 compass points; a turn steps 45° per grid dot travelled
-      // (manual: turning radius 1.5 mi).
-      // Diagonal components are
-      // normalized in b-space (engine $8A2F vector scaling).
+      // Movement (1 b0-unit = 2 px, 1 b1-unit = 1 px): the engine
+      // heading byte makes the aircraft step exactly 1 b-unit along
+      // U8[b3] every 2 clock-s (emulator-probed literal rule; all
+      // aircraft classes alike).  A turn steps 45° per grid dot
+      // travelled (manual: turning radius 1.5 mi).
       const u = a.speed;
       const q45 = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
       const target45 = q45(a.cmdHd ?? a.hd);
@@ -1172,13 +1178,21 @@ export class KennedyRadar {
         if (target45 === h45) { a.turnAcc = 0; a.cmdTurnDir = 0; }
       }
       a.hd = h45 * 45;
-      const r = a.hd * Math.PI / 180;
-      a.x += Math.sin(r) * u * 2;
-      a.y -= Math.cos(r) * u;
-      // climb/descent: 1000 ft per grid dot (125 ft per b-unit)
-      const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
-      const dAlt = tAlt - a.alt;
-      a.alt += Math.max(-FT_PER_UNIT * u, Math.min(FT_PER_UNIT * u, dAlt));
+      // Literal engine step: every 2 clock-s the airborne record
+      // steps 1 b-unit along U8[b3]; altitude steps ±2 b2-units
+      // (125 ft) on the same cadence toward the commanded altitude
+      // (probed: b2 converges in +2 jumps per 2 clock-s).  Port x is
+      // px (= 2*b0), port y is px (= b1).  b3 from the port heading
+      // index h45 (0=N,1=NE,2=E,...): b3 = (6 - h45) mod 8.
+      a.stepT += 1;
+      if (a.stepT >= 2) {
+        a.stepT -= 2;
+        const b3 = (((6 - h45) % 8) + 8) % 8;
+        a.x += U8[b3][0] * 2;
+        a.y += U8[b3][1];
+        const tAlt = a.cmdAlt !== null ? a.cmdAlt : a.alt;
+        a.alt += Math.max(-FT_PER_UNIT, Math.min(FT_PER_UNIT, tAlt - a.alt));
+      }
       const trimNow = trimOfAlt(a.alt);
       topNow = a.y - trimNow - 5;
       if (!a.entered && a.x + 24 >= 0 && a.x < 320 && topNow < 200 && topNow + 7 >= 0) a.entered = true;

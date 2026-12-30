@@ -555,3 +555,36 @@ Hand-traced the serve block $2B89-$2F54 for the $8909 indirect stores ($2EE2 pri
 - So per-record movement parameters really are **dynamically stack-allocated** (values/pointers are leftovers composed per pass), updated at main-loop pace while the raster shows the previous shadow — matching the user's "different clock" hint. Pinning the exact b0/b1 step requires a literal K-stack/CPU-stack emulator run over the loop (including stale-slot initial state), not hand tracing.
 
 Port movement stays the dump-validated model. This closes the hand-trace phase; remaining decode items need emulator-grade tooling (literal W-loop simulation), unavailable in this environment.
+
+## 2026-12-28 (later): literal K-stack emulator run — movement step established and implemented
+
+Built the missing tooling instead of hand-tracing: `tools/trace_serve.py` runs the
+real W MAIN loop on the existing `tools/ka_cpu.py` emulator (ka_bank image +
+BASIC-equivalent init from `run_engine_diag.setup_variables`, ATL S1, DM=0),
+logging every changing pool write. Probes in `tools/probe_move.py`,
+`tools/probe_class.py`, `tools/probe_jet.py` (fresh boot per config, poke pool
+bytes after the baseline step, observe next serve).
+
+Established literal movement rule:
+- Every **2 clock-s** (ΔSVAR$0C = 2 between step events; first step exactly
+  2 clock-s after activation — the SVAR$72 60/240 dwell does not delay motion)
+  each airborne record steps **1 b-unit along U8[b3]**: b3: 0=(−1,0)W, 1=(−1,+1)SW,
+  2=(0,+1)S, 3=(+1,+1)SE, 4=(+1,0)E, 5=(+1,−1)NE, 6=(0,−1)N, 7=(−1,−1)NW
+  (φ = 180°−45°·b3). Poked b3 persists and the step follows it.
+- **Class-invariant**: poking b4/b5/b6 (incl. ram_09 JET pattern 4/64/0) does not
+  change magnitude or period; a JET-pattern creation (found by $FB seed scan in
+  probe_jet.py, seed $01 → slot1 b5=64,b6=0) steps identically (0,+1) at b3=2.
+- Altitude: b2 converges to commanded b7 in **±2 b2-unit jumps per step event**
+  (observed 20→22→24 at ~1-period spacing) = 125 ft per 2 clock-s.
+- Slot0 (cursor record) is special: 2 b-units per 1 clock-s along its b3.
+- All pool writes funnel through the $8D6A store-back ($8D77); the step is
+  computed into the record image during the gated serve ($2E13/$37FB branch);
+  intermediate passes only blit/test (the $85xx loop is the $902D sprite copy).
+  Timing is pass-relative ($8AD8 counters), so emulator cadence in clock-s is
+  exact despite approximate cycle counting.
+
+Port change (`sim.ts`): replaced continuous cruise integration with the literal
+rule — per-aircraft `stepT` accumulator; every 2 ticks step (U8[b3]·(2px,1px))
+and altitude ±125 ft toward cmdAlt. Turn accumulator and ground-roll analogs
+unchanged. Tests after change: diag 142 ALL PASS, mouse2 PASS, STRAIGHT-OK,
+CIRCLE-OK, SPEECH-OK, AUDIO-OK, build OK.
