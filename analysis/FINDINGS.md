@@ -1582,3 +1582,14 @@ PIPS at the true register frequencies (noise ticks deleted):
   produces is the artifact (as on the original/emulator chain).
 `check_blips` updated (osc + freq for both pips); sim kinds
 unchanged ('fire'/'newplane'), suite green.
+
+## Host fix — duplicate rAF loop guard (clock ran 2x)
+
+User report: game clock suddenly ~2x fast.  Sim-side rate measured
+correct in isolation (CLOCK_PERIOD_S=58/50, 1 game-s/tick: 8 ticks
+per 10 s probe; recent sim diffs verified clock untouched), so the
+2x was host-side: an HMR remount left a second animation loop
+alive, both loops feeding `update(0.02)` -> exactly double clock
+(and double movement).  Fix: module-token guard in App.tsx — each
+loop captures a token, self-terminates when superseded; cleanup
+clears the token.  No sim constants changed.

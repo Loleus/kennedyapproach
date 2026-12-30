@@ -198,6 +198,12 @@ function ToggleRow({ label, value, onChange, language }: {
   );
 }
 
+// Duplicate-rAF-loop guard (module token): if an HMR remount ever
+// leaves a second animation loop alive, both loops feed
+// KennedyRadar.update() and the game clock runs at 2x.  Each loop
+// captures its token and self-terminates when superseded.
+let radarLoopToken: object | null = null;
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offRef = useRef<HTMLCanvasElement | null>(null);
@@ -601,7 +607,10 @@ export default function App() {
     let loopErrShown = false;
     let last = performance.now();
     let palAcc = 0;
+    const token = {};
+    radarLoopToken = token;
     const loop = (t: number) => {
+      if (radarLoopToken !== token) return; // superseded loop: stop
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const r = radarRef.current;
@@ -663,7 +672,7 @@ export default function App() {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); glCanvas.remove(); };
+    return () => { if (radarLoopToken === token) radarLoopToken = null; cancelAnimationFrame(raf); glCanvas.remove(); };
   }, [titleFrame]);
 
   // ---- pointer on the radar canvas: joystick-on-aircraft ----
