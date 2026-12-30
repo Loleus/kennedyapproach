@@ -517,3 +517,14 @@ No code change this round: port dynamics (speeds, turn quantization, straight fl
 - $41F3 is a blit/voice refresh gate (SVAR$36/SVAR$3C tests, then $902D + SID voice2 setup at $4211), not creation.
 
 No code change: dwell unit unpinned (would be invented), movement dynamics already dump-validated. Tests unchanged (ALL PASS from previous round).
+
+## 2026-12-28 (later still): serve-visit period investigation — unpinned, dwell stays unimplemented
+
+Goal: pin the period of one serve visit so SVAR$72 (60/240) could become a spawn dwell.
+
+- $8EE0 (speech tick) is **never called directly** anywhere in W/K (grep: zero JSR/JMP) — it is an IRQ-vector entry installed at runtime (K $8B94 dispatch reads the $8654-$8659 pointer slots). It gates speech processing on CIA2 ICR bit0 ($DD0F&1): when the timer-A flag is set it exits immediately.
+- $8EDC, called from the demo head ($26DE), the $4695 flush loop ($46AB: while counter>0 { $8EDC; reload-- }) and K $8DFF, is a **no-op stub** (LDA #0; BEQ to the RTS at $8F49) — a placeholder wait that does nothing in the dump.
+- **No raster synchronization in W or K**: zero $D012 reads, no $0314/$0315 IRQ installs, no CIA2 timer-load writes ($DD04/$DD05) in any decoded module (K, W, G loader, BOOT). BASIC l13010 only sets CIA user-port modes. The main loop $8B94->$2303...->$3103 JMP $8B94 free-runs as far as the decoded code shows; frame pacing, if any, comes from the runtime-installed IRQ (loader/kernel NMI path) whose setup is not in the decoded PRGs.
+- vic_log_demo.json has no timestamps; ka_clk's "58 PAL frames per clock-s" was an emulator-session measurement, not a code constant.
+
+Conclusion: SVAR$72 dwell duration in clock-seconds cannot be pinned from available evidence. Port continues without spawn dwell (documented stand-in); implementing a guessed 60/240-frame freeze would be invented mechanics.
