@@ -769,3 +769,20 @@ otherwise; sayLand -> readback (cmdAlt 0); stick/keyboard
 hold -> readback hold branch; auto-hold -> contact; row4 =
 transient text else $46B2 statusLine. Verified literal
 sequences in /tmp/simtest/check_speech2.ts (SPEECH2-OK).
+
+## Serve gate $335A decoded (column-lag mechanism, partial)
+
+$335A serve head: SV$32 := SV$0A (slot), $4407 record base.
+SV$74&$7F==0 -> $3464 (type branch: SV$76==2 LIGHT + (SV$0C&2)
+gate -> exit $3A79; else SV$78/SV$28 counters, SV$74==128 ->
+exit, SV$60&7 heading-code branches -> $37E9/$34ED...).
+SV$74==255 -> exit (empty sentinel). (SV$0C&6)==0 -> exit.
+Else SV$74-- ; SV$74==4 -> $33BC: sound setup + $4174 column
+write + $902D blit. So the timed column appears when the
+slot's SV$74 countdown passes 4 — SV$74 is reloaded ($85) by
+the $376D state branch, which is why b10 stays ~133 for many
+serves (probe_act11) and the column lands ~8 clock-s after
+creation. Full $33xx-$3Axx state machine (SV$52 states,
+fuel decrement gate $37FB, ground ops, conflict/crash
+announcements) remains the big undecoded chunk; port keeps
+its verified airborne movement + documented approximations.
