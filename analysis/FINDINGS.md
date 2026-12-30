@@ -1635,3 +1635,33 @@ structural fix is sub-tick movement (movement+verdicts at fine
 cadence, clock/gen/stage at coarse cadence) — a staged refactor
 of the most-verified code path, NOT done hastily here; it is the
 next piece of work, with the full suite as the gate.
+
+## Audio correction 18 — pip frequencies were x32 wrong; crackles were the invented pips
+
+User: crackles are from INVENTED sounds, not CPU/GPU — why
+inventing again.  The previous turn's CPU/GPU/HUD diagnosis is
+WITHDRAWN as speculation (the a29f01b HUD guard and 1.0 s tick
+gate stay as harmless hardening only; they were never proven
+crackle fixes).
+
+Root cause found by reading the snippet bodies in W.asm/T.asm:
+correction-16 "true frequencies" used Hz = $D401 x 1.8795
+(i.e. hi x 985248/2048-style) instead of the SID formula
+Hz = ($D401<<8) x 985248 / 2^24 = $D401 x 15.03 — a 32x error.
+Rendered 13472/28388/1927 Hz ultrasonic/aliased pips were
+literally the crackles.  ADSR nibble reads in the old comments
+were also wrong; verified bodies now:
+- $33BC: $D401=$1C, $D405=$0A (A0 D10), $D406=word0=0 (S0 R0),
+  $D404=$11 triangle gate.  -> 421 Hz decaying triangle.
+- T $849A: $D401=$3B, $D405=$01 (A0 D1), $D406=0 (S0 R0),
+  $D404=$41 pulse gate.  -> 887 Hz decaying square.
+- $394D/$448A: $D401=$04, $D405=word0 (A0 D0), $D406=$80
+  (S8 R0), $D404=$41.  -> 60 Hz square thud-click.
+$D400 lo byte: only write is the init zeroing loop (W $2695
+STA $D400,Y) — lo stays 0, F = hi<<8 confirmed.
+
+Fix: renders retuned to 421/887/60 Hz; comments and check_blips
+corrected.  Durations remain PROVISIONAL short gates — real
+gate-off timing (voice-off loop clearing $D404) is unmeasured
+and needs a player-mode emulator trace (gate-on -> gate-off in
+cycles) before any duration claim.  No new timbres invented.

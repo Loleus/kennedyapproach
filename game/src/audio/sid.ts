@@ -376,7 +376,7 @@ class SidVoice {
   // Menu/UI moves, landings, crashes, conflicts and the evaluation
   // fanfare produce no sound: no original mechanism maps to them
   // (kept as no-op methods so call sites stay unchanged).  The
-  // $394D/$448A snippet clicks and the $33BC whistle ARE rendered
+  // $394D/$448A snippet clicks and the $33BC blip ARE rendered
   // below (blipTone) — they are real W.PRG SID writes.
   move(): void { /* silent */ }
   confirm(): void { /* silent */ }
@@ -385,29 +385,34 @@ class SidVoice {
   crash(): void { /* silent */ }
   conflict(): void {
     // W $394D (fallthrough after the conflict text print): same
-    // register setup as $448A — pulse $41 at $D401=$04, A0 D0 S0.
-    this.blipTone(1927, 'square', 0.45, 0.004, 0.012);
+    // register setup as $448A — pulse $41, $D401=$04 -> 60 Hz
+    // square, $D405=word0 (A0 D0), $D406=$80 (S8 R0).  Correction
+    // 18: was 1927 Hz (the x32 formula error) — a crackle source.
+    this.blipTone(60, 'square', 0.45, 0.004, 0.012);
   }
   fanfare(_fired: boolean): void { /* silent evaluation screen */ }
   demoStart(): void { /* silent */ }
 
-  // ----- W.PRG SID snippet blips (register-faithful renders) -----
-  // W SID snippets ($33BC/$394D/$448A) share one pattern: $87A5
-  // pushes word0, the snippet reads it into $D404 (=$00) and pops
-  // it, writes $D405/$D406 immediates, then gates $D404=on.  $D401
-  // is the freq HI byte ($D400 lo = 0): Hz = ($D401<<8) x1.8795.
-  //  newplane $33BC: triangle $11, $D401=$1C (13.5 kHz), ADSR
-  //    A0 D0 S10 R0 — rendered as a SHORT tone pip at the true
-  //    frequency (correction 16): NOT a sustained whistle
-  //    (correction 12 — the gate is cleared by the $3B31-path
-  //    mute long before a whistle develops; duration bounded by
-  //    the user's ear on the original).
-  //  fire T $849A (press edge + hold threshold): pulse $41,
-  //    $D401=$3B (28.4 kHz), $D405=$01 (S=1) — rendered as a short
-  //    square pip at the true frequency, low level.
-  //  event $448A / conflict $394D: pulse $41, $D401=$04 (1.9 kHz),
-  //    ADSR A0 D0 S0 (SR=$80) — instant decay to sustain 0: a
-  //    ~15 ms click.
+  // ----- W.PRG SID snippet blips (register-derived renders) -----
+  // Verified from the W.asm/T.asm bodies (correction 18).  $D400
+  // lo byte is never written after the init zeroing loop
+  // (W $2695 STA $D400,Y), so F = $D401<<8 and
+  // Hz = F x 985248 / 2^24 = $D401 x 15.03.  (Correction 16 used
+  // x1.8795 per unit — 32x too high: the 13.5/28.4 kHz ultrasonic
+  // pips were the crackles the user heard.  The x1.8795 constant
+  // and the ADSR nibble misreads in the old comment are retracted.)
+  //  newplane $33BC: $D401=$1C -> 421 Hz triangle ($11),
+  //    $D405=$0A (A0 D10), $D406=word0=0 (S0 R0): a tone decaying
+  //    to silence — rendered as a short decaying blip at 421 Hz.
+  //  fire T $849A: $D401=$3B -> 887 Hz square ($41), $D405=$01
+  //    (A0 D1), $D406=0 (S0): fast-decaying beep, low level.
+  //  event $448A / conflict $394D: $D401=$04 -> 60 Hz square
+  //    ($41), $D405=word0 (A0 D0), $D406=$80 (S8 R0): instant
+  //    attack/decay to sustain 8 — a low thud-click.
+  //  DURATIONS ARE PROVISIONAL (short gates): real gate-off
+  //  timing (voice-off loop writes $D404 ungated) is still
+  //  unmeasured — it needs a player-mode emulator trace before
+  //  any duration may be claimed.  Pitches/waveforms derived.
   //  (correction 13's phrase-3 paint speak was a misread: the
   //  $460B timed word is a WAIT COUNT, $8AD8 discards it on due —
   //  retracted in correction 14.)
@@ -433,14 +438,15 @@ class SidVoice {
   }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {
-      // $33BC: 13.5 kHz triangle pip, S=10 level, short gate.
-      this.blipTone(13472, 'triangle', 0.3, 0.025, 0.012);
+      // $33BC: 421 Hz triangle, A0 D10 S0 (short gate provisional).
+      // Was 13472 Hz — the correction-16 x32 formula error.
+      this.blipTone(421, 'triangle', 0.3, 0.025, 0.012);
     } else if (kind === 'fire') {
-      // T $849A: 28.4 kHz square pip, S=1 level (low).
-      this.blipTone(28388, 'square', 0.12, 0.012, 0.008);
+      // T $849A: 887 Hz square, A0 D1 S0.  Was 28388 Hz (x32 err).
+      this.blipTone(887, 'square', 0.12, 0.012, 0.008);
     } else {
-      // $448A: pulse 1.9 kHz, A0 D0 S0 — decays instantly (~15 ms).
-      this.blipTone(1927, 'square', 0.45, 0.004, 0.012);
+      // $448A/$394D: 60 Hz square, A0 D0 S8.  Was 1927 Hz (x32).
+      this.blipTone(60, 'square', 0.45, 0.004, 0.012);
     }
   }
   // Audio-options test: the original emergency call opening
