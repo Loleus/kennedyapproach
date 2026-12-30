@@ -1142,3 +1142,38 @@ probe_sid4.py, player mode).  Findings:
   stores, no K sound JSRs.  Touchdown/crash/conflict events have
   no SID writes in W (next $D4 store after $3749 is $394F conflict
   speech setup) — silent in the original, silent in the port.
+
+## White flash before message; gate spawn + over-bar icons (user report)
+
+- Activation spawn = gate XY exactly: pool_log first b0/b1 writes at
+  creation via $8D77 (record copy) — ATL S1 slot0 b1=44 b0=122
+  (step 58408), slot3 b1=196, slot4 b1=124 b0=154.  At 5000 ft
+  (trim 15) a top-gate icon top is bitmap row 24.
+- K $902D/$8F84/$91AD stamp with NO row clip: $91AD pointer math
+  only; emulator stamps for (244,44) record land at rows 24-30
+  (cell rows 3-4 = bar area), (244,196) at rows 176+.  The bar
+  rows are still radar bitmap (expansion via $858E runs before
+  stamps each $902D).  Port inventions removed: stampIcon
+  `yy>=40` clip, iconVisible bar gate, spawn y-clamp
+  `max(53+trim,...)` (shifted top arrivals down ~24px), and the
+  pickNearest `y<40` reject (original cursor $8664 clamps to
+  [$20,$C5] — over the bar included).
+- hdInit aim point 24px->48px along route: left-gate corridors
+  jog back to the edge first (DAL label x=12, mouth x=4), which
+  headed arrivals straight off the left edge (DL103 EX).
+- Message flash: $8C93/$46B2 write row-4 screen codes with no
+  color writes; displayed bitmap cells take the new screen-matrix
+  colours while still showing the previous expansion for a frame
+  before $902D/$858E redraws glyphs — perceived as the strip
+  flashing white before the text (user report).  Port: one frame
+  of solid $60 (all-$FF glyph) white row 4 on new message text /
+  fresh selection, then the glyphs.  (Forced-$46B2 probe method
+  is invalid; fire-hold harness reaches $8127=1 but the serve
+  $460B wait loop hangs on the harness CIA reads, so $46B2 itself
+  was not captured live — mechanism is static-code + user-visible
+  frame sequence, marked accordingly.)
+- b10 note: in the unattended harness only b10==0 records reach
+  $8F84 ($9071 skips others); b10 is written only at creation
+  ($80 parked / $05 inbound / $00 through) and never changes
+  unattended — serve/movement clearing is unpinned (harness CIA
+  reads freeze movement cadence).  Port keeps draw-all.

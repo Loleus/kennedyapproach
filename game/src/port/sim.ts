@@ -248,14 +248,15 @@ function trimOfAlt(alt: number): number {
 function iconCenter(a: Aircraft): { x: number; y: number } {
   return { x: a.x + 12, y: a.y - trimOfAlt(a.alt) - 2 };
 }
-// True if any part of the aircraft icon is drawn on the visible
-// scope (bitmap rows 40-199; rows 0-39 are the status bar, where
-// stampIcon clips).  Bar columns and cursor selection are gated
-// on this: an aircraft is counted/selectable only where it can
-// actually be seen (user report).  Icon top row = y-trim-5.
+// True if any part of the aircraft icon is drawn on the bitmap
+// (rows 0-199).  The bar rows 0-39 are still radar screen: the
+// engine blitter ($902D/$8F84/$91AD) stamps there with no row
+// clip — emulator-verified: a top-gate record (244,44) at 5000 ft
+// (trim 15) stamps from bitmap row 24, over the bar (user report).
+// Icon top row = y-trim-5.
 function iconVisible(a: Aircraft): boolean {
   const top = a.y - trimOfAlt(a.alt) - 5;
-  return top < 200 && top + 7 > 40 && a.x < 320 && a.x + 24 > 0;
+  return top < 200 && top + 7 > 0 && a.x < 320 && a.x + 24 > 0;
 }
 
 // Aircraft are drawn INTO the bitmap with the original engine's own
@@ -362,6 +363,8 @@ export class KennedyRadar {
   demo: boolean;
   paused = false;
   msg = ''; msgT = 0;
+  flashBar = false;  // one white-flash frame pending for row 4 (see prepareFrame)
+  lastFlashMsg = '';
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
@@ -708,22 +711,14 @@ export class KennedyRadar {
     let startPt: [number, number];
     let rollHd = 0; // departure takeoff heading (along the runway axis)
     if (destIsAirport) {
-      // The engine record starts AT the gate point (SVAR$60/$62 =
-      // gate XY, on the scope).  A port-invented 26px off-scope
-      // start made aircraft exist on the status bar (and be
-      // cursor-selectable) for ~30 s before their icon entered
-      // the visible scope — user report.  Spawn on the gate.
-      // clamp so the ICON (top = y-trim-5) clears the bar rows
-      // AND the gate-label row (bitmap rows 40-47): top gates
-      // (y=44) at 5000 ft (trim 15) would otherwise put the icon
-      // behind the purple bar (counted but invisible), and at
-      // top=40 the glyph stamps exactly onto the printed gate
-      // label (e.g. BST), merging with the letters so the first
-      // aircraft reads as part of the label/station, not a plane
-      // (user report: column A on the bar, no visible A on the
-      // board).  Icon top >= 48 puts the glyph on the corridor
-      // just below the label, fully visible from creation.
-      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(53 + trimOfAlt(SPAWN_ALT_FT), Math.min(198, route[0][1]))];
+      // The engine record starts AT the gate point: activation
+      // ($8D77 record copy) writes b1=gateY, b0=gateX/2 exactly
+      // (emulator: ATL S1 slot0 b1=44 b0=122, slot4 b1=124
+      // b0=154).  At 5000 ft (trim 15) a top-gate icon top is
+      // gateY-20=24 — drawn over the bar rows, which are still
+      // radar bitmap.  No downward clamp: shifting the spawn by
+      // the bar height was a port invention (user report).
+      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(0, Math.min(199, route[0][1]))];
     } else {
       // departures begin the takeoff roll at the runway threshold
       // and ALWAYS roll in the field's one-way direction (RWY_HD),
@@ -753,14 +748,17 @@ export class KennedyRadar {
     // the hour tail.)  The only bound is the record table: at
     // most MAX_AIRCRAFT aircraft exist at once.
     const x = startPt[0] - 12, y = startPt[1]; // record ground point (b0*2, b1)
-    // initial heading toward a point 24px along the route (the first
-    // waypoints can be a 1px jog — aiming at it swings slow types
-    // wide off the corridor line right at spawn)
+    // initial heading toward a point 48px along the route (the
+    // first waypoints can jog BACK to the screen edge — e.g. a
+    // left-gate label at x=12 whose corridor mouth is at x=4;
+    // aiming at the 24px point headed a DAL arrival straight off
+    // the left edge).  48px along the corridor is past the mouth
+    // jog and on the inbound leg.
     let hx = route[1][0], hy = route[1][1], acc = 0;
-    for (let i = 0; i + 1 < route.length && acc < 24; i++) {
+    for (let i = 0; i + 1 < route.length && acc < 48; i++) {
       const segLen = Math.hypot(route[i + 1][0] - route[i][0], route[i + 1][1] - route[i][1]);
-      if (acc + segLen >= 24) {
-        const t = segLen ? (24 - acc) / segLen : 0;
+      if (acc + segLen >= 48) {
+        const t = segLen ? (48 - acc) / segLen : 0;
         hx = route[i][0] + t * (route[i + 1][0] - route[i][0]);
         hy = route[i][1] + t * (route[i + 1][1] - route[i][1]);
         break;
@@ -819,7 +817,10 @@ export class KennedyRadar {
     return true;
   }
 
-  say(msg: string, dur = 1.8): void { this.msg = msg; this.msgT = dur; }
+  say(msg: string, dur = 1.8): void {
+    this.msg = msg; this.msgT = dur;
+    if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; }
+  }
 
   // Radio message in the original format (demo attract message, recovered
   // from the engine's staging codes): "AM 513,TURN RIGHT->315,CLIMB->2000"
@@ -920,7 +921,7 @@ export class KennedyRadar {
   cycleSelection(dir: number): void {
     this.record('cycle', [dir]);
     // cycle over VISIBLE aircraft only (same rule as cursor pick:
-    // nothing off-scope/behind the bar can become selected)
+    // fully off-bitmap aircraft cannot become selected)
     const vis = this.aircraft.filter(a => iconVisible(a));
     if (!vis.length) return;
     const i = vis.findIndex(a => a.id === this.selectedId);
@@ -1360,7 +1361,7 @@ export class KennedyRadar {
           }
         }
       }
-      if (yy >= 40 && yy < 200) { // rows 0-4 are the status bar: aircraft stamps emerge from behind it (drawing across the purple bar reads as glitch — user report)
+      if (yy >= 0 && yy < 200) { // whole bitmap incl. bar rows 0-39: K $8F84/$91AD stamp there with no row clip (top-gate icons draw over the bar)
         const cellCol = Math.floor(zB5 / 8);
         const base = bmp + ((yy >> 3) * 320) + (yy & 7) + cellCol * 8;
         for (let i = 0; i <= width; i++) {
@@ -1389,7 +1390,7 @@ export class KennedyRadar {
   // ID/ORIG/DEST/ALT values for the selected aircraft, radio message in
   // row 4), then expand all 1000 cells through the X.PRG charset
   // (T.PRG $858E) into the bitmap.  Aircraft icons are stamped after,
-  // clipped below the bar rows as in K.PRG $902F.
+  // with no bar-row clip (K.PRG $902D stamps over the bar rows too).
   prepareFrame(): void {
     this.work.set(this.clean);
     this.color.set(this.colorClean);
@@ -1474,9 +1475,21 @@ export class KennedyRadar {
       : this.msgT > 0 && this.msg ? this.msg : sel ? this.statusLine(sel) : null;
     if (row4) {
       const base = 160;
-      for (let cx = 0; cx < 40; cx++) { codes[base + cx] = 0x20; this.color[base + cx] = 1; }
-      const s = row4.toUpperCase();
-      for (let i = 0; i < s.length && i < 40; i++) codes[base + i] = msgCode(s[i]);
+      if (this.flashBar) {
+        // White flash of the strip preceding the message (user
+        // report): the engine builders write row-4 screen codes
+        // while the bitmap still shows the previous expansion, so
+        // the strip flashes solid for a frame before the glyphs
+        // are redrawn.  Code $60 is a solid block; colour 1 = white.
+        this.flashBar = false;
+        for (let cx = 0; cx < 40; cx++) { codes[base + cx] = 0x60; this.color[base + cx] = 1; }
+      } else {
+        for (let cx = 0; cx < 40; cx++) { codes[base + cx] = 0x20; this.color[base + cx] = 1; }
+        const s = row4.toUpperCase();
+        for (let i = 0; i < s.length && i < 40; i++) codes[base + i] = msgCode(s[i]);
+      }
+    } else {
+      this.flashBar = false;
     }
     // expand staging codes -> bitmap (T.PRG $858E)
     for (let cell = 0; cell < 1000; cell++) {
@@ -1668,7 +1681,9 @@ export class KennedyRadar {
   }
   select(a: Aircraft | null): void {
     this.record('select', [a ? a.id : -1]);
+    const prevId = this.selectedId;
     this.selectedId = a ? a.id : null;
+    if (a && a.id !== prevId) this.flashBar = true;
     // a fresh selection starts a fresh stick entry: the SVAR$18
     // accumulator and any latched hold belong to the old session
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
@@ -1918,12 +1933,10 @@ export class KennedyRadar {
     this.ack(a, true);
   }
   pickNearest(x: number, y: number): Aircraft | null {
-    // Selection is by cursor over a VISIBLE icon only: clicks on
-    // the status bar (bitmap rows 0-39) never select, and aircraft
-    // whose icon centre is outside the visible scope rect
-    // (0<=x<320, 40<=y<200) cannot be picked (user report:
-    // invisible aircraft were selectable through the purple bar).
-    if (y < 40) return null;
+    // Selection is by cursor over a VISIBLE icon (bitmap rows
+    // 0-199 incl. the bar area: bar rows are still radar screen
+    // and top-gate icons draw there).  Fully off-bitmap aircraft
+    // cannot be picked.
     let best: Aircraft | null = null, bd = 26;
     for (const a of this.aircraft) {
       if (!iconVisible(a)) continue;
