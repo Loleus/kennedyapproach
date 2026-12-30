@@ -1212,3 +1212,17 @@ probe_sid4.py, player mode).  Findings:
   spawns (b1=44, trim 15 @5000 ft) stamp rows 24-30 over the purple
   bar; south-gate spawns (b1=196) stamp rows 176-182, i.e. shifted up
   from the bottom edge by trim+5. $8F84/$91AD never clip rows.
+
+## Audio correction (user report) — $D401 is freq HI; SID LP on speech
+
+- Snippet freq decode corrected: $D401 is the freq HI byte ($D400 lo=0),
+  so reg16 = hi<<8: fire $3B=28.4 kHz (envelope tick), new-plane $1C =
+  13.5 kHz noise steps, key-up/conflict $04 = 1.9 kHz saw. The previous
+  render used the values as freq LO (~1000x too low) — user heard thumps.
+- Radio effect: ESS speech now routes through a 1.4 kHz LP (SID filter
+  equivalent; N $C544 cutoff lo $F0=240/2047) before the master. Removes
+  the 9659 Hz DAC-step aliasing hiss (heard as constant noise under the
+  pilot voice; both captured streams' silence floors are clean 7/8).
+  Blip saws + new-plane squelch route through the same filter.
+- Master gain 0.14 -> 0.45 (user: speech/blips too quiet).
+- check_blips guards the reg16 frequencies + speech-filter routing.

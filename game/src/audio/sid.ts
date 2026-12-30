@@ -57,6 +57,7 @@ const PROFILE_TONE: Record<SidProfile, { freq: number; q: number; trim: number }
 class SidVoice {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private speechFilter: BiquadFilterNode | null = null; // SID LP (~1.4 kHz): the radio muffle
   private filter: BiquadFilterNode | null = null;
   private trimGain: GainNode | null = null;
   profile: SidProfile = '6581-r2';
@@ -73,10 +74,18 @@ class SidVoice {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.14 * this.volume;
+      this.master.gain.value = this.muted ? 0 : 0.45 * this.volume;
       this.filter = this.ctx.createBiquadFilter();
       this.filter.type = 'lowpass';
       this.trimGain = this.ctx.createGain();
+      // SID filter equivalent: ESS DAC steps (9659 Hz) through the
+      // hardware LP (cutoff lo $F0 ~ 1.4 kHz) — the muffled radio
+      // sound; also removes resampling-alias hiss under speech.
+      this.speechFilter = this.ctx.createBiquadFilter();
+      this.speechFilter.type = 'lowpass';
+      this.speechFilter.frequency.value = 1400;
+      this.speechFilter.Q.value = 0.4;
+      this.speechFilter.connect(this.master);
       this.applyProfile();
       this.master.connect(this.filter);
       this.filter.connect(this.trimGain);
@@ -102,14 +111,14 @@ class SidVoice {
   setMuted(m: boolean): void {
     this.muted = m;
     if (this.master && this.ctx) {
-      this.master.gain.setValueAtTime(m ? 0 : 0.14 * this.volume, this.ctx.currentTime);
+      this.master.gain.setValueAtTime(m ? 0 : 0.45 * this.volume, this.ctx.currentTime);
     }
   }
 
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.master && this.ctx) {
-      this.master.gain.setValueAtTime(this.muted ? 0 : 0.14 * this.volume, this.ctx.currentTime);
+      this.master.gain.setValueAtTime(this.muted ? 0 : 0.45 * this.volume, this.ctx.currentTime);
     }
   }
 
@@ -209,7 +218,7 @@ class SidVoice {
       // consistent pitch/duration across all phrases and voices.
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.master);
+      src.connect(this.speechFilter ?? this.master);
       src.start(t);
       this.radioSrcs.push(src);
       src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
@@ -227,15 +236,17 @@ class SidVoice {
   deny(): void { /* silent */ }
   land(): void { /* CLEAR->LAND speech only */ }
   crash(): void { /* silent */ }
-  conflict(): void { this.blipSaw(4, 0.55, 0.8); }
+  conflict(): void { this.blipSaw(0x0400, 0.55, 0.8); }
   fanfare(_fired: boolean): void { /* silent evaluation screen */ }
   demoStart(): void { /* silent */ }
 
   // ----- W.PRG SID snippet blips (register-faithful renders) -----
-  // PAL SID freq reg F -> F * 985248 / 2^19 Hz (x1.8795).
-  //  fire     T $849A:  $D401=$3B=59 (111 Hz), saw $41, AD=$01 SR=$00
-  //  newplane W $33BC:  $D401=$1C=28 (53 Hz), noise $11, AD=$0A SR=$00
-  //  keyup    W $448A:  $D401=$04=4 (7.5 Hz), saw $41, SR=$80
+  // $D401 is the freq HI byte ($D400 lo = 0): reg16 = $D401<<8,
+  // Hz = reg16 * 985248 / 2^19 (x1.8795).
+  //  fire     T $849A:  $D401=$3B (28.4 kHz), saw $41, AD=$01 SR=$00 -> tick
+  //  newplane W $33BC:  $D401=$1C (13.5 kHz), noise $11, AD=$0A SR=$00
+  //  keyup    W $448A:  $D401=$04 (1.9 kHz), saw $41, SR=$80
+  //  conflict W $394D:  $D401=$04 (1.9 kHz), saw $41, SR=$80
   private blipGuards(): boolean {
     if (!this.radioEnabled || this.muted) return false;
     this.ensure();
@@ -252,10 +263,10 @@ class SidVoice {
     g.gain.linearRampToValueAtTime(level, t + 0.005);
     g.gain.exponentialRampToValueAtTime(level * 0.55, t + 0.05);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g); g.connect(this.master);
+    osc.connect(g); g.connect(this.speechFilter ?? this.master);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
-  private blipNoise(freqReg: number, dur = 0.6, level = 0.9): void {
+  private blipNoise(freqReg: number, dur = 0.6, level = 0.9, filtered = false): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
     const sr = this.ctx.sampleRate;
     const len = Math.max(1, Math.round(dur * sr));
@@ -279,13 +290,15 @@ class SidVoice {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.4;
-    src.connect(lp); lp.connect(g); g.connect(this.master);
+    if (filtered) { src.connect(g); g.connect(this.speechFilter ?? this.master); }
+    else { src.connect(lp); lp.connect(g); g.connect(this.master); }
     src.start(t);
   }
   blip(kind: 'fire' | 'newplane' | 'keyup'): void {
-    if (kind === 'fire') this.blipSaw(59, 0.28, 0.8);
-    else if (kind === 'newplane') this.blipNoise(28, 0.6, 0.85);
-    else this.blipSaw(4, 0.18, 0.9);
+    // $D401 is the freq HI byte (lo $D400 = 0): reg16 = hi<<8.
+    if (kind === 'fire') this.blipNoise(0x3B00, 0.06, 0.7); // 28 kHz steps: envelope tick
+    else if (kind === 'newplane') this.blipNoise(0x1C00, 0.6, 0.85, true); // 13.5 kHz squelch
+    else this.blipSaw(0x0400, 0.25, 0.9); // 1.9 kHz key-up tone
   }
   // Audio-options test: the original emergency call opening
   // ($4211 builder): squelch, voice $82, "this is" (16), callsign
