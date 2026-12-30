@@ -61,7 +61,6 @@ const GEN_LIST: GenFlight[] = [
   { kind: 'AIR', type: 'LIGHT', entry: 'NORTHB' },
   { kind: 'GRD', type: 'JET' },
 ];
-const CRUISE_ALT: Record<string, number> = { LIGHT: 8000, JET: 9000, CONCORDE: 9500 };
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // Aircraft enter/exit through the gates PRINTED on the current board
 // (city labels at the corridor ends — routes.ts, extracted from
@@ -302,7 +301,6 @@ export class KennedyRadar {
   cursorFree: { x: number; y: number } = { x: 150, y: 110 };
   hoverId: number | null = null; // aircraft under the free cursor
   lastDemoMsg = -999; // clockSec of the last demo radio call (throttle)
-  lastDepReleaseClock = -999; // demo departure-release pacing (ticks)
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
   stageCodes: Uint8Array;     // per-frame staging codes (bar dynamics)
@@ -350,6 +348,10 @@ export class KennedyRadar {
   spawn(spec?: GenFlight): boolean {
     const board = BOARD_ROUTES[this.airport.code];
     if (!board || !board.gates.length) return false;
+    if (this.demo && this.aircraft.length >= 24) {
+      const old = this.aircraft.find(b => b.state === 'TAKEOFF' && b.alt <= 0);
+      if (old) this.aircraft = this.aircraft.filter(b => b !== old);
+    }
     const flight: GenFlight = spec ?? GEN_LIST[this.genIdx % GEN_LIST.length];
     const used = new Set(this.aircraft.map(a => a.slot));
     // record slot 0 is special in the engine (cursor record: no main icon
@@ -763,18 +765,11 @@ export class KennedyRadar {
             this.lastDemoMsg = this.clockSec;
           }
         }
-        // demo autopilot clears parked departures (cruise climb)
-        // so the attract scope stays alive — paced: one roll at a
-        // time, >=30 ticks apart, and never into an arrival on
-        // final (the rotation point sits on the centreline the
-        // arrivals fly down)
-        if (this.demo && a.state === 'TAKEOFF' && a.alt <= 0 && (a.cmdAlt ?? 0) <= 0 &&
-            this.clockSec - this.lastDepReleaseClock >= 30 &&
-            !this.aircraft.some(b => b !== a && b.state === 'TAKEOFF' && (b.cmdAlt ?? 0) > 0) &&
-            !this.aircraft.some(b => b !== a && b.destIsAirport && b.alt > 0 && Math.hypot(b.x + 12 - ap.x, b.y - ap.y) < 200)) {
-          a.cmdAlt = CRUISE_ALT[a.type] ?? CRUISE_ALT.JET;
-          this.lastDepReleaseClock = this.clockSec;
-        }
+        // demo attract never clears departures: in the traced
+        // demo the ground stack stays parked at the threshold for
+        // the whole window (5 GRD records at the field point) and
+        // only arrivals fly.  (The port previously launched them
+        // on a paced cruise climb — invented behaviour, removed.)
         // demo autopilot takes over for the landing near the route end
         // (last waypoints + within 90 px) — it flies the corridor in
         // first, then takes a stable approach down the runway axis.
