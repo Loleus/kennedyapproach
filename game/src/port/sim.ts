@@ -354,6 +354,13 @@ export class KennedyRadar {
   fireBaseAlt: number | null = null; // FIRE-hold session base altitude (joystick)
   fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
   stickDx = 0; stickDy = 0; // live stick deflection (px from the FIRE press point)
+  // Dominant-axis lock for the mouse drag: the original joystick is
+  // digital (8-way bits), the mouse is analog — without a lock,
+  // aiming sideways drifts vertically and the altitude order jumps
+  // in 500 ft steps while the user is only trying to turn.  The
+  // first axis to dominate (1.3x) owns the drag until both axes
+  // return to the dead zone.
+  stickAxis: 'x' | 'y' | null = null;
   landLatch = false; // landing guidance already engaged for this FIRE hold
   // HOLD entry from the stick (W $325D-$3276): sideways deflection
   // accumulates in SVAR$18 parallel to the $31C2 joystick reads,
@@ -480,16 +487,15 @@ export class KennedyRadar {
     this.colorClean.set(board.colors);
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
-    // Initial flight batch: DEMO ONLY.  The attract film (ka_clk
-    // trace) starts with slots 0-3 already active because the
-    // replay supplies that state; the flight-creation block in W
-    // ($2303, gated on SVAR30=DM) runs only in player mode, and
-    // BASIC l940 pokes byte10=$FF (inactive) into all 26 slots
-    // immediately before USR(MAIN) — a player shift starts with
-    // an EMPTY record pool and flights appear only on generator
-    // ticks (trainee ATL: 9 flights in the 600 s shift, first at
-    // +64 clock-s).  Seeding the demo batch into player shifts
-    // gave the instant 4-aircraft queue on the threshold.
+    // Initial flight batch: slots 0-3 of the $9400 pool are active
+    // from the first frame in the original (the ka_clk film starts
+    // with them already on scope: 3 parked departures at the field
+    // + 1 airborne arrival; the player's first timetable entries
+    // activate at shift start too — BASIC l940 only marks the
+    // not-yet-entered slots byte10=$FF).  An earlier port revision
+    // read l940 as "empty start" and delayed the first flight by a
+    // full generator interval (~74 real seconds at ATL S1) — wrong.
+    // The remaining timetable (GEN_LIST) follows on generator ticks.
     this.genIdx = 0;
     // BASIC l932/l938: DN = 2*S+M+2, interval = 2*INT(160/DN) clock-s
     // (S = this shift's skill at this airport, M = airport index 1..5)
@@ -497,7 +503,7 @@ export class KennedyRadar {
     const dn = 2 * Math.max(1, Math.min(5, skill)) + mIdx + 2;
     this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
     this.nextGenClock = this.clockSec + this.genTickS;
-    if (demo) for (const f of GEN_INIT) this.spawn(f);
+    for (const f of GEN_INIT) this.spawn(f);
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
@@ -831,27 +837,25 @@ export class KennedyRadar {
     // stick orders apply at input rate (50 Hz), not at tick rate:
     // the arrow, column and bar values react the moment the stick
     // deflects, while aircraft movement stays on the engine tick
-    // HOLD accumulation (SVAR$18/$1E equivalent, W $324B): sideways
-    // stick deflection accumulates ~50 counts/s; the accumulator is
-    // NOT cleared by returning to neutral (the original adds the
-    // frame's deflection, 0 when centred) — opposite deflection
-    // subtracts.  At |acc| >= 8 SVAR$1E latches AND the hold order
-    // is transmitted immediately ($2C0D builder): kołowanie is a
-    // consequence of the deflection itself, not of holding or
-    // releasing FIRE.  The cursor glyph (M.PRG entry 32) replaces
-    // the arrow while the entry is armed.
-    if (this.fireBaseHd !== null && !this.holdArmed) {
-      const eff = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
-      if (eff !== 0) {
-        this.stickHAcc += Math.sign(eff) * dt * 50;
-        if (Math.abs(this.stickHAcc) >= 8) {
-          this.holdDir = Math.sign(this.stickHAcc);
-          this.stickHAcc = 0;
-          // Armed only when the order actually went out (airborne
-          // aircraft); a grounded selection consumes the crossing
-          // and the arrow stays up.
-          if (this.transmitStickHold()) this.holdArmed = true;
-        }
+    // HOLD accumulation (SVAR$18/$1E equivalent, W $324B): in the
+    // original the accumulator adds the stick's sideways deflection
+    // every serve cycle, so a BRIEF deflection tap turns the plane
+    // while a SUSTAINED sideways push crosses |8| and the hold
+    // transmits ($2C0D) — a consequence of the deflection, not of
+    // FIRE.  Mouse adaptation: only EXTREME sideways deflection
+    // (|dx| >= 28, beyond the 3-step heading aim) counts, at
+    // ~7 counts/s, so ordinary heading drags never trigger it and
+    // ~1.1 s at the stop does.  The accumulator is not cleared by
+    // returning to neutral (the original adds 0 when centred).
+    if (this.fireBaseHd !== null && !this.holdArmed && this.stickAxis === 'x' && Math.abs(this.stickDx) >= 28) {
+      this.stickHAcc += Math.sign(this.stickDx) * dt * 7;
+      if (Math.abs(this.stickHAcc) >= 8) {
+        this.holdDir = Math.sign(this.stickHAcc);
+        this.stickHAcc = 0;
+        // Armed only when the order actually went out (airborne
+        // aircraft); a grounded selection consumes the crossing
+        // and the arrow stays up.
+        if (this.transmitStickHold()) this.holdArmed = true;
       }
     }
     this.integrateStick();
@@ -899,24 +903,28 @@ export class KennedyRadar {
     // 180° orders (engine shortest-way alone would go right).
     // Dead zone: pressing and holding still must not issue orders
     // from a couple of px of press offset.
-    const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+    const effDx = this.stickAxis === 'y' || Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
     const steps = Math.max(-4, Math.min(4, Math.round(effDx / 8)));
     if (steps !== 0) {
       sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
       sa.cmdHd = (((this.fireBaseHd + steps * 45) % 360) + 360) % 360;
       sa.cmdTurnDir = steps > 0 ? 1 : -1;
     }
-    const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
-    const dAltSt = Math.max(-19, Math.min(19, Math.round(-effDy / 8))) * 500;
-    if (dAltSt !== 0) sa.landing = false;
-    sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
-    // Reaching zero on an inbound engages landing guidance; any
-    // later vertical deflection cancels it again (dAltSt block
-    // above) — the Y axis must stay responsive for the whole hold
-    // (the old landLatch froze integration after the first touch
-    // of full-down, so altitude could no longer be set at all).
-    if (sa.cmdAlt === 0 && sa.destIsAirport) {
-      this.maybeLandAtZero(sa);
+    // x-locked drag: altitude order untouched (no drift steps from
+    // a slightly diagonal hand path).
+    if (this.stickAxis !== 'x') {
+      const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
+      const dAltSt = Math.max(-19, Math.min(19, Math.round(-effDy / 8))) * 500;
+      if (dAltSt !== 0) sa.landing = false;
+      sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
+      // Reaching zero on an inbound engages landing guidance; any
+      // later vertical deflection cancels it again (the Y axis must
+      // stay responsive for the whole hold — the old landLatch
+      // froze integration after the first touch of full-down, so
+      // altitude could no longer be set at all).
+      if (sa.cmdAlt === 0 && sa.destIsAirport) {
+        this.maybeLandAtZero(sa);
+      }
     }
   }
 
@@ -1720,7 +1728,7 @@ export class KennedyRadar {
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
-    this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
+    this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
   }
   fireDrag(dxPx: number, dyPx: number): void {
@@ -1730,13 +1738,21 @@ export class KennedyRadar {
     // press-point base while held up/down)
     this.stickDx = dxPx;
     this.stickDy = dyPx;
+    // dominant-axis lock: first axis to lead by 1.3x owns the drag
+    // until both axes fall back into the dead zone
+    const adx = Math.abs(dxPx), ady = Math.abs(dyPx);
+    if (adx <= 6 && ady <= 6) this.stickAxis = null;
+    else if (this.stickAxis === null) {
+      if (adx > ady * 1.3) this.stickAxis = 'x';
+      else if (ady > adx * 1.3) this.stickAxis = 'y';
+    }
   }
   endFire(): void {
     this.record('endFire', []);
     const a = this.selected();
     const wasSent = this.holdSent;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
-    this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
+    this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
     if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') {
       // A hold armed by accumulated deflection was already
@@ -1765,14 +1781,15 @@ export class KennedyRadar {
   }
 
   // Keyboard stick deflection (held ArrowLeft/KeyA = stick left,
-  // ArrowRight/KeyD = stick right): each keydown/repeat adds one
-  // SVAR$18 count; at |acc| >= 8 the hold transmits immediately.
-  // Returns true when the hold fired, so the caller can skip the
-  // plain turn order for that repeat.
+  // ArrowRight/KeyD = stick right): each keydown/repeat adds a
+  // third of an SVAR$18 count, so ~23 repeats (~1 s sustained,
+  // matching the mouse extreme-deflection timing) transmit the
+  // hold; brief taps only turn.  Returns true when the hold fired,
+  // so the caller can skip the plain turn order for that repeat.
   keyHoldAccum(dir: number): boolean {
     this.record('keyHold', [dir]);
     if (this.holdArmed) return false;
-    this.stickHAcc += dir;
+    this.stickHAcc += dir * 0.35;
     if (Math.abs(this.stickHAcc) < 8) return false;
     this.holdDir = Math.sign(this.stickHAcc);
     this.stickHAcc = 0;

@@ -371,3 +371,28 @@ w jedną stronę". Destynacja z rekordy $9400 nadal niezdekodowana;
 port rotuje bramy po liście bramy boardu (deterministycznie,
 bezpiecznie dla replay), więc odloty rozchodzą się po planszy od
 pierwszego lotu.
+
+### Mysz: blokada osi + HOLD; start zmiany z batch-em (korekta, 2026-12-28)
+
+Dwie pomyłki z poprzednich wpisów, sprostowane po zgłoszeniach
+użytkownika i ponownym odczycie W/BASIC:
+
+1. Mysz jest analogowa, joystick cyfrowy: przeciąganie po przekątnej
+   zmieniało wysokoś{ć} skokowo podczas samego celowania kursem.
+   Port trzyma teraz blokadę dominującej osi na przeciągnięcie
+   (pierwsza oś wiodąca 1.3x wygrywa, zwalniana w martwej strefie).
+   HOLD z wychylenia (SVAR$18 w $324B dodaje wychylenie co cykl
+   obsługi): krótkie wychylenie skręca, sustained tylko przy
+   SKRAJNYM wychyleniu (|dx|>=28 poza 3 krokami kursu) ~1.1 s.
+   Poprzednia wersja (50/s od dowolnego wychylenia) wyzwalała HOLD
+   po 0.16 s każdego celowania kursem — kursu nie dało się obrać.
+
+2. Start zmiany gracza NIE jest pusty. Twierdzenie z wpisu "Start
+   zmiany gracza" (l940 byte10=$FF => pusty scope) było błędne
+   wnioskiem: pula $9400 to timetable z rekordami aktywowanymi
+   przez W przy ich czasie wejś{ć}cia; pierwsze rekordy (batch
+   slotów 0-3: 3 GRD + 1 AIR EAST, jak w filmie demo) są na scope
+   od pierwszej klatki — "czasem od razu są dwa". Wcześniejszy port
+   opóźniał pierwszy lot o pełny interwał generatora (ATL S1: 64
+   ticków ~= 74 s czasu rzeczywistego). Batch startowy dotyczy obu
+   trybów; GEN_LIST jedzie dalej co genTickS od +genTickS.
