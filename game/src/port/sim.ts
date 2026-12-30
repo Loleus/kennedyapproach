@@ -8,8 +8,8 @@
 //   engine (tools/gen_board_data.py).  Dynamic bar text (clock, labels,
 //   values, message strip) is written as screen codes into the staging
 //   buffer and expanded with the same charset — no overlays, no dumps.
-// UI (windows/buttons) lives in App.tsx; this module is pure logic +
-// per-frame bitmap preparation.
+// UI lives in App.tsx (fullscreen C64 screens, no OS windows);
+// this module is pure logic + per-frame bitmap preparation.
 
 import { RADARS, ICON_TABLE, ARROW_TABLE, type RadarAirport } from './assets';
 import { BOARD_ROUTES } from './routes';
@@ -1337,7 +1337,7 @@ export class KennedyRadar {
     // the bar here would clip the top-gate icons in half.
   }
 
-  // Status-bar fields for the shell windows.  The radar bar itself is
+  // Status-bar fields snapshot for the shell.  The radar bar itself is
   // drawn into the bitmap by prepareFrame() (labels live in the <M>.PRG
   // template codes); this snapshot mirrors the same values.
   statusBar(): { clock: string; demo: boolean; id: string; orig: string; dest: string; alt: string; msg: string } {
@@ -1408,7 +1408,7 @@ export class KennedyRadar {
     return out;
   }
 
-  // ----- external commands (used by React windows / canvas clicks) -----
+  // ----- external commands (canvas pointer / keyboard) -----
   // Move the free cursor (mouse hover; the original joystick cursor
   // $8662/$8664 moves sprite 0, T.PRG $83DB).  Frame top-left clamps
   // follow the original: $8662 in [2,$9A] -> screenX = $8662*2-8 in

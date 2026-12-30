@@ -5,10 +5,11 @@
 //
 // Dynamic fields are patched into the screen codes exactly where
 // 6.PRG BASIC prints them (line refs below), using the menu
-// charset GLYPH mapping.  This replaces the port's former
-// HTML/OS-style draggable windows: one fullscreen raster screen
-// at a time, keyboard driven, like the original — and like the
-// C64 menu games of the era (Wozzle/Locomotion style).
+// charset GLYPH mapping.  One fullscreen raster screen at a
+// time, keyboard driven, like the original — and like the C64
+// menu games of the era.  (An earlier port iteration used
+// OS-style draggable HTML windows; that was never part of the
+// game, was never agreed, and has been removed entirely.)
 //
 // Flow (6.PRG):
 //   TITLE --any key--> OPTIONS --1-5/ENTER--> OFFERS --select-->
