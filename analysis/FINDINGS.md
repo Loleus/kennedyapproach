@@ -900,3 +900,32 @@ once a transmitted climb order clears them.  Shift start now
 reads as the original: bar ABCD with only the two arrivals
 drawn on the scope (ATL S1).  Timed GRD activations likewise
 stay invisible until released.
+
+## Code-verified corrections (probe_blit, emulator + W/BASIC text)
+
+User demand: verify in the original code, do not adopt
+observation-based adaptations.  Three items re-checked against
+W.asm / BASIC / emulator (tools/probe_blit.py, probe_blit2.py):
+
+1. Initial burst is DN-formula, NOT always 4.  BASIC l932
+   DN=2*S+M+2; l934 rescale DN=INT(2*DN/3) min 8 when NOT(S<4 AND
+   (S=1 OR M<>3)) and timing byte clear; l938 V37=INT(DN/3)+2
+   (activations 0..V37).  Emulator sweep (player seed $FF, pages
+   swapped): ATL S1=4, FTW S1=5, DEN S1=5, DCA S1=5, NYC S1=6,
+   ATL S5=5, NYC S5=6 — port matches exactly.  "Always ABCD"
+   holds only for ATL S1.  Training (RK1) offers are ATL/FTW at
+   skill 1 (offerSkill l508-510); no expert skill at start.
+2. Parked GRD records ARE blitted in the original.  Emulator
+   ATL S1 unattended: slots 1/2 (GRD, b2=0, b10=$80, at (66,124))
+   receive $902D blit calls (return into the $2Exx refresh path);
+   threshold rect differs from template-only expansion.  The
+   previous "hide parked sprites" change (from a user report,
+   not code) is REVERTED: parked departures draw stacked at the
+   threshold again.  (Stacked identical XOR stamps partially
+   cancel in the engine too — same stampIcon semantics.)
+3. Bar ALT digit is ACTUAL altitude.  W $4174 $41C0-$41ED reads
+   SV$64 (record altitude word): negative sentinel -> $AA,
+   else ((v+1)>>4)+$B0.  The ORDERED altitude is SV$20, shown
+   in row 4 ($46B2 $4789) and speech.  The dispAlt (ordered)
+   bar change is REVERTED to actual; row 4 still shows the
+   ordered value live while commanding.
