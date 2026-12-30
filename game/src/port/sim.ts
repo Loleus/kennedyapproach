@@ -18,18 +18,29 @@ import boardData from './board_data.json';
 
 export { RADARS };
 
-// ---- Traffic generator (deterministic cadence, arrivals only) ----
+// ---- Original traffic generator (VC64 tape-boot traces, deterministic) ----
 // The shift clock runs 01:50:00 -> 02:00:00 (600 clock seconds; the
 // engine then pauses on the end-of-shift screen).  At shift start an
-// initial batch of four flights is already en route, then ONE more
-// flight is added at each generator tick.  The ATL skill-1 cadence
-// traced from the original supplies the flight counts and the
-// JET/LIGHT type sequence (4 initial + 9 timed flights on TRAINEE),
-// but the playable generator spawns arrivals only: no generated
-// aircraft starts parked at the controlled airport or takes off
-// from it.  Each flight enters from a randomly drawn printed gate
-// on the current board, follows that gate's corridor to the field,
-// and lands at this airport when cleared.
+// initial batch of flights already exists, then ONE flight is added
+// every 64 clock seconds from a fixed timetable.  Measured at ATL
+// (init batch at loader init, then slots 4..12 at +64s ticks,
+// kinds/entry points from the $9400 records):
+//   init:        GRD, AIR(EAST b4=10), GRD, GRD            (slots 0-3)
+//   +64s ticks:  GRD, GRD, AIR(SOUTH), AIR(EAST), AIR(EAST),
+//                AIR(NORTHB b4=3 slow type), GRD,
+//                AIR(NORTHB), GRD                          (slots 4-12)
+// GRD flights sit PARKED on the ground (all stacked at the field
+// point in the records) until the player clears them; AIR flights
+// are arrivals bound for this field (they hold east of ATL until
+// commanded — no gate-to-gate transit flights occur in this hour).
+// Entry points are absolute record positions: EAST (320,124),
+// SOUTH (256,196), NORTHB (256,44) at ATL = beyond the eastmost /
+// southernmost / northernmost printed gates (LON/MIA/BST), which is
+// how the entry rule below generalises to the other boards.  The
+// tape boot path has no skill/airport menus (loader starts the
+// $C580 template config: ATL skill 1), so only this one schedule
+// could be traced; the port replays the same list each hour
+// (the original hour-2 list was not traced).
 //
 // Interval per shift from 6.PRG BASIC l932-938 (the values the
 // loader template also produces): DN = 2*S+M+2 (S = skill at this
@@ -48,21 +59,21 @@ const GEN_TICK_S = 64; // traced ATL/S1 tick (DN=5 -> 2*INT(160/5))
 const MAX_AIRCRAFT = 25;
 type GenFlight = { kind: 'GRD' | 'AIR'; type: 'LIGHT' | 'JET'; entry?: 'EAST' | 'SOUTH' | 'NORTHB' };
 const GEN_INIT: GenFlight[] = [
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'AIR', type: 'JET', entry: 'EAST' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
 ];
 const GEN_LIST: GenFlight[] = [
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'LIGHT' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'LIGHT' },
-  { kind: 'AIR', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'AIR', type: 'JET', entry: 'SOUTH' },
+  { kind: 'AIR', type: 'JET', entry: 'EAST' },
+  { kind: 'AIR', type: 'JET', entry: 'EAST' },
+  { kind: 'AIR', type: 'LIGHT', entry: 'NORTHB' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'AIR', type: 'LIGHT', entry: 'NORTHB' },
+  { kind: 'GRD', type: 'JET' },
 ];
 const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // Aircraft enter/exit through the gates PRINTED on the current board
@@ -125,11 +136,11 @@ export const SHIFT_LEN_SEC = SHIFT_T.map((t) => t * 600); // game-clock seconds 
 /** Back-compat alias (T% raw values). */
 export const SHIFT_HOURS = SHIFT_T;
 
-// Small deterministic PRNG (mulberry32).  Flight cadence is
-// deterministic, while entry gates and callsigns come from a
-// per-shift seeded stream instead of Math.random: the same shift
-// replays identically (instant replay of the just-finished shift,
-// 6.PRG l800, depends on this determinism).
+// Small deterministic PRNG (mulberry32).  The traced generator is
+// fixed (same timetable every shift), so callsigns and departure
+// gates are drawn from a per-shift seeded stream instead of
+// Math.random: a shift replays identically (instant replay of the
+// just-finished shift, 6.PRG l800, depends on this determinism).
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -407,7 +418,7 @@ export class KennedyRadar {
     this.airport = airport; this.skill = skill; this.demo = demo;
     this.shiftEndSec = this.clockSec + (SHIFT_LEN_SEC[Math.max(1, Math.min(5, skill)) - 1] ?? 600);
     // per-shift seed: same airport+skill replays the same callsign /
-    // entry-gate draws
+    // departure-gate draws (deterministic generator, as traced)
     let seed = 0x4B41454F; // 'KAEO'
     for (const ch of airport.code) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
     seed = (Math.imul(seed ^ (skill * 2654435761), 2654435761)) >>> 0;
@@ -438,8 +449,10 @@ export class KennedyRadar {
     this.colorClean.set(board.colors);
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
-    // Four arrivals are already en route at shift start; generator
-    // ticks then add one inbound flight at this shift's DN interval.
+    // Original init (VC64 boot trace): the initial flight batch
+    // already exists at shift start (created by the loader before
+    // the gameplay screen), timetable ticks add one flight every
+    // 64 clock seconds after that.
     this.genIdx = 0;
     // BASIC l932/l938: DN = 2*S+M+2, interval = 2*INT(160/DN) clock-s
     // (S = this shift's skill at this airport, M = airport index 1..5)
@@ -471,11 +484,14 @@ export class KennedyRadar {
     const type = flight.type;
     const alt = SPAWN_ALT_FT;
     const destIsAirport = flight.kind === 'AIR';
-    // Entry gate: generated arrivals use a random printed gate on
-    // this board.  An explicit EAST/SOUTH/NORTHB entry remains
-    // available to callers that need a deterministic extreme gate;
-    // the game generator leaves `entry` unset, so each flight can
-    // fly in from a different place around the scope.
+    // Entry gate: arrivals come in beyond the extreme gate for their
+    // timetable entry (EAST = eastmost, SOUTH = southernmost,
+    // NORTHB = northernmost printed gate — at ATL these are LON
+    // (300,124), MIA (244,196), BST (244,44), matching the traced
+    // record entry points (320,124), (256,196), (256,44)).  Parked
+    // departures get a destination gate for their route (the
+    // record's dest byte was not decoded, so that one draw stays
+    // random).
     const entryGate = (e: 'EAST' | 'SOUTH' | 'NORTHB') => {
       const gs = board.gates;
       return gs.reduce((b, g) =>
@@ -483,18 +499,9 @@ export class KennedyRadar {
         : e === 'SOUTH' ? (g.y > b.y || (g.y === b.y && g.x > b.x) ? g : b)
         : (g.y < b.y || (g.y === b.y && g.x > b.x) ? g : b), gs[0]);
     };
-    // Prefer a gate that no live aircraft already uses as its origin.
-    // In particular this prevents the initial batch (spawned in one
-    // pass, before any aircraft move) from stacking two arrivals at
-    // exactly the same entry point; if every gate is in use, fall
-    // back to the full board list.
-    const usedOrigins = new Set(this.aircraft.map(a => a.orig));
-    const freshGates = board.gates.filter(g => !usedOrigins.has(g.label));
-    const randomPool = freshGates.length ? freshGates : board.gates;
-    const randomGate = () => randomPool[(this.rng() * randomPool.length) | 0];
     const gate = destIsAirport
-      ? (flight.entry ? entryGate(flight.entry) : randomGate())
-      : randomGate();
+      ? entryGate(flight.entry ?? 'EAST')
+      : board.gates[(this.rng() * board.gates.length) | 0];
     let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return false;
     {
