@@ -599,3 +599,49 @@ are exact; only CURSOR_GLYPH differed from entry 32 — it held arrow-like bytes
 is a symmetric diamond ring (data==mask rows 63,252 / 240,15 / 192,3 / ...).
 CURSOR_GLYPH replaced with the M.PRG bytes; CURSOR_WHITE remap (pair 3->2) then
 renders it white as intended. Aircraft/arrow glyphs unaffected.
+
+## Status bar, nothing selected — W $4174 (decoded + implemented)
+
+Entry $4174 (callers: $2672 creation path inside $260D, serve refresh $33E8/$3408):
+loads the slot's record via $460B into the $8660 image, then writes one
+screen column (base $0400, col 14+index) into all four bar rows:
+- row0 ($040E): letter = $81 + SVAR$32 (aircraft index) — via top = $81 +
+  SVAR$00 stored to $040E,Y (Y = $8660 = SVAR$00).  Slot i (1-based in RAM
+  dumps) -> letter 'A'+i-1, column 14+i-1.
+- row1 ($0436): ORIG char = $8B86(SVAR$7A) = SVAR$7A | $80; SVAR$7A =
+  $9614[gate] set at activation ($3E9C).  $9614 is a letter-INDEX table
+  (1='A'): gates 0..17 = [23,2,12,13,20,14,4,3,0,0,1,0,0,0,0,0,0,0]
+  (gate 10 = ATL home, (66,124) b-space; 0 = blank glyph $80).
+- row2 ($045E): DEST char = $8B86(SVAR$7C); SVAR$7C = $9614[SVAR$68],
+  SVAR$68 = $96DF[r] (destination airport index from the same draw).
+- row3 ($0486): ALT char from SVAR$64: $8B40 tests sign (LDY #$01 JMP
+  $8B2D compare-with-0 family); >=0 -> top++ ($89E5), >>4 ($882B x4),
+  +$B0 ($8726) = thousands-of-feet digit ($B0+'0'); <0 -> $AA ('*',
+  ground).  SVAR$64 = altitude word (b2 units, 80 = 5000 ft -> digit 5;
+  ground = negative sentinel).
+
+Gate table layout (A.PRG page): $95F0 = gate X (18 entries), $9602 = gate
+Y, $9614 = ORIG letter indexes — contiguous, 18 gates.  ATL gates 0-7 are
+the surrounding airports' gates, 10 = ATL itself, 14 = second ATL gate;
+8,9,11-13,15-17 have (0,0) coords = unused.
+
+Pool evidence (ram_02/ram_09 player dumps): slots fill 1,2,3,... and are
+never reused mid-shift (unused slots keep the $FF-init pattern; landed
+aircraft persist as ground records at the gate).  Letter == creation
+sequence because the pool is append-only until the BASIC l940 shift-start
+clear.  A column exists only after creation ($4174 called from the creation
+path $2672) — the alphabet is never pre-printed; count starts at 0.
+
+Frame evidence: tools/render_live_frame.py on ram_02 (SVAR$10=255 =
+nothing selected) renders the bar exactly: `ID:ABCDEFGHIJK`,
+`ORIG:WAAATATAWBW`, `DEST:TTTTWDWNTAT`, `ALT:5***5*5*555` (screen base
+$0400 in the dump).  (Screen lags records within a snapshot — why slot1's
+ALT shows '5' while its record already sits at the gate; the bar refresh
+cadence is $33E8/$3408 in the serve loop.)
+
+Port (sim.ts): Aircraft.letterIdx = creation counter (never reused);
+prepareFrame none-selected branch now writes per-aircraft columns
+$81+idx / $80+(orig[0]-'A'+1) / $80+(dest[0]-'A'+1) / alt==0 ? $AA :
+$B0+(((alt/62.5)+1)>>4).  Verified headless (/tmp/simtest/check_bar.ts):
+empty pool -> labels only; letters only for existing aircraft, sequential,
+not reused after removal.

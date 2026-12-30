@@ -118,7 +118,7 @@ const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-
 
 // ---------------- radar ----------------
 export interface Aircraft {
-  id: number; slot: number; callsign: string; orig: string; dest: string; destIsAirport: boolean;
+  id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean;
   // x = icon-left px (original (b0-6)*2), y = record b1 px.  The drawn
   // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/62.5.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
@@ -353,6 +353,7 @@ export class KennedyRadar {
   bank: number; bmpBase: number; screenBase: number;
   aircraft: Aircraft[] = [];
   nextId = 1;
+  nextLetter = 0; // creation-order aircraft letter index (W $4174 writes $81+index); pool slots fill sequentially and clear only at shift start, so letters are never reused mid-shift
   clockSec = 6600; // game seconds; engine clock starts at 01:50:00 (measured)
   tickAcc = 0;
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
@@ -750,7 +751,7 @@ export class KennedyRadar {
     const cs = type === 'LIGHT' ? 'N' + csNum
       : AIRLINES[(this.rng() * AIRLINES.length) | 0] + csNum;
     this.aircraft.push({
-      id: this.nextId++, slot, callsign: cs,
+      id: this.nextId++, slot, letterIdx: this.nextLetter++, callsign: cs,
       // ORIG/DEST are the gate label printed on THIS board and this
       // airport — inbound: gate -> airport; outbound: airport -> gate
       orig: destIsAirport ? gate.label : this.airport.code,
@@ -1428,8 +1429,23 @@ export class KennedyRadar {
       const barHdg = this.fireBaseHd !== null && sel.cmdHd !== null ? sel.cmdHd : sel.hd;
       this.barValue(3, `${String(Math.round(barAlt / 100) * 100)} ${String(((Math.round(barHdg / 45) * 45) % 360 + 360) % 360).padStart(3, '0')}`);
     } else {
-      // nothing selected: the value fields are blank (tape PNG evidence)
-      this.barValue(0, ''); this.barValue(1, ''); this.barValue(2, ''); this.barValue(3, '');
+      // Nothing selected: W $4174 writes ONE COLUMN PER EXISTING
+      // aircraft — ID letter $81+index (col 14+index), ORIG
+      // $80|$9614[gate], DEST $80|$9614[type], ALT '*' on the ground
+      // else $B0+((b2+1)>>4) (thousands-of-feet digit).  Letters are
+      // assigned sequentially at creation and a column appears only
+      // once the aircraft exists (ram_02: 11 aircraft = A-K, the
+      // never-used slots stay blank) — never the whole alphabet
+      // pre-printed, and the count starts at 0.
+      for (let r = 0; r < 4; r++) for (let cx = 14; cx < 40; cx++) codes[r * 40 + cx] = 0xA0;
+      for (const a of this.aircraft) {
+        const cx = 14 + a.letterIdx;
+        if (cx > 39) continue;
+        codes[cx] = 0x81 + a.letterIdx;
+        codes[40 + cx] = 0x80 + (a.orig.toUpperCase().charCodeAt(0) - 64);
+        codes[80 + cx] = 0x80 + (a.dest.toUpperCase().charCodeAt(0) - 64);
+        codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
+      }
     }
     // radio message strip, row 4: message-font codes, white (color 1)
     if (this.msgT > 0 && this.msg) {
