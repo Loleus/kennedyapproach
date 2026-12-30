@@ -397,8 +397,11 @@ class SidVoice {
   // it, writes $D405/$D406 immediates, then gates $D404=on.  $D401
   // is the freq HI byte ($D400 lo = 0): Hz = ($D401<<8) x1.8795.
   //  newplane $33BC: triangle $11, $D401=$1C (13.5 kHz), ADSR
-  //    A0 D0 S10 R0 — instant attack, held at sustain 10/15 until
-  //    the periodic $3B34 mute (~0.55 s): a held whistle.
+  //    A0 D0 S10 R0 — registers DO gate the triangle, but in the
+  //    original game it does NOT sound (gate cleared by the
+  //    $3B34-path mute; 13.5 kHz is outside TV-speaker response).
+  //    Correction 10/11 rendered it as a whistle — WRONG, removed
+  //    (correction 12; user-verified against the original).
   //  event $448A / conflict $394D: pulse $41, $D401=$04 (1.9 kHz),
   //    ADSR A0 D0 S0 (SR=$80) — instant decay to sustain 0: a
   //    ~15 ms click.
@@ -426,9 +429,11 @@ class SidVoice {
   }
   blip(kind: 'newplane' | 'event'): void {
     if (kind === 'newplane') {
-      // $33BC: triangle 13.5 kHz held at sustain 10/15 until the
-      // periodic $3B34 mute (~0.55 s in the frozen-clock trace).
-      this.blipTone(13472, 'triangle', 0.22, 0.50, 0.05);
+      // $33BC writes triangle gate-on at 13.5 kHz (S=10) — decoded
+      // in correction 10 — but it is NOT audible in the original
+      // game (user-verified; there is no 13.5 kHz whistle on real
+      // hardware).  Rendering it was inventing a sound: removed.
+      return;
     } else {
       // $448A: pulse 1.9 kHz, A0 D0 S0 — decays instantly (~15 ms).
       this.blipTone(1927, 'square', 0.45, 0.004, 0.012);

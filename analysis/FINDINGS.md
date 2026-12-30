@@ -1472,3 +1472,18 @@ assigned on the same per-shift radar instance; keyup/keydown paths
 verified (lines in App.tsx) — correction-10 sounds fire, they were
 masked/inaudible (13.5 kHz whistle is at the edge of laptop-speaker
 response, as on the original TV speaker).
+
+## Audio correction 12 — $33BC whistle removed (user-verified inaudible)
+
+Correction 10/11 rendered $33BC as a held 13.5 kHz triangle whistle.
+The user rejected it outright: no such whistle exists in the game.
+The register decode stands ($D401=$1C, ctrl $11, $D405=$0A sustain
+10, $D406=$00 — isolated/live probes), but audibility does not
+follow from registers alone: the gate is cleared by the $3B34-path
+mute (`$3B31 STA $D404` with the $87A5-pushed 0, reached by
+fallthrough — no JSR callers) and 13.5 kHz sits outside the
+TV-speaker response of the original setup.  Inference from
+registers was wrong a second time (cf. correction 9); the user's
+ear on the original wins.  `blip('newplane')` is now a no-op;
+$448A/$394D clicks and the readback paths are unchanged.
+`check_blips` asserts newplane creates no source.
