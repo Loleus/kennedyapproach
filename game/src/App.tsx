@@ -121,6 +121,7 @@ export default function App() {
   const offRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<ImageData | null>(null);
   const radarRef = useRef<KennedyRadar | null>(null);
+  const endShiftRef = useRef<() => void>(() => {});
   const planeDragRef = useRef<{ startX: number; startY: number } | null>(null);
   const wheelThrottleRef = useRef(0);
   const titleFrameRef = useRef(buildTitleFrame());
@@ -273,6 +274,11 @@ export default function App() {
           while (palAcc >= 0.02 && n < 4) { r.update(0.02); palAcc -= 0.02; n++; }
           if (palAcc >= 0.02) palAcc = 0; // drop backlog instead of spiralling
         }
+        // the shift lasts one full hour on the game clock
+        // (01:50:00 -> 02:00:00 = clockSec 7200): at 02:00 the
+        // shift ends itself (the original freezes at 01:59:59
+        // awaiting input); demo attract runs on past it
+        if (!r.demo && r.clockSec >= 7200) endShiftRef.current();
         r.prepareFrame();
         renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
       } else {
@@ -351,6 +357,7 @@ export default function App() {
     closeWin('aircraft'); closeWin('control'); closeWin('status');
     openWin('eval', centerPos(360, 300));
   }, [rk, shiftSkill, airportIdx, closeWin, openWin]);
+  endShiftRef.current = endShift;
 
   const backToTitle = useCallback(() => {
     radarRef.current = null;
