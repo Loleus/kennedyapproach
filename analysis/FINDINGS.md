@@ -1226,3 +1226,19 @@ probe_sid4.py, player mode).  Findings:
   Blip saws + new-plane squelch route through the same filter.
 - Master gain 0.14 -> 0.45 (user: speech/blips too quiet).
 - check_blips guards the reg16 frequencies + speech-filter routing.
+
+## Audio correction 2 (user report) — filter bypassed, ZOH, no selection blip, no contact yellow
+
+- N $C544 re-read: zeroes $D40E-$D417 (filter regs included), then one
+  iteration ($C572=1): $D414=$F0 (V3 SR), $D412=$41 (V3 control saw+gate).
+  Filter routing 0 / cutoff 0 = BYPASSED: ESS volume steps are
+  unfiltered. The 1.4 kHz LP from the previous turn muffled everything
+  ("no highs") — removed; speech connects straight to master.
+- Resampling back to zero-order hold (DAC steps at 9659 Hz): the step
+  spectrum is the radio grit; linear interpolation was the hiss source.
+- Selection/FIRE blip removed (user: invented — T $849A 28 kHz saw is
+  not a game sound). sid.blip kinds: newplane / keyup only.
+- Yellow (7) column belongs to $448A serve-event messages only; the
+  contact/selection path never yellows — port yellow-on-contact removed
+  (user: flashes white, then stays yellow). Selected column = white (1)
+  steady, per $456D.

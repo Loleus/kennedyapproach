@@ -3,10 +3,11 @@
 // tools/probe_sid{3,4}.py + tools/probe_essrig.py):
 //   - The ONLY audible path is the ESS DAC: N.PRG's CIA2 timer-B
 //     IRQ handler writes sample>>1 to $D418 (master volume/filter)
-//     every tick (latch $65 -> 102 cycles -> 9659 Hz); V1 runs in
-//     TEST mode (ctrl $41/$11 from the W setups) as a constant-DC
-//     carrier through the LP filter, so $D418 volume steps ARE the
-//     waveform.  essData.ts holds those tick streams (frags 0-39,
+//     every tick (latch $65 -> 102 cycles -> 9659 Hz); voice 3 is
+//     the carrier (N $C544: saw ctrl $41, freq 0 = DC; filter regs
+//     $D415-$D417 zeroed = bypassed), so $D418 volume steps ARE
+//     the waveform, unfiltered.  essData.ts holds those tick
+//     streams (frags 0-39,
 //     byte-identical re-capture verified).
 //   - Frags 40-44 (J.PRG entries) are silence pauses (rig-measured
 //     257/513/1025/2049/3969 ticks); K $FF = inaudible tick writes
@@ -57,7 +58,6 @@ const PROFILE_TONE: Record<SidProfile, { freq: number; q: number; trim: number }
 class SidVoice {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private speechFilter: BiquadFilterNode | null = null; // SID LP (~1.4 kHz): the radio muffle
   private filter: BiquadFilterNode | null = null;
   private trimGain: GainNode | null = null;
   profile: SidProfile = '6581-r2';
@@ -78,14 +78,6 @@ class SidVoice {
       this.filter = this.ctx.createBiquadFilter();
       this.filter.type = 'lowpass';
       this.trimGain = this.ctx.createGain();
-      // SID filter equivalent: ESS DAC steps (9659 Hz) through the
-      // hardware LP (cutoff lo $F0 ~ 1.4 kHz) — the muffled radio
-      // sound; also removes resampling-alias hiss under speech.
-      this.speechFilter = this.ctx.createBiquadFilter();
-      this.speechFilter.type = 'lowpass';
-      this.speechFilter.frequency.value = 1400;
-      this.speechFilter.Q.value = 0.4;
-      this.speechFilter.connect(this.master);
       this.applyProfile();
       this.master.connect(this.filter);
       this.filter.connect(this.trimGain);
@@ -157,13 +149,12 @@ class SidVoice {
     const len = Math.max(1, Math.round((raw.length * sr) / ESS_RATE));
     const buf = this.ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
+    // Zero-order hold (DAC sample-and-hold at 9659 Hz): the step
+    // spectrum IS the original radio grit — no interpolation, no LP
+    // (N $C544 zeroes the SID filter regs: bypassed/unfiltered).
     for (let i = 0; i < len; i++) {
-      const p = (i * ESS_RATE) / sr;
-      const j = Math.floor(p);
-      const f = p - j;
-      const a = raw[j] ?? 0;
-      const b = raw[j + 1] ?? a;
-      out[i] = a + (b - a) * f;
+      const j = Math.floor((i * ESS_RATE) / sr);
+      out[i] = raw[Math.min(raw.length - 1, j)] ?? 0;
     }
     this.phraseBufs[voice][idx] = buf;
     return buf;
@@ -218,7 +209,7 @@ class SidVoice {
       // consistent pitch/duration across all phrases and voices.
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.speechFilter ?? this.master);
+      src.connect(this.master);
       src.start(t);
       this.radioSrcs.push(src);
       src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
@@ -243,7 +234,7 @@ class SidVoice {
   // ----- W.PRG SID snippet blips (register-faithful renders) -----
   // $D401 is the freq HI byte ($D400 lo = 0): reg16 = $D401<<8,
   // Hz = reg16 * 985248 / 2^19 (x1.8795).
-  //  fire     T $849A:  $D401=$3B (28.4 kHz), saw $41, AD=$01 SR=$00 -> tick
+  //  fire     T $849A:  $D401=$3B (28.4 kHz) — NOT rendered (inaudible in game; user-verified)
   //  newplane W $33BC:  $D401=$1C (13.5 kHz), noise $11, AD=$0A SR=$00
   //  keyup    W $448A:  $D401=$04 (1.9 kHz), saw $41, SR=$80
   //  conflict W $394D:  $D401=$04 (1.9 kHz), saw $41, SR=$80
@@ -263,10 +254,10 @@ class SidVoice {
     g.gain.linearRampToValueAtTime(level, t + 0.005);
     g.gain.exponentialRampToValueAtTime(level * 0.55, t + 0.05);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g); g.connect(this.speechFilter ?? this.master);
+    osc.connect(g); g.connect(this.master);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
-  private blipNoise(freqReg: number, dur = 0.6, level = 0.9, filtered = false): void {
+  private blipNoise(freqReg: number, dur = 0.6, level = 0.9): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
     const sr = this.ctx.sampleRate;
     const len = Math.max(1, Math.round(dur * sr));
@@ -290,14 +281,14 @@ class SidVoice {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.4;
-    if (filtered) { src.connect(g); g.connect(this.speechFilter ?? this.master); }
-    else { src.connect(lp); lp.connect(g); g.connect(this.master); }
+    src.connect(lp); lp.connect(g); g.connect(this.master);
     src.start(t);
   }
-  blip(kind: 'fire' | 'newplane' | 'keyup'): void {
+  blip(kind: 'newplane' | 'keyup'): void {
     // $D401 is the freq HI byte (lo $D400 = 0): reg16 = hi<<8.
-    if (kind === 'fire') this.blipNoise(0x3B00, 0.06, 0.7); // 28 kHz steps: envelope tick
-    else if (kind === 'newplane') this.blipNoise(0x1C00, 0.6, 0.85, true); // 13.5 kHz squelch
+    // (No selection blip: T $849A's 28 kHz saw is not audible as a
+    // game sound — user-verified; do not re-add.)
+    if (kind === 'newplane') this.blipNoise(0x1C00, 0.6, 0.85); // 13.5 kHz squelch
     else this.blipSaw(0x0400, 0.25, 0.9); // 1.9 kHz key-up tone
   }
   // Audio-options test: the original emergency call opening

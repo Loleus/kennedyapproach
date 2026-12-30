@@ -368,7 +368,6 @@ export class KennedyRadar {
   demo: boolean;
   paused = false;
   msg = ''; msgT = 0;
-  msgForId: number | null = null; msgForT = 0; // W $448A yellow-column window
   flashBar = false;  // one white-flash frame pending for row 4 (see prepareFrame)
   lastFlashMsg = '';
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
@@ -425,7 +424,7 @@ export class KennedyRadar {
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
   // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
-  onBlip: ((kind: 'fire' | 'newplane' | 'keyup') => void) | null = null;
+  onBlip: ((kind: 'newplane' | 'keyup') => void) | null = null;
 
   // ----- instant replay (6.PRG l800: engine records inputs) -----
   tickCount = 0; // engine ticks completed (replay event timestamps)
@@ -824,9 +823,8 @@ export class KennedyRadar {
     return true;
   }
 
-  say(msg: string, dur = 1.8, a?: Aircraft): void {
+  say(msg: string, dur = 1.8): void {
     this.msg = msg; this.msgT = dur;
-    this.msgForId = a ? a.id : null; this.msgForT = dur;
     if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; this.onBlip?.('keyup'); }
   }
 
@@ -902,7 +900,7 @@ export class KennedyRadar {
       : `${['TURNING R.->', 'HEADING ', 'TURNING L.->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
     const altTxt = land ? 'CLEAR->LAND'
       : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${Math.round(a.cmdAlt ?? a.alt)}`;
-    this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3, a);
+    this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3);
   }
   ack(a: Aircraft, deflected = false): void {
     if (a.landing) return; // legacy flag, never set (see Aircraft)
@@ -925,7 +923,7 @@ export class KennedyRadar {
   // auto-hold announcement (route end): contact-style hold report
   sayHolding(a: Aircraft): void { this.contact(a); }
   // joystick fire button: transmit current commands
-  fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) { this.onBlip?.('fire'); this.ack(a); } }
+  fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
   cycleSelection(dir: number): void {
     this.record('cycle', [dir]);
     // cycle over VISIBLE aircraft only (same rule as cursor pick:
@@ -940,7 +938,6 @@ export class KennedyRadar {
 
   update(dt: number): void {
     if (this.paused) return;
-    if (this.msgForT > 0) this.msgForT = Math.max(0, this.msgForT - dt);
     // NOTE: msgT is not decayed — the radio strip (row 4) keeps the
     // last message until the next one replaces it, like the engine's
     // staging buffer (printed via $8C93, never blanked between calls).
@@ -1463,8 +1460,7 @@ export class KennedyRadar {
     // only once the aircraft exists (ram_02: 11 aircraft = A-K, the
     // never-used slots stay blank) — never the whole alphabet
     // pre-printed, and the count starts at 0.  The selected
-    // aircraft's column is highlighted (white colorRAM 1 — W $456D;
-    // yellow 7 only while speaking, $448A) so board
+    // aircraft's column is highlighted (white colorRAM 1 — W $456D) so board
     // selection and bar stay visibly in sync; its detailed
     // callsign/heading/altitude text is row 4 ($46B2 statusLine).
     // (User report: selecting a plane to command it used to erase
@@ -1491,15 +1487,6 @@ export class KennedyRadar {
     if (sel) {
       const scx = 14 + sel.letterIdx;
       if (scx <= 39) for (let r = 0; r < 4; r++) this.color[r * 40 + scx] = 1; // W $456D SV$5A=1 (white)
-    }
-    // W $448A: yellow (7) column for the aircraft whose message
-    // is being spoken, restored afterwards (port: msgForT window).
-    if (this.msgForT > 0 && this.msgForId !== null) {
-      const ma = this.aircraft.find(x => x.id === this.msgForId);
-      if (ma && ma.stage === 0) {
-        const mcx = 14 + ma.letterIdx;
-        if (mcx <= 39) for (let r = 0; r < 4; r++) this.color[r * 40 + mcx] = 7;
-      }
     }
     // radio message strip, row 4: message-font codes, white (color 1).
     // Transient builder text while it lasts; else the selected
@@ -1727,7 +1714,7 @@ export class KennedyRadar {
     this.record('select', [a ? a.id : -1]);
     const prevId = this.selectedId;
     this.selectedId = a ? a.id : null;
-    if (a && a.id !== prevId) { this.flashBar = true; this.onBlip?.('fire'); }
+    if (a && a.id !== prevId) this.flashBar = true;
     // a fresh selection starts a fresh stick entry: the SVAR$18
     // accumulator and any latched hold belong to the old session
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
