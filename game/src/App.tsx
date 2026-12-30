@@ -528,8 +528,12 @@ export default function App() {
       if (e.code === 'Tab') { if (!e.repeat) { r.cycleSelection(e.shiftKey ? -1 : 1); r.cursorToSelection(); } pollHud(); return; }
       if (!r.selected()) r.cycleSelection(1);
       switch (e.code) {
-        case 'ArrowLeft': case 'KeyA': r.turnSelected(-45); break;
-        case 'ArrowRight': case 'KeyD': r.turnSelected(45); break;
+        // held sideways key = stick deflection: SVAR$18-equivalent
+        // accumulation; at the threshold the HOLD transmits and the
+        // plain turn of that repeat is skipped (original: the hold
+        // is a consequence of the deflection, not of a button)
+        case 'ArrowLeft': case 'KeyA': if (!r.keyHoldAccum(-1)) r.turnSelected(-45); break;
+        case 'ArrowRight': case 'KeyD': if (!r.keyHoldAccum(1)) r.turnSelected(45); break;
         case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
         case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
         case 'Space': r.turbo = true; if (!e.repeat) r.fireSelected(); break;

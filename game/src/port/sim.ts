@@ -364,6 +364,8 @@ export class KennedyRadar {
   stickHAcc = 0;   // SVAR$18 equivalent (counts, ~50/s while deflected)
   holdArmed = false; // SVAR$1E latched for this FIRE hold
   holdDir = 0;     // SVAR$1E: +1 right, -1 left
+  holdSent = false; // hold already transmitted for this entry (no ack on release)
+  depGateIdx = 0;  // rotating departure-gate cursor (see spawn)
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -431,6 +433,7 @@ export class KennedyRadar {
       case 'beginFire': this.beginFire(); break;
       case 'fireDrag': this.fireDrag(a[0] as number, a[1] as number); break;
       case 'endFire': this.endFire(); break;
+      case 'keyHold': this.keyHoldAccum(a[0] as number); break;
     }
   }
   applyDueReplay(): void {
@@ -533,9 +536,17 @@ export class KennedyRadar {
         : e === 'SOUTH' ? (g.y > b.y || (g.y === b.y && g.x > b.x) ? g : b)
         : (g.y < b.y || (g.y === b.y && g.x > b.x) ? g : b), gs[0]);
     };
+    // Departure destination: the timetable record's dest byte was
+    // not decoded from the $9400 pool, so gates rotate through the
+    // board's gate list instead of a seeded RNG draw — the seeded
+    // stream's first draws cluster on one gate (ATL S1 draws gave
+    // CHI, CHI, NOR — every departure westward), which read as
+    // "only take-offs, always one direction".  Rotation keeps
+    // departures spread over the board from the first flight and
+    // stays deterministic for replay.
     const gate = destIsAirport
       ? entryGate(flight.entry ?? 'EAST')
-      : board.gates[(this.rng() * board.gates.length) | 0];
+      : board.gates[this.depGateIdx++ % board.gates.length];
     let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return false;
     {
@@ -820,21 +831,27 @@ export class KennedyRadar {
     // stick orders apply at input rate (50 Hz), not at tick rate:
     // the arrow, column and bar values react the moment the stick
     // deflects, while aircraft movement stays on the engine tick
-    // HOLD accumulation (SVAR$18/$1E equivalent): while FIRE is
-    // held and the stick is deflected sideways past the dead zone,
-    // accumulate ~50 counts/s in the deflection direction; at
-    // |acc| >= 8 the HOLD entry latches (icon becomes the cursor
-    // glyph) and FIRE release transmits the hold order.
+    // HOLD accumulation (SVAR$18/$1E equivalent, W $324B): sideways
+    // stick deflection accumulates ~50 counts/s; the accumulator is
+    // NOT cleared by returning to neutral (the original adds the
+    // frame's deflection, 0 when centred) — opposite deflection
+    // subtracts.  At |acc| >= 8 SVAR$1E latches AND the hold order
+    // is transmitted immediately ($2C0D builder): kołowanie is a
+    // consequence of the deflection itself, not of holding or
+    // releasing FIRE.  The cursor glyph (M.PRG entry 32) replaces
+    // the arrow while the entry is armed.
     if (this.fireBaseHd !== null && !this.holdArmed) {
       const eff = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
       if (eff !== 0) {
         this.stickHAcc += Math.sign(eff) * dt * 50;
         if (Math.abs(this.stickHAcc) >= 8) {
-          this.holdArmed = true;
           this.holdDir = Math.sign(this.stickHAcc);
+          this.stickHAcc = 0;
+          // Armed only when the order actually went out (airborne
+          // aircraft); a grounded selection consumes the crossing
+          // and the arrow stays up.
+          if (this.transmitStickHold()) this.holdArmed = true;
         }
-      } else {
-        this.stickHAcc = 0;
       }
     }
     this.integrateStick();
@@ -865,6 +882,12 @@ export class KennedyRadar {
     // ground taxi states after landing are excluded; taxi-out /
     // takeoff accept the orders (they apply once airborne)
     if (!sa || sa.state === 'ROLLOUT' || sa.state === 'TAXI' || sa.state === 'DONE') return;
+    // Once the deflection HOLD has transmitted this session, the
+    // hold owns the aircraft: no further heading/altitude orders
+    // may overwrite the holding oval (this guard is also what
+    // keeps integrateStick from clearing `holding` in the same
+    // update() pass that transmitted it).
+    if (this.holdSent) return;
     // Heading order anchored at the PRESS: cmdHd = fireBaseHd +
     // steps*45 stays FIXED while the stick is held, so the arrow
     // points at the ordered heading and the aircraft settles on
@@ -1616,6 +1639,9 @@ export class KennedyRadar {
   select(a: Aircraft | null): void {
     this.record('select', [a ? a.id : -1]);
     this.selectedId = a ? a.id : null;
+    // a fresh selection starts a fresh stick entry: the SVAR$18
+    // accumulator and any latched hold belong to the old session
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
     // selecting must not touch the aircraft's orders: the previous
     // version snapped cmdAlt to the nearest 500 ft on selection, so
     // merely clicking a plane at e.g. 5125 ft started a descent —
@@ -1695,7 +1721,7 @@ export class KennedyRadar {
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
   }
   fireDrag(dxPx: number, dyPx: number): void {
     this.record('fireDrag', [dxPx, dyPx]);
@@ -1708,22 +1734,50 @@ export class KennedyRadar {
   endFire(): void {
     this.record('endFire', []);
     const a = this.selected();
-    const wasArmed = this.holdArmed;
+    const wasSent = this.holdSent;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
     if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') {
-      // HOLD armed by the accumulated deflection (SVAR$1E latched):
-      // FIRE release transmits the hold order instead of the
-      // heading/altitude readback (W $2C0D builder: "HOLDING AT
-      // VOR" + phrases 22/25, direction frag 13+SVAR$1E).
-      if (wasArmed) {
-        this.enterHold(a);
-        a.landing = false; a.cmdHd = null; a.cmdAlt = null;
-        if (a.destIsAirport) a.state = 'INBOUND';
-        this.sayHolding(a);
-      } else this.ack(a);
+      // A hold armed by accumulated deflection was already
+      // transmitted at the threshold crossing (transmitStickHold);
+      // release must not speak an additional heading/altitude ack.
+      if (!wasSent) this.ack(a);
     }
+  }
+
+  // Transmit the stick-HOLD order for the selected aircraft (W
+  // $2C0D builder: "HOLDING AT VOR" + ESS phrases 22/25, direction
+  // fragment 13+SVAR$1E).  Called the moment the SVAR$18-equivalent
+  // accumulator crosses the threshold — the hold is a consequence
+  // of the deflection, not of FIRE release.  Returns false (and
+  // sends nothing) for aircraft that cannot hold yet.
+  private transmitStickHold(): boolean {
+    const a = this.selected();
+    if (!a || a.alt <= 0 || a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'DONE') return false;
+    if (a.holding) { this.holdSent = true; return true; }
+    this.enterHold(a);
+    a.landing = false; a.cmdHd = null; a.cmdAlt = null;
+    if (a.destIsAirport) a.state = 'INBOUND';
+    this.sayHolding(a);
+    this.holdSent = true;
+    return true;
+  }
+
+  // Keyboard stick deflection (held ArrowLeft/KeyA = stick left,
+  // ArrowRight/KeyD = stick right): each keydown/repeat adds one
+  // SVAR$18 count; at |acc| >= 8 the hold transmits immediately.
+  // Returns true when the hold fired, so the caller can skip the
+  // plain turn order for that repeat.
+  keyHoldAccum(dir: number): boolean {
+    this.record('keyHold', [dir]);
+    if (this.holdArmed) return false;
+    this.stickHAcc += dir;
+    if (Math.abs(this.stickHAcc) < 8) return false;
+    this.holdDir = Math.sign(this.stickHAcc);
+    this.stickHAcc = 0;
+    if (this.transmitStickHold()) { this.holdArmed = true; return true; }
+    return false;
   }
   landSelected(): void {
     this.record('land', []);

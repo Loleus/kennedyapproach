@@ -348,3 +348,26 @@ K `$902D`), nie strzałkę. Port: przytrzymana mysz w bok poza
 martwą strefą akumuluje `stickHAcc` (~50/s); >=8 uzbraja HOLD
 (ikona = entry 32, white-remap jak strzałki), zwolnienie myszy
 transmituje hold (`enterHold` + `sayHolding`).
+
+### HOLD: transmisja z wychylenia, nie z FIRE (korekta, 2026-12-28)
+
+Poprawka semantyki z poprzedniego wpisu: w oryginale kołowanie
+jest KONSEKUNCJĄ wychylenia joysticka — akumulacja SVAR$18 biegnie
+przy każdym wychyleniu bocznym (ścieżka $31C2/$324B nie jest
+bramkowana FIRE), a po przekroczeniu |8| rozk{u}az hold jest
+nadawany OD RAZU (builder $2C0D), nie przy puszczeniu przycisku.
+Akumulator NIE zeruje się przy neutralu (każda klatka dodaje
+bieżące wychylenie, 0 przy środku); kasowany jest dopiero po
+przekroczeniu progu. W $31E1 gałąź przy SVAR$1E!=0 przechodzi do
+tego samego przetwarzania bez wychylenia — zatrzask trzyma do
+następnego przeliczenia w $324B. Port: mysz — transmit w klatce
+przekroczenia progu podczas przeciągania (puszczenie nie ponawia
+ack); klawiatura — przytrzymane strzałki/A/D akumulują po 1 na
+powtórzenie klawisza.
+
+Bramy odlotów: losowanie z seeded RNG klasowało się na zachodnie
+bramy (ATL S1: CHI, CHI, NOR) — wyglądało na "tylko starty, zawsze
+w jedną stronę". Destynacja z rekordy $9400 nadal niezdekodowana;
+port rotuje bramy po liście bramy boardu (deterministycznie,
+bezpiecznie dla replay), więc odloty rozchodzą się po planszy od
+pierwszego lotu.
