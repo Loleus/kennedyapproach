@@ -281,6 +281,22 @@ Opcje Audio (Sound, Volume+test, UI/Radio/Alarm sounds) i Graphics
 (Fullscreen, Scale dropdown 960/1440/1920, Smooth scaling,
 Scanlines) — pełne i działające, zapis w localStorage.
 
+### Pudełko konfliktu i prędkość przelotowa (2026-12-28)
+
+`$8D97` (K) buduje granice przez *self-modifying* operandy w `$8E03`;
+zakresy to bajty danych przy `$8D8F..` = `17 00 18 00 17 00 18 00`
+($17=23, $18=24), wysokość: `alt-15 .. alt+16` (górna wyłączna).
+Przy Y=0 (wywołanie W `$3882`) konflikt to `|dB0|<=23, |dB1|<=23,
+|dB2|<=15` (B2 = 62.5 ft/jednostkę, czyli ±937.5 ft); przy Y=1
+(W `$3CA7/$3D32/$4068`) wywołujący najpierw zapisuje do SVAR
+`$66/$68` wartości `$20/$28` = 32/40, więc pudełko to
+`|dB0|<=32, |dB1|<=40`, alt `0..+15`. `$8E03` pomija rekordy
+z bajtem 10 != 0 (rekordy w postoju przy bramie, ślad b10=$05)
+i zwraca 2 przy dokładnym dopasowaniu b0/b1/b2 (samowiązanie).
+Ślad `ka_clk` (ATL S1): po ~38 s postoju przy bramie obie klasy
+(b4=3 LIGHT i b4=10 JET) lecą 0.5 jednostek b na sekundę zegarową
+w przestrzeni b (JET na zachód 1.0 px/s = 0.5 j.b/s).
+
 ### CRT/MOS ze źródła repo (korekta, 2026-12-28)
 
 Pełne ustawienia CRT i wybór MOS-a przepisane ze **źródeł**

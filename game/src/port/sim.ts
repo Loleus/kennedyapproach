@@ -125,6 +125,7 @@ export interface Aircraft {
   routeBeforeHold: [number, number][] | null; // corridor route saved on entering the hold
   landing: boolean;
   rollT: number;             // ticks spent in ROLLOUT/TAXI ground states
+  enterT: number;            // timetable-entry dwell (clock-s) before first movement
 }
 
 // Shift length per skill (6.PRG DATA l31 T%(1..5); BASIC line 939
@@ -155,19 +156,22 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-// Speeds in b-units per game second (one engine tick).  Manual:
-// LIGHT/JET/CONCORDE = 2/4/8 miles per minute; 1 grid dot = 1 mile
-// = 8 b-units => 16/32/64 units/min = 0.267/0.533/1.067 per second.
-// Genuine trace (skill 1): JET records move 1 b-unit per ~233 frames
-// (~0.55 units/game-second) — matches the 0.533 derivation.
-// TYPE_KTS stays the manual's 120/240/480 for display.
-// Ground speeds in b-units per clock-second (px/clock-s = x2 on
-// E/W legs): traced straight legs ka_clk — b4=10 class (the
-// timetable JETs) 0.28 px/clock-s westbound / 0.15 southbound =>
-// param 0.14; b4=3 class (the timetable LIGHTs, slots 9/11)
-// 0.42 px/clock-s southbound => param 0.40.  CONCORDE never
-// appears in the traced timetable; kept at 2x JET (port-only).
-const AC_SPEEDS: Record<string, number> = { LIGHT: 0.40, JET: 0.14, CONCORDE: 0.28 };
+// Speeds in b-units per clock-second (1 engine tick = 1 clock-s;
+// 1 b0-unit = 2 px, 1 b1-unit = 1 px, 1 grid dot = 8 b-units).
+// Steady-state cruise measured on the ka_clk trace (ATL S1) over
+// clean straight legs AFTER the ~38 s entry dwell at the gate:
+// slot1/7/8 JET (b4=10) westbound 60 px/60 clock-s = 1.0 px/s
+// E/W = 0.5 b-units/s; slot6 JET northbound and slot9/11 LIGHT
+// (b4=3) southbound both 0.5 px/s = 0.5 b-units/s in b-space.
+// So timetable cruise is 0.5 b-units/clock-s for BOTH speed
+// classes (the earlier 0.14/0.40 params were fitted over windows
+// that included the entry dwell and busy-traffic slowdowns and
+// made jets ~3.6x too slow, bunching arrivals into permanent
+// conflicts).  This also matches the manual derivation for JET
+// (4 mi/min = 0.533 b-units/s).  TYPE_KTS stays the manual's
+// 120/240/480 for the HUD readout.  CONCORDE never appears in
+// the traced timetable; kept at 2x JET (port-only).
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.5, JET: 0.5, CONCORDE: 1.0 };
 // manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
 export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
 
@@ -681,6 +685,12 @@ export class KennedyRadar {
       state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
+      // Timetable arrivals sit at the entry gate for ~38 clock-s
+      // before their first movement (ka_clk trace: slots 6,7,8,9,11
+      // all stationary at spawn for the first ~30+ clock-s, then
+      // cruising at 0.5 b-units/s; the initial batch created by the
+      // loader is already moving at shift start).
+      enterT: !spec && destIsAirport ? 38 : 0,
     });
     if (!spec) this.genIdx++;
     return true;
@@ -857,11 +867,18 @@ export class KennedyRadar {
     this.integrateStick();
 
     for (const a of this.aircraft) {
+      // timetable-entry dwell: the record sits at the gate for the
+      // first ~38 clock-s (traced) before it starts moving.  Only
+      // the ROUTE steering / airborne movement is suppressed; the
+      // bookkeeping below (entry flag, exits, delays) still runs,
+      // and departures (enterT == 0) are unaffected.
+      const dwelling = a.enterT > 0;
+      if (dwelling) a.enterT--;
       // corridor flight (default): steer the ground point (x+12, y)
       // onto the next route waypoint — the printed airway lines.
       // A heading command switches the aircraft to MANUAL; altitude
       // commands keep the route (climb/descend while following it).
-      if (a.mode === 'ROUTE') {
+      if (!dwelling && a.mode === 'ROUTE') {
         const gx = a.x + 12, gy = a.y;
         const last = a.route.length - 1;
         // inbound aircraft reaching the airport without clearance hold
@@ -875,6 +892,16 @@ export class KennedyRadar {
           const t = a.route[i];
           const d = Math.hypot(t[0] - gx, t[1] - gy);
           if (d < 10) return true;
+          // holding oval is a closed loop: previous point wraps,
+          // and capture is by proximity or passing the waypoint
+          // plane (corner cutting on a 30x18 px oval must not
+          // strand the aircraft aiming at a point behind it)
+          if (a.holding) {
+            const len = a.route.length;
+            const q = a.route[(((i - a.routeDir) % len) + len) % len];
+            const passedH = (gx - t[0]) * (t[0] - q[0]) + (gy - t[1]) * (t[1] - q[1]) > 0;
+            return d < 12 || passedH;
+          }
           const q = a.route[i - a.routeDir];
           if (!q) return false;
           const passed = (gx - t[0]) * (t[0] - q[0]) + (gy - t[1]) * (t[1] - q[1]) > 0;
@@ -900,8 +927,15 @@ export class KennedyRadar {
             break;
           }
         }
+        if (a.holding && a.wp < 0) a.wp = a.route.length - 1; // oval loop, reverse direction
         const lastR = a.route.length - 1; // route may have swapped to the hold oval
-        if (a.mode === 'ROUTE' && a.wp >= 0 && a.wp <= lastR) {
+        if (a.mode === 'ROUTE' && a.wp >= 0 && a.wp <= lastR && a.holding) {
+          // holding: pure pursuit of the next oval point (the
+          // carrot projection degenerates when the aircraft is
+          // off-oval after entry; pursuit settles into the circuit)
+          const t = a.route[a.wp];
+          a.cmdHd = (Math.atan2(t[0] - gx, -(t[1] - gy)) * 180 / Math.PI + 360) % 360;
+        } else if (a.mode === 'ROUTE' && a.wp >= 0 && a.wp <= lastR) {
           // carrot following: project the ground point onto the nearby
           // polyline, aim 16 px ahead along-track — with the 45° turn
           // steps this tracks the printed line far tighter than
@@ -977,7 +1011,7 @@ export class KennedyRadar {
       }
       // final-approach guidance (LAND button / demo autopilot):
       // recomputed every tick until the LANDING state takes over
-      if (a.landing && a.mode === 'MANUAL' && a.state !== 'LANDING' && a.destIsAirport) {
+      if (!dwelling && a.landing && a.mode === 'MANUAL' && a.state !== 'LANDING' && a.destIsAirport) {
         // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y) strip centre
         const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y;
         const d = Math.hypot(agx - gx, agy - gy);
@@ -1090,7 +1124,7 @@ export class KennedyRadar {
         }
         a.entered = true;
         topNow = a.y - 5;
-      } else if (a.state !== 'DONE') {
+      } else if (a.state !== 'DONE' && !dwelling) {
       // Movement in b-units per tick (1 b0-unit = 2 px, 1 b1-unit =
       // 1 px; 1 grid dot = 8 b-units = 16x8 px). Engine headings are
       // the 8 compass points; a turn steps 45° per grid dot travelled
@@ -1202,12 +1236,25 @@ export class KennedyRadar {
         const a = this.aircraft[i], b = this.aircraft[j];
         if (a.state === 'DONE' || b.state === 'DONE') continue;
         if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF' || b.state === 'ROLLOUT' || b.state === 'TAXI' || b.state === 'TAXI_OUT' || b.state === 'TAKEOFF') continue; // ground ops: no airborne conflicts
+        // Original search ($8E03) skips records whose byte 10 != 0
+        // (timetable records still in the entry dwell at the gate,
+        // traced b10=$05): they cannot raise conflicts until active.
+        if (a.enterT > 0 || b.enterT > 0) continue;
         const ca = iconCenter(a), cb = iconCenter(b);
-        // separation in grid dots (manual: <3 mi apart at <1000 ft apart
-        // is a conflict); 1 dot = 16 px horizontally, 8 px vertically
-        const dDots = Math.hypot((ca.x - cb.x) / 16, (ca.y - cb.y) / 8);
+        // Original conflict box (K.PRG $8D97/$8E03, called from W
+        // $3882/$38B0 with Y=0): extents are the data bytes at
+        // $8D8F.. = 23,24,23,24,... and the altitude operand bounds
+        // alt-15 .. alt+16 (exclusive upper), so another record
+        // counts as a conflict (SVAR V13++ at W $3924) when
+        // |dB0| <= 23, |dB1| <= 23, |dB2| <= 15.  In px/ft on the
+        // GROUND points (record b0*2+12, b1) and altitude byte
+        // (1 unit = 62.5 ft): |dx| <= 46 px, |dy| <= 23 px,
+        // |dalt| <= 937.5 ft.
+        const gdx = Math.abs((a.x + 12) - (b.x + 12));
+        const gdy = Math.abs(a.y - b.y);
         const dAlt = Math.abs(a.alt - b.alt);
-        if (dDots < 3 && dAlt < 1000) { conflict = true; this.stats.conflictSec += CLOCK_PER_TICK; }
+        if (gdx <= 46 && gdy <= 23 && dAlt <= 937.5) { conflict = true; this.stats.conflictSec += CLOCK_PER_TICK; }
+        const dDots = Math.hypot((ca.x - cb.x) / 16, (ca.y - cb.y) / 8);
         if (dDots < 0.4 && dAlt < 500) {
           a.state = 'DONE'; b.state = 'DONE';
           this.stats.crashes += 2; this.onEvent?.('crash');
@@ -1680,7 +1727,25 @@ export class KennedyRadar {
       const th = k * (Math.PI * 2 / 10);
       oval.push([C[0] + 30 * Math.cos(th), C[1] + 18 * Math.sin(th)]);
     }
-    a.mode = 'ROUTE'; a.route = oval; a.wp = 1; a.routeDir = 1; a.holding = true;
+    a.mode = 'ROUTE'; a.route = oval; a.holding = true;
+    // Join the oval at the point nearest the aircraft, flown in
+    // whichever direction matches its arrival heading.  (Starting
+    // every holder at wp=1 on the east point made an aircraft that
+    // arrived from the east overshoot ~60 px west of the field
+    // before the carrot-following even engaged — the "flying as
+    // they want" chaos around the airport.)
+    const gx = a.x + 12, gy = a.y;
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < oval.length; i++) {
+      const d = Math.hypot(oval[i][0] - gx, oval[i][1] - gy);
+      if (d < bd) { bd = d; best = i; }
+    }
+    const prev = oval[(best + oval.length - 1) % oval.length];
+    const next = oval[(best + 1) % oval.length];
+    const tx = next[0] - prev[0], ty = next[1] - prev[1];
+    const vx = Math.sin(a.hd * Math.PI / 180), vy = -Math.cos(a.hd * Math.PI / 180);
+    a.routeDir = tx * vx + ty * vy >= 0 ? 1 : -1;
+    a.wp = Math.max(1, Math.min(oval.length - 1, best));
   }
   holdSelected(): void {
     this.record('hold', []);

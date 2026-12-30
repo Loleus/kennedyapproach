@@ -765,7 +765,6 @@ export default function App() {
           <div className="wcard">
             <h1>KENNEDY APPROACH</h1>
 
-            <div className="wsub">{T('Poziom')}</div>
             <div className="toggle">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
@@ -774,13 +773,12 @@ export default function App() {
                   className={`wbtn ka-skillbtn ${skillDigit === n ? 'on' : ''}`}
                   onClick={click(() => pickSkill(n))}
                 >
-                  <span>{SKILL_NAMES[n - 1]} <small>&middot; {fmtShiftLen(SHIFT_LEN_SEC[n - 1])}</small></span>
+                  <span>{SKILL_NAMES[n - 1]}</span>
                 </button>
               ))}
             </div>
 
-            <div className="wsub">{T('Lotnisko')}</div>
-            <div className="wrows">
+            <div className="wrows" style={{ marginTop: 10 }}>
               {offers.map((o) => (
                 <button
                   key={o.ap1}
@@ -831,8 +829,7 @@ export default function App() {
               onChange={(v) => updateSettings({ radioSounds: v })} />
             <ToggleRow language={settings.language} label={T('Dźwięki alarmów')} value={settings.gameSounds}
               onChange={(v) => updateSettings({ gameSounds: v })} />
-            <div className="wsub">MOS chip</div>
-            <div className="wrow" role="group" aria-label="MOS chip model">
+            <div className="wrow" role="group" aria-label="MOS chip model" style={{ marginTop: 8 }}>
               {SID_PROFILE_OPTIONS.map((o) => (
                 <button
                   key={o.id}
@@ -893,8 +890,7 @@ export default function App() {
                 )}
               </div>
             </div>
-            <div className="wsub">{T('C64 PALETTE')}</div>
-            <div className="wrow" role="group" aria-label="C64 PALETTE">
+            <div className="wrow" role="group" aria-label="C64 PALETTE" style={{ marginTop: 8 }}>
               {CRT_PALETTE_OPTIONS.map((o) => (
                 <button
                   key={o.id}
@@ -924,8 +920,7 @@ export default function App() {
                   <input type="range" min={0} max={1} step={0.05} value={settings.crtIntensity}
                     onChange={(e) => updateSettings({ crtIntensity: Number(e.target.value) })} />
                 </div>
-                <div className="wsub">{T('DISPLAY COLOR')}</div>
-                <div className="wrow" role="group" aria-label="DISPLAY COLOR">
+                <div className="wrow" role="group" aria-label="DISPLAY COLOR" style={{ marginTop: 8 }}>
                   {CRT_COLOR_MODES.map((m) => (
                     <button
                       key={m.id}
