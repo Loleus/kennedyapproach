@@ -91,11 +91,9 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 //  - serve passes are gated by the $8121 speech throttle
 //    (W $30F0: serve iff 2*slot >= $8121; $8121 reloads per
 //    speech dispatch at $4695, decays 1 per CIA IRQ).
-// tickAcc therefore accumulates only gate-passing sweep
-// opportunities, so speech load slows clock and movement
-// exactly as in the original.  Turbo skips the gate.
+// Clock-s counts sweeps regardless of the gate; movement
+// steps happen on gate-passing visits.  Turbo skips the gate.
 const SWEEP_CYCLES_BASE = 16690;
-const SWEEP_S = SWEEP_CYCLES_BASE / 985248;
 const IRQ_S = 34090 / 985248;
 const SWEEPS_PER_TICK = 21;
 const sweepCycles = (n: number): number => {
@@ -381,7 +379,9 @@ export class KennedyRadar {
   thrAcc = 0;
   oppAcc = 0;
   slotCursor = 0;
-  tickOpp = 0;
+  sweeps = 0; // sweep-pass counter; clock-s every SWEEPS_PER_TICK
+  stepAcc = new Map<number, number>(); // per-aircraft sweeps since last movement step
+  stepsTaken = 0; // movement-step counter (test visible)
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
@@ -1046,21 +1046,30 @@ export class KennedyRadar {
     // clock-s = SWEEPS_PER_TICK sweeps, sweep length growing
     // with the airborne count (player-mode measurements).
     const airb = this.aircraft.reduce((n, a) => n + (a.alt > 0 ? 1 : 0), 0);
-    const need = (SWEEPS_PER_TICK * sweepCycles(airb)) / SWEEP_CYCLES_BASE;
+    const sweepS = sweepCycles(airb) / 985248;
     this.oppAcc += dt;
     let guard = 0;
-    while (this.oppAcc >= SWEEP_S) {
-      this.oppAcc -= SWEEP_S;
+    while (this.oppAcc >= sweepS) {
+      this.oppAcc -= sweepS;
       const slot = this.slotCursor;
       this.slotCursor = (this.slotCursor + 1) % 26;
-      if (2 * slot < this.throttle) continue; // $3100 shortcut: no serve this pass
-      this.tickOpp++;
-      while (this.tickOpp >= need) {
-        this.tickOpp -= need;
-        this.stepTick();
-        if (++guard >= 8) { this.tickOpp %= need; this.oppAcc = 0; break; }
+      this.sweeps++;
+      if (this.sweeps % SWEEPS_PER_TICK === 0) {
+        this.clockStep();
+        this.checkConflicts();
+        if (++guard >= 8) { this.oppAcc = 0; this.sweeps %= SWEEPS_PER_TICK; break; }
       }
-      if (guard >= 8) break;
+      const a = this.aircraft.find((x) => x.slot === slot);
+      if (a && a.state !== 'DONE' && a.stage === 0) {
+        const acc = (this.stepAcc.get(a.id) ?? 0) + 1;
+        if (2 * slot >= this.throttle && acc >= 2 * SWEEPS_PER_TICK) {
+          this.stepAcc.set(a.id, acc - 2 * SWEEPS_PER_TICK);
+          this.serveStep(a, 2);
+          this.stepsTaken++;
+        } else {
+          this.stepAcc.set(a.id, acc);
+        }
+      }
     }
   }
 
@@ -1138,11 +1147,21 @@ export class KennedyRadar {
 
   // one engine tick: clock +1 game-second, aircraft move
   stepTick(): void {
+    this.clockStep();
+    for (const a of this.aircraft) this.serveStep(a, 1);
+    this.checkConflicts();
+  }
+
+  // One engine clock-second (W serve-round cadence): clock,
+  // timetable generator, stick integration, drag ticks
+  // (correction 17), entry-stage countdowns.  Movement and
+  // verdicts live in serveStep, driven by gate-passing visits
+  // in normal serve and by every tick in the turbo path.
+  private clockStep(): void {
     this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
     if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(true)) this.nextGenClock += this.genTickS;
-    const ap = this.airport.airport;
     this.integrateStick();
     // W $2B01 adjust loop paced by the SERVE ROUND: phrase 8 per
     // iteration while deflected (blocking speak in the original).
@@ -1152,7 +1171,6 @@ export class KennedyRadar {
     // backlogged the confirmation (user report: "zapętla/zawiecha").
     if (this.fireBaseHd !== null && !this.holdArmed &&
         (Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6)) this.stickTick();
-
     for (const a of this.aircraft) {
       // W $333E serve gate (b10 countdown): timed arrivals are
       // created with b10=5 and lose one step per gate pass —
@@ -1177,6 +1195,17 @@ export class KennedyRadar {
           }
         }
       }
+    }
+  }
+
+  // One serve visit of a single record (W $4407): route
+  // capture, touchdown verdict before movement, ground/
+  // airborne movement step, sector-exit verdict, hold
+  // delay.  csDelta = clock-seconds since the previous
+  // visit (2 in normal serve; 1 per tick in the turbo/
+  // direct-tick path, preserving legacy stepT rates).
+  private serveStep(a: Aircraft, csDelta: number): void {
+    const ap = this.airport.airport;
       const dwelling = a.stage > 0;
       // ROUTE here is only the holding oval (enterHold): pursuit of
       // oval points below.  Normal flight is MANUAL straight-line
@@ -1294,8 +1323,8 @@ export class KennedyRadar {
           // movement below \u2014 W has no accelerating ground-speed model.
           // (The old per-tick accelerating roll rotated departures in
           // ~5 ticks; user report: departures take off far too fast.)
-          a.rollT++;
-          a.stepT += 1;
+          a.rollT += csDelta;
+          a.stepT += csDelta;
           if (a.stepT >= 2) {
             a.stepT -= 2;
             const h45g = (((Math.round(a.hd / 45)) % 8) + 8) % 8;
@@ -1339,7 +1368,7 @@ export class KennedyRadar {
       const target45 = q45(a.cmdHd ?? a.hd);
       let h45 = q45(a.hd);
       if (target45 !== h45) {
-        a.turnAcc += u;
+        a.turnAcc += u * csDelta;
         while (a.turnAcc >= 8 && target45 !== h45) {
           a.turnAcc -= 8;
           const cw = ((target45 - h45) % 8 + 8) % 8; // clockwise 45° steps
@@ -1354,7 +1383,7 @@ export class KennedyRadar {
       // (probed: b2 converges in +2 jumps per 2 clock-s).  Port x is
       // px (= 2*b0), port y is px (= b1).  b3 from the port heading
       // index h45 (0=N,1=NE,2=E,...): b3 = (6 - h45) mod 8.
-      a.stepT += 1;
+      a.stepT += csDelta;
       if (a.stepT >= 2) {
         a.stepT -= 2;
         const b3 = (((6 - h45) % 8) + 8) % 8;
@@ -1397,8 +1426,10 @@ export class KennedyRadar {
       // flight delays (V20 raw counter, FP=INT((V20+29)/30)): an
       // inbound circling in the hold is being delayed, one raw
       // second per engine tick it spends holding
-      if (a.destIsAirport && a.holding && a.state === 'INBOUND') this.stats.delaySec += CLOCK_PER_TICK;
-    }
+      if (a.destIsAirport && a.holding && a.state === 'INBOUND') this.stats.delaySec += csDelta * CLOCK_PER_TICK;
+  }
+
+  private checkConflicts(): void {
     // conflicts / collisions
     let conflict = false;
     for (let i = 0; i < this.aircraft.length; i++) {

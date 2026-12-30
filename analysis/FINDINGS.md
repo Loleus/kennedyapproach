@@ -1812,3 +1812,29 @@ N=1/3/6/10, parked fillers):
   (visits) is the staged sub-tick refactor.  Flat-60 reload
   likewise approximate (true reload = per-phrase duration).
 - Sounds untouched.
+
+## Pace stage 2: clock sweep-counted; movement on gated visits
+
+- stepTick split (surgical, behavior-preserving where driven
+  per-tick): clockStep() = clockSec++, timetable generator,
+  integrateStick, drag ticks (correction 17 cadence), entry-
+  stage countdowns.  serveStep(a, csDelta) = route capture,
+  touchdown verdict before movement, ground/airborne step,
+  sector-exit verdict, hold delay (csDelta scales rollT/stepT/
+  turnAcc/delay; turbo/direct stepTick passes csDelta=1 and is
+  byte-equivalent in behavior).  checkConflicts extracted
+  (called after clockStep in normal serve; at wrapper end in
+  turbo path, preserving legacy order there).
+- Normal serve: clock-s every SWEEPS_PER_TICK(21) sweeps
+  regardless of gate (original law); movement steps on
+  gate-passing visits (2*slot >= throttle) when the aircraft's
+  sweep accumulator reaches 42 (= 2 clock-s).  Opportunity
+  interval = sweepCycles(airborne)/985248 (probe_clock9 fit).
+- check_pace updated: clock delta speech-invariant (160=160
+  over 60 s), movement steps 12 natural vs 0 speech-rearmed,
+  turbo 57 unchanged.  Full suite green, TSC+vite PASS.
+- Remaining approximations: flat-60 throttle reload (true
+  reload = per-phrase duration at $4695); conflicts checked
+  at clockStep in normal serve (original: inside visits);
+  21-sweeps and sweepCycles fit carry probe error bars.
+- Sounds untouched.
