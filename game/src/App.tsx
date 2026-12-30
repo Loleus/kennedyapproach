@@ -331,6 +331,7 @@ export default function App() {
     };
     // original ESS spoken messages (K queue codes from the sim)
     r.onRadio = (codes) => sid.playRadio(codes);
+    r.onBlip = (k) => sid.blip(k); // W SID snippet blips (fire/newplane/keyup)
     if (opts?.replayEvents) {
       r.replayEvents = opts.replayEvents;
       r.replaying = true;

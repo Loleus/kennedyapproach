@@ -13,10 +13,12 @@
 //     (V2 PW hi $1C, V3 freq hi $00->$81 on gated voices) then N
 //     plays frag 44.  Codes $80/$81/$82 voice selects and all W
 //     serve/setup writes ($33BC/$3309/$394D/$44B5) touch only
-//     gated/test voices — inaudible.  Menus, evaluation, and all
-//     game events (touchdown/crash/conflict) are silent in the
-//     original too: no music, no beeps anywhere (explicit user
-//     requirement honoured by emitting exactly the ESS queue).
+//     gated/test voices.  CORRECTION (user report + static
+//     re-read): those register writes ARE audible V1 waveforms —
+//     new-aircraft noise blip ($33BC), message key-up saw ($448A),
+//     conflict saw ($394D) and the FIRE-press beep (T $849A) —
+//     rendered faithfully by blip()/conflict() below.  Menus,
+//     evaluation and touchdown/crash remain silent.
 //
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
@@ -111,11 +113,11 @@ class SidVoice {
     }
   }
 
-  // NO invented sounds (user requirement): the port emits only the
-  // original ESS speech queue — no beeps, ticks, chimes or noise
-  // bursts of its own.  clear() stops the speech queue; called on
-  // shift end, demo exit and menu entry so scheduled phrases never
-  // play over the evaluation screen.
+  // Only the original's own sounds: ESS speech queue plus the
+  // register-faithful V1 blips below (no invented UI sounds).
+  // clear() stops the speech queue; called on shift end, demo
+  // exit and menu entry so scheduled phrases never play over the
+  // evaluation screen.
   clear(): void { this.stopRadioQueue(); /* original $80 stop */ }
 
   // ----- ESS speech phrases (original recordings, essData.ts) -----
@@ -216,20 +218,75 @@ class SidVoice {
     this.radioEndAt = t;
   }
 
-  // NO invented sounds at all (explicit user requirement): UI
-  // moves/confirms, landings, crashes, conflicts and the evaluation
-  // fanfare are silent in the port, exactly like the original
-  // (BASIC menus + radar shift have no music/beeps beyond the ESS
-  // speech queue with its $FF squelch).  Kept as no-op methods so
-  // call sites stay unchanged.
+  // Menu/UI moves, landings, crashes and the evaluation fanfare
+  // are silent in the original (no SID writers) — kept as no-op
+  // methods so call sites stay unchanged.  The conflict ALARM is
+  // NOT silent: W $394D writes a gated sawtooth (freq reg 4).
   move(): void { /* silent */ }
   confirm(): void { /* silent */ }
   deny(): void { /* silent */ }
   land(): void { /* CLEAR->LAND speech only */ }
   crash(): void { /* silent */ }
-  conflict(): void { /* silent */ }
+  conflict(): void { this.blipSaw(4, 0.55, 0.8); }
   fanfare(_fired: boolean): void { /* silent evaluation screen */ }
   demoStart(): void { /* silent */ }
+
+  // ----- W.PRG SID snippet blips (register-faithful renders) -----
+  // PAL SID freq reg F -> F * 985248 / 2^19 Hz (x1.8795).
+  //  fire     T $849A:  $D401=$3B=59 (111 Hz), saw $41, AD=$01 SR=$00
+  //  newplane W $33BC:  $D401=$1C=28 (53 Hz), noise $11, AD=$0A SR=$00
+  //  keyup    W $448A:  $D401=$04=4 (7.5 Hz), saw $41, SR=$80
+  private blipGuards(): boolean {
+    if (!this.radioEnabled || this.muted) return false;
+    this.ensure();
+    return !!this.ctx && !!this.master;
+  }
+  private blipSaw(freqReg: number, dur: number, level = 0.85): void {
+    if (!this.blipGuards() || !this.ctx || !this.master) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freqReg * 1.8795;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(level * 0.55, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  private blipNoise(freqReg: number, dur = 0.6, level = 0.9): void {
+    if (!this.blipGuards() || !this.ctx || !this.master) return;
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.round(dur * sr));
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const out = buf.getChannelData(0);
+    // SID noise at freq reg F steps at F*1.8795 Hz: sample-and-hold
+    // random levels (the $33BC squelch crackle).
+    const stepHz = Math.max(1, freqReg * 1.8795);
+    const seg = Math.max(1, Math.round(sr / stepHz));
+    let v = 0;
+    for (let i = 0; i < len; i++) {
+      if (i % seg === 0) v = Math.random() * 2 - 1;
+      out[i] = v;
+    }
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.4;
+    src.connect(lp); lp.connect(g); g.connect(this.master);
+    src.start(t);
+  }
+  blip(kind: 'fire' | 'newplane' | 'keyup'): void {
+    if (kind === 'fire') this.blipSaw(59, 0.28, 0.8);
+    else if (kind === 'newplane') this.blipNoise(28, 0.6, 0.85);
+    else this.blipSaw(4, 0.18, 0.9);
+  }
   // Audio-options test: the original emergency call opening
   // ($4211 builder): squelch, voice $82, "this is" (16), callsign
   // United (10) + digits 1-0-1, "emergency" (17).  Original ESS

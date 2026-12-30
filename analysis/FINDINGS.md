@@ -1177,3 +1177,38 @@ probe_sid4.py, player mode).  Findings:
   ($80 parked / $05 inbound / $00 through) and never changes
   unattended — serve/movement clearing is unpinned (harness CIA
   reads freeze movement cadence).  Port keeps draw-all.
+
+## New-aircraft entry (W $333E serve gate, $460B colors, SID snippets) — 2026-12-28
+
+- Timed (non-burst) AIR spawns are created with record b10=5 (SV$74). The
+  serve gate decrements SV$74 once per gate pass ((SV$0C&6)==0):
+  5->4 fires the $33BC SID blip (V1 noise, freq reg $1C, ctrl $11, AD $0A)
+  and redraws the bar column via $4174 with SV$5A=$0F (light grey);
+  4..1 letter only ($902D skips b10!=0: no stamp, no movement);
+  1->0 activates (SV$5A=0). Letter->icon span user-measured ~60 clock-s
+  on the original => port decrements every 15 clock-s. Burst aircraft
+  start active (b10=0/128); burst $4174 draws with SV$5A=0.
+- $460B is the column COLOR writer (not a key-wait): stores SV$5A to
+  $D80E+idx rows 0..3 (queue key $54 value 3; store-before-test = 4 cells).
+  Colors: 15 = countdown letter, 0 = active default, 1 = contact/selected
+  ($456D), 7 = speaking ($448A, restored after), 4 = cleared ($464E).
+  Port previously used 7 for selected — user reported yellow letters.
+- SID snippets ARE audible V1 waveforms (register-faithful renders in
+  audio/sid.ts): T $849A fire beep (saw, freq reg $3B = 111 Hz), W $33BC
+  new-plane noise (freq reg $1C, steps ~53 Hz), W $448A message key-up
+  saw (freq reg 4 = 7.5 Hz), W $394D conflict saw (freq reg 4). Supersedes
+  the earlier "ESS DAC is the only audible path" conclusion. W $3309
+  snippet (noise 30 + $4695/$46B2 loop) still unclassified.
+- $41F3 (called from $37FB when dwell<33 && (dwell&7)==0) = low-fuel
+  warning builder ("...MINUTES FUEL !": callsign, dwell>>2, $448A).
+  $37FB also holds the dwell==0 && alt==0 emergency-landing branch
+  (SV$1C++, SV$5E=15, SV$52=16, $448A, $464E cleanup).
+- K $9054 wrap quirk ($90A3-$90B6): ((b0-6)&$FF)>=$A0 (b0<6, x<12px)
+  shifts zB7 up 8 AND wraps zB5 to the east edge. Port implements
+  literally (west spawns stamp at the east edge until x>=12, detail
+  clipped); code-verified, visually unconfirmed against the original.
+  NYC DL201 (x<12) is the observed case.
+- Icon vertical placement: zB7 = b1-trim-5 at every gate — north-gate
+  spawns (b1=44, trim 15 @5000 ft) stamp rows 24-30 over the purple
+  bar; south-gate spawns (b1=196) stamp rows 176-182, i.e. shifted up
+  from the bottom edge by trim+5. $8F84/$91AD never clip rows.

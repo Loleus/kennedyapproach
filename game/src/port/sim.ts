@@ -115,7 +115,8 @@ export interface Aircraft {
   landing: boolean;
   rollT: number;             // ticks spent in ROLLOUT/TAXI ground states
   takeoffCleared: boolean;   // departure roll starts only after a TRANSMITTED climb order (stick release / keys), never from live drag-aim alone
-  enterT: number;            // timetable-entry dwell (clock-s) before first movement
+  stage: number;             // W $333E b10 countdown: burst 0; timed arrival 5..1 (letter, no icon), 0 = active
+  stageT: number;            // clock-s accumulated toward the next b10 decrement (every 15)
 }
 
 // Shift length per skill (6.PRG DATA l31 T%(1..5); BASIC line 939
@@ -255,6 +256,10 @@ function iconCenter(a: Aircraft): { x: number; y: number } {
 // (trim 15) stamps from bitmap row 24, over the bar (user report).
 // Icon top row = y-trim-5.
 function iconVisible(a: Aircraft): boolean {
+  // stage>0 (W b10!=0): the record exists and its bar letter may
+  // already show, but $902D never stamps an icon for it until
+  // activation (b10==0) — invisible to pick/cycle too.
+  if (a.stage > 0) return false;
   const top = a.y - trimOfAlt(a.alt) - 5;
   return top < 200 && top + 7 > 0 && a.x < 320 && a.x + 24 > 0;
 }
@@ -363,6 +368,7 @@ export class KennedyRadar {
   demo: boolean;
   paused = false;
   msg = ''; msgT = 0;
+  msgForId: number | null = null; msgForT = 0; // W $448A yellow-column window
   flashBar = false;  // one white-flash frame pending for row 4 (see prepareFrame)
   lastFlashMsg = '';
   fireBaseHd: number | null = null;  // FIRE-hold session base heading (joystick)
@@ -419,6 +425,7 @@ export class KennedyRadar {
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
   // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
+  onBlip: ((kind: 'fire' | 'newplane' | 'keyup') => void) | null = null;
 
   // ----- instant replay (6.PRG l800: engine records inputs) -----
   tickCount = 0; // engine ticks completed (replay event timestamps)
@@ -587,7 +594,7 @@ export class KennedyRadar {
     };
   }
 
-  spawn(): boolean {
+  spawn(timed = false): boolean {
     const board = BOARD_ROUTES[this.airport.code];
     if (!board || !board.gates.length) return false;
     // record-table bound ($9400, 26 records incl. cursor slot 0):
@@ -812,14 +819,15 @@ export class KennedyRadar {
       // no auto-corridor, no auto-hold.  The demo film's autopilot
       // steered by heading orders; that stand-in is deleted.
       mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0, takeoffCleared: false,
-      enterT: 0,
+      stage: timed && destIsAirport ? 5 : 0, stageT: 0,
     });
     return true;
   }
 
-  say(msg: string, dur = 1.8): void {
+  say(msg: string, dur = 1.8, a?: Aircraft): void {
     this.msg = msg; this.msgT = dur;
-    if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; }
+    this.msgForId = a ? a.id : null; this.msgForT = dur;
+    if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; this.onBlip?.('keyup'); }
   }
 
   // Radio message in the original format (demo attract message, recovered
@@ -894,7 +902,7 @@ export class KennedyRadar {
       : `${['TURNING R.->', 'HEADING ', 'TURNING L.->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
     const altTxt = land ? 'CLEAR->LAND'
       : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${Math.round(a.cmdAlt ?? a.alt)}`;
-    this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3);
+    this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3, a);
   }
   ack(a: Aircraft, deflected = false): void {
     if (a.landing) return; // legacy flag, never set (see Aircraft)
@@ -917,7 +925,7 @@ export class KennedyRadar {
   // auto-hold announcement (route end): contact-style hold report
   sayHolding(a: Aircraft): void { this.contact(a); }
   // joystick fire button: transmit current commands
-  fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
+  fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) { this.onBlip?.('fire'); this.ack(a); } }
   cycleSelection(dir: number): void {
     this.record('cycle', [dir]);
     // cycle over VISIBLE aircraft only (same rule as cursor pick:
@@ -932,6 +940,7 @@ export class KennedyRadar {
 
   update(dt: number): void {
     if (this.paused) return;
+    if (this.msgForT > 0) this.msgForT = Math.max(0, this.msgForT - dt);
     // NOTE: msgT is not decayed — the radio strip (row 4) keeps the
     // last message until the next one replaces it, like the engine's
     // staging buffer (printed via $8C93, never blanked between calls).
@@ -1060,17 +1069,29 @@ export class KennedyRadar {
     this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
-    if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn()) this.nextGenClock += this.genTickS;
+    if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(true)) this.nextGenClock += this.genTickS;
     const ap = this.airport.airport;
     this.integrateStick();
 
     for (const a of this.aircraft) {
-      // (No entry dwell: the ~38 clock-s stationary-at-gate period
-      // was measured on the demo film — demo-derived, deleted.
-      // enterT is always 0; it remains only as the record-active
-      // flag analogue used by the conflict skip.)
-      const dwelling = a.enterT > 0;
-      if (dwelling) a.enterT--;
+      // W $333E serve gate (b10 countdown): timed arrivals are
+      // created with b10=5 and lose one step per gate pass —
+      // 5->4: bar letter (color 15) + SID blip ($33BC); 4..1:
+      // letter only; 0: full serve (icon stamps, movement).
+      // Until activation the aircraft neither stamps ($902D
+      // skips b10!=0) nor moves.  Gate passes are throttled by
+      // (SV$0C&6)!=0 in the original; 15 clock-s per step is
+      // calibrated to the user-measured ~60 clock-s letter->icon
+      // span on the original (4 steps).
+      if (a.stage > 0) {
+        a.stageT += CLOCK_PER_TICK;
+        if (a.stageT >= 15) {
+          a.stageT -= 15;
+          a.stage--;
+          if (a.stage === 4) this.onBlip?.('newplane');
+        }
+      }
+      const dwelling = a.stage > 0;
       // ROUTE here is only the holding oval (enterHold): pursuit of
       // oval points below.  Normal flight is MANUAL straight-line
       // steering by heading byte — the engine has no corridor
@@ -1300,7 +1321,7 @@ export class KennedyRadar {
         // Original search ($8E03) skips records whose byte 10 != 0
         // (timetable records still in the entry dwell at the gate,
         // traced b10=$05): they cannot raise conflicts until active.
-        if (a.enterT > 0 || b.enterT > 0) continue;
+        if (a.stage > 0 || b.stage > 0) continue;
         const ca = iconCenter(a), cb = iconCenter(b);
         // Original conflict box (K.PRG $8D97/$8E03, called from W
         // $3882/$38B0 with Y=0): extents are the data bytes at
@@ -1442,13 +1463,15 @@ export class KennedyRadar {
     // only once the aircraft exists (ram_02: 11 aircraft = A-K, the
     // never-used slots stay blank) — never the whole alphabet
     // pre-printed, and the count starts at 0.  The selected
-    // aircraft's column is highlighted (yellow colorRAM) so board
+    // aircraft's column is highlighted (white colorRAM 1 — W $456D;
+    // yellow 7 only while speaking, $448A) so board
     // selection and bar stay visibly in sync; its detailed
     // callsign/heading/altitude text is row 4 ($46B2 statusLine).
     // (User report: selecting a plane to command it used to erase
     // every other plane's column and misalign the values at col14.)
     for (let r = 0; r < 4; r++) for (let cx = 14; cx < 40; cx++) codes[r * 40 + cx] = 0xA0;
     for (const a of this.aircraft) {
+      if (a.stage >= 5) continue; // b10=5: column not drawn yet (appears at the ==4 tick)
       const cx = 14 + a.letterIdx;
       if (cx > 39) continue;
       codes[cx] = 0x81 + a.letterIdx;
@@ -1460,10 +1483,23 @@ export class KennedyRadar {
       // thousands-of-feet digit of the altitude the plane is AT.
       // The ORDERED altitude is SV$20, shown in row 4 / speech.
       codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
+      // W $460B column color (SV$5A): $0F light grey while the
+      // b10 countdown runs (the letter-first window), else 0.
+      const bcol = a.stage > 0 ? 15 : 0;
+      for (let r = 0; r < 4; r++) this.color[r * 40 + cx] = bcol;
     }
     if (sel) {
       const scx = 14 + sel.letterIdx;
-      if (scx <= 39) for (let r = 0; r < 4; r++) this.color[r * 40 + scx] = 7;
+      if (scx <= 39) for (let r = 0; r < 4; r++) this.color[r * 40 + scx] = 1; // W $456D SV$5A=1 (white)
+    }
+    // W $448A: yellow (7) column for the aircraft whose message
+    // is being spoken, restored afterwards (port: msgForT window).
+    if (this.msgForT > 0 && this.msgForId !== null) {
+      const ma = this.aircraft.find(x => x.id === this.msgForId);
+      if (ma && ma.stage === 0) {
+        const mcx = 14 + ma.letterIdx;
+        if (mcx <= 39) for (let r = 0; r < 4; r++) this.color[r * 40 + mcx] = 7;
+      }
     }
     // radio message strip, row 4: message-font codes, white (color 1).
     // Transient builder text while it lasts; else the selected
@@ -1501,6 +1537,7 @@ export class KennedyRadar {
     // sprite ptrs: 0 = selection cursor, 1-7 = radar stations
     for (let ai = 0; ai < this.aircraft.length; ai++) {
       const a = this.aircraft[ai];
+      if (a.stage > 0) continue; // b10!=0: $902D skips the stamp until activation
       const grp = TYPE_GRP[a.type] ?? 1;
       // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
       const b3 = (((Math.round((270 - a.hd) / 45)) % 8) + 8) % 8;
@@ -1511,8 +1548,15 @@ export class KennedyRadar {
       // ptr $902D-2*rows in K.PRG sled bytes; detail ($9145) at
       // ((b0+2)*2, zB7+8) = (zB5+16, zB7+8), O.PRG pattern $5EFC+10*slot.
       const trim = trimOfAlt(a.alt);
-      const zB5 = Math.round(a.x / 2) * 2;
-      const zB7 = Math.round(a.y) - trim - 5;
+      // K $9054: zB5 = 2*((b0-6)&$FF); the unsigned >=$A0 case
+      // (b0=round(x/2) < 6, west-edge spawns) wraps zB5 to the
+      // east edge AND shifts zB7 up 8 px ($90A3-$90B6).  The
+      // non-wrap base origin stays round(x/2)*2 (user-validated);
+      // only the wrap case takes the literal wrapped value.
+      const b0 = Math.round(a.x / 2);
+      const b0m6 = (b0 - 6) & 0xFF;
+      const zB5 = b0m6 >= 0xA0 ? ((b0m6 + 0xA0) & 0xFF) * 2 : Math.round(a.x / 2) * 2;
+      const zB7 = Math.round(a.y) - trim - 5 - (b0m6 >= 0xA0 ? 8 : 0);
       // slot 0 is the engine's cursor record: no main icon blit ($90E4)
       // Command entry (FIRE held on this aircraft): the engine stamps
       // the ARROW glyph (M.PRG entries 24-31, ARROW_TABLE) instead of
@@ -1683,7 +1727,7 @@ export class KennedyRadar {
     this.record('select', [a ? a.id : -1]);
     const prevId = this.selectedId;
     this.selectedId = a ? a.id : null;
-    if (a && a.id !== prevId) this.flashBar = true;
+    if (a && a.id !== prevId) { this.flashBar = true; this.onBlip?.('fire'); }
     // a fresh selection starts a fresh stick entry: the SVAR$18
     // accumulator and any latched hold belong to the old session
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
