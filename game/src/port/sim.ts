@@ -701,11 +701,17 @@ export class KennedyRadar {
       // start made aircraft exist on the status bar (and be
       // cursor-selectable) for ~30 s before their icon entered
       // the visible scope — user report.  Spawn on the gate.
-      // clamp so the ICON (top = y-trim-5) clears the bar rows:
-      // top gates (y=44) at 5000 ft (trim 15) would otherwise put
-      // the whole icon behind the purple bar - counted but
-      // invisible, and column A missing (user report: BCDE not ABCD)
-      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(45 + trimOfAlt(SPAWN_ALT_FT), Math.min(198, route[0][1]))];
+      // clamp so the ICON (top = y-trim-5) clears the bar rows
+      // AND the gate-label row (bitmap rows 40-47): top gates
+      // (y=44) at 5000 ft (trim 15) would otherwise put the icon
+      // behind the purple bar (counted but invisible), and at
+      // top=40 the glyph stamps exactly onto the printed gate
+      // label (e.g. BST), merging with the letters so the first
+      // aircraft reads as part of the label/station, not a plane
+      // (user report: column A on the bar, no visible A on the
+      // board).  Icon top >= 48 puts the glyph on the corridor
+      // just below the label, fully visible from creation.
+      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(53 + trimOfAlt(SPAWN_ALT_FT), Math.min(198, route[0][1]))];
     } else {
       // departures begin the takeoff roll at the runway threshold
       // and ALWAYS roll in the field's one-way direction (RWY_HD),
@@ -719,9 +725,14 @@ export class KennedyRadar {
       // departures already parked at the threshold queue BEHIND
       // this one (upwind): stacking every parked record on the
       // identical point made several aircraft read as one plane
-      // on the scope while the bar counted them all (user report)
+      // on the scope while the bar counted them all (user report).
+      // The queue step must clear the whole glyph or neighbouring
+      // icons stamp into a single blob on the strip: 24 px (the
+      // icon width) for horizontal rolls, 14 px for DEN's vertical
+      // roll (7 px glyph + trail/detail).
       const queued = this.aircraft.filter(q => !q.destIsAirport && q.state === 'TAKEOFF').length;
-      const qoff = off + queued * 14;
+      const qStep = (rollHd === 90 || rollHd === 270) ? 24 : 14;
+      const qoff = off + queued * qStep;
       startPt = [Math.max(2, Math.min(318, fx - Math.sin(rrad) * qoff)),
                  Math.max(45, Math.min(198, fy + Math.cos(rrad) * qoff))];
     }
