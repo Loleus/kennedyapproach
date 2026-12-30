@@ -528,3 +528,12 @@ Goal: pin the period of one serve visit so SVAR$72 (60/240) could become a spawn
 - vic_log_demo.json has no timestamps; ka_clk's "58 PAL frames per clock-s" was an emulator-session measurement, not a code constant.
 
 Conclusion: SVAR$72 dwell duration in clock-seconds cannot be pinned from available evidence. Port continues without spawn dwell (documented stand-in); implementing a guessed 60/240-frame freeze would be invented mechanics.
+
+## 2026-12-28 (later still): $902D sprite blit decoded; movement-step search negative
+
+- **$902D** (K sprite print, entry via JSR $8EDC nop stub): ptr $9400, self-modifying compare against SVAR$10 (selected idx). Slot 0 cursor uses sprite ptr $20 (M.PRG entry 32 diamond) or $8674+$18. Other slots skipped when b10==0 ($906F: LDA ($61),Y with Y=$0A; BEQ $9165 exit). Icon index $6E = (b11<<3) + b3 (group*8+heading, matches assets.ts). Screen Y $02B7 = b1 - $6D - 5 with $6D = (b0>>3)+(b0>>4); screen X $02B5/$02B6 = b0<<1 (with wrap fix at $90A3: if b0-6 >= $A0 subtract 8... i.e. x = 2*b0 for b0<166). Blit via $8F84; trail via $9108. Pure rendering — no position update.
+- **$333E branch**: SVAR$0A (V5 serve cursor) > 25 -> next; loads record V5; SVAR$74 gates: & $7F > 0 required, ==-1 skips, SVAR$0C&6 required; SVAR$74-- per visit; at (&$7F)==4 does SID voice2 setup + $4174 + $902D; at 0 -> $3461. Second per-record timer beside SVAR$72.
+- **$38A3 block**: SVAR$0A++ (emit tag $19), conflict test $8E03 of working record vs pool record at $9400+(SVAR0<<4); hit -> $38BE crash path (SVAR$52/SVAR$5E += 10, SID voice setup). Not movement.
+- **Movement-step search (negative)**: across W, the only explicit SVAR$02/$04 position stepping is the demo positioning loop ($29C0). No $8755-add-to-offset-0/2 sites exist for the player path. Player movement therefore most likely writes pool bytes b0/b1 via $8909/$8A09 indirect stores (28 call sites in W), prime suspect the $2EE2 block (SVAR$34-indexed stores of SVAR$0C/SVAR$6C/SVAR$6E/SVAR$70-derived bytes); confirming requires literal K-stack simulation of $2B89-$2F54. Port dynamics remain the dump-validated model; recorded as the open decode item.
+
+No code change this round.
