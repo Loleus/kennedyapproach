@@ -645,3 +645,57 @@ $81+idx / $80+(orig[0]-'A'+1) / $80+(dest[0]-'A'+1) / alt==0 ? $AA :
 $B0+(((alt/62.5)+1)>>4).  Verified headless (/tmp/simtest/check_bar.ts):
 empty pool -> labels only; letters only for existing aircraft, sequential,
 not reused after removal.
+
+## W $3E9C activation draw — generator law solved & implemented (probes act3-act9)
+
+Activation draw (`$3E9C`, tools/probe_act3.py–probe_act8.py, LeanCPU
+over emu6502 with A.PRG swapped onto $95A0; probe_act9 = act8 with
+40M-step budget for timed slots):
+
+- Index `r = (v * D) >> 8`, v = the $888F draw ($FB := 5*$FB+1 at W
+  $3EAB), `D = mem[$96BB + SVAR$48]` (SVAR$48 = skill index; D table
+  ATL S1..S4 = 10,12,16,17).
+- Tables indexed by r (page offsets): SV68 = mem[$96DF+r] (dest
+  airport-route index; 10 = HOME airport in ALL airports), gate =
+  mem[$96C1+r], SV6C = mem[$971B+r], SV66 = mem[$96FD+r] (offset
+  0x15D — NOT $97FD; earlier reading corrected).
+- Kind: gate < 9 -> AIR (5000 ft, b2=80), else GRD parked on deck.
+- Gate-busy gate ($3FC1): outer gates (gate>=9) carry a $9739 expiry
+  in SV0C units; redraw (consuming one $888F draw/v advancement) iff
+  `expiry < remaining <= expiry+48`, remaining = SV0C start
+  (601 @ S<=2, 301 @ S>2) minus elapsed clock-s. Elapsed 0 IS busy.
+  On acceptance expiry := remaining-48. $9739 inits free ($7F7F):
+  the $25CF main-loop segment rewrites $7F bytes through the table,
+  neutralizing the airport page's init words (page word 553 for
+  ATL gate2 would otherwise block — libgate accepts at remaining=600).
+- SV76 (Aircraft.type): 1 (JET) by default; 2 (LIGHT) if
+  gate>=9 && SV68>=9; |gate-SV68| if $96BA>=3 && gate+SV68>=12 &&
+  |gate-SV68|>=8.
+- Callsign (3 draws/activation total, W $3EAB/$4109/$4129 only):
+  airline = SV76==1 ? (v2*3)>>8 : 4 ($964C[slot]; phrase idx+10:
+  10 UN, 11 AM, 12 DL, 13 AF, 14 N); mid = (v3*10)>>8 ($9666);
+  digits = slot/10 ($9680), slot%10 ($969A).
+- $FB seed: BASIC l549 new game RP=0, DM=0, RC=PEEK($C58F)=$FF;
+  demo RC=0. Port: lcg888F(demo ? 0 : 0xFF).
+
+Port (sim.ts): GEN_LIST/drawCreation stand-in deleted. spawn() now
+draws via drawActivation(): r=(rngByte()*D)>>8, gate/SV68 from page
+tables, busy redraw loop, SV76->type, airline/mid callsign draws at
+the creation slot, AIR at drawn-gate XY (5000 ft) / GRD parked,
+origIdx=$9614[gate], destIdx=$9614[SV68] (bar codes $80+idx directly;
+Aircraft gained gateTbl/sv68 for verification).
+
+Verified slot-for-slot vs emulator: player seed $FF burst
+DL600 AIR JET BST(2)->MIA(13), DL201 GRD JET ATL(1)->CHI(3),
+AM902 GRD JET ATL(1)->CHI(3), UN303 AIR JET MIA(13)->BST(2); timed
+@+1s DL104 AIR LON->ATL, next AM005 AIR BST->MIA. Demo seed $00:
+UN100 GRD ATL(1)->WSH(23), UN201 AIR MIA(13)->ATL(1), ... (/tmp/
+simtest/check_gen.ts, diag_original_generator.ts rewritten to the
+true law, ALL PASS). check_timing: burst 4, creations at clock
++1/+65/+129s.
+
+Still open: the delayed $4174 column write for non-burst slots
+(probe_act7: slot4 created ~110k steps, column @4.2M) and SVAR$72
+spawn dwell — port writes columns at creation (creation-lag
+discrepancy documented at the status-bar round); message/text
+($8Dxx/$8Exx ESS enqueue) decode.

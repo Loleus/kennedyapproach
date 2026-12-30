@@ -13,7 +13,7 @@
 
 import { RADARS, ICON_TABLE, ARROW_TABLE, CURSOR_GLYPH, type RadarAirport } from './assets';
 import { BOARD_ROUTES } from './routes';
-import { AIRPORT_PAGES, PG_GATE_X, PG_GATE_Y, PG_T96C1 } from './airportData';
+import { AIRPORT_PAGES, PG_GATE_X, PG_GATE_Y, PG_T96C1, PG_T96DF } from './airportData';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
 
@@ -55,47 +55,18 @@ export { RADARS };
 // Hard bound from the record table: $9400-$959F holds 26 records
 // (BASIC l940 initializes slots 0..25 inactive); at most 25
 // aircraft exist at once — the generator waits for a free slot
-// instead of piling up without limit.  Records enter play in
-// slot order on the generator timer (W $2303 creation, BASIC
-// SVAR38): first record on the first tick, then one every
-// 2*INT(160/DN) clock-s.  No pre-seeded starting batch.
+// instead of piling up without limit.  Creation is W $2652/$3E9C:
+// at shift start the burst segment activates records 0..V37
+// (V37 = INT(DN/3)+2, BASIC l938), then one timed activation
+// every 2*V38 = 2*INT(160/DN) clock-s (first at +1 clock-s,
+// SVAR$0C 601->600).  Every activation is a full $3E9C draw
+// (see drawActivation) — there is no timetable.
 const GEN_TICK_S = 64; // traced ATL/S1 tick (DN=5 -> 2*INT(160/5))
 const MAX_AIRCRAFT = 25;
-type GenFlight = { kind: 'GRD' | 'AIR'; type: 'LIGHT' | 'JET'; entry?: 'EAST' | 'SOUTH' | 'NORTHB' };
-// Timetable specs in pool-slot order from the live PLAYER Atlanta
-// pool dump (analysis/memory/ka_atlanta1 ram_09, slots 1..17 in
-// creation order; slot 0 is the cursor record): kind/type from the
-// records' altitude/type bytes.  This replaces the previous ATL
-// DEMO-film schedule (the film is a hardcoded replay — it must
-// not dictate player-shift generation).  Same cycle applied to
-// other airports (no player dumps exist for them) and the
-// Kind/type per pool slot below come from the timetable record
-// bytes in the player dump (b2=0 GRD, b5/b6 LIGHT); the $3E9C
-// activation draw supplies only the entry-gate point (see
-// drawCreation).
-const GEN_LIST: GenFlight[] = [
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'LIGHT' },
-  { kind: 'AIR', type: 'JET' },
-  { kind: 'AIR', type: 'LIGHT' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'LIGHT' },
-  { kind: 'AIR', type: 'LIGHT' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-];
-// Printed callsign prefixes are the T.PRG fragment table ($8128
-// idx 28-31: UN / AM / DL / AF, spoken by ESS phrases 10-13);
-// light aircraft fly under an N-number (fragment 32, phrase 14).
-const AIRLINES = ['UN', 'AM', 'DL', 'AF'];
+// Callsign airline names by $964C phrase index ($42E8 speaks
+// phrase idx+10: 10 UN, 11 AM, 12 DL, 13 AF, 14 'N' — the fixed
+// idx3/idx4 branches of $40E2/$410F and the SV76==1 draw).
+const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 // Aircraft enter/exit through the gates PRINTED on the current board
 // (city labels at the corridor ends — routes.ts, extracted from
 // board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
@@ -118,7 +89,7 @@ const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-
 
 // ---------------- radar ----------------
 export interface Aircraft {
-  id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean;
+  id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean; origIdx: number; destIdx: number; gateTbl: number; sv68: number; // activation draw (gate / dest index) // $9614 letter indexes (SV7A/SV7C) for the bar ORIG/DEST columns
   // x = icon-left px (original (b0-6)*2), y = record b1 px.  The drawn
   // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/62.5.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
@@ -359,7 +330,9 @@ export class KennedyRadar {
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
-  genIdx = 0; // next GEN_LIST index (timetable cursor)
+  gateBusy: number[] = []; // $9739 gate expiry stamps in SV0C units ($3FC1 allocator)
+  sv0cStart = 601;         // SVAR$0C countdown start (BASIC l939: (10-5*(S>2))*60+1)
+  clockStartSec = 6600;    // clockSec at shift start (SV0C epoch)
   genTickS = GEN_TICK_S; // this shift's generator interval: 2*INT(160/DN) clock-s
   nextGenClock = 6600 + GEN_TICK_S; // clockSec of the next timetable flight
   skill: number;
@@ -388,7 +361,6 @@ export class KennedyRadar {
   holdArmed = false; // SVAR$1E latched for this FIRE hold
   holdDir = 0;     // SVAR$1E: +1 right, -1 left
   holdSent = false; // hold already transmitted for this entry (no ack on release)
-  depGateIdx = 0;  // rotating departure-gate cursor (see spawn)
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -471,13 +443,12 @@ export class KennedyRadar {
   constructor(airport: RadarAirport, skill: number, demo: boolean) {
     this.airport = airport; this.skill = skill; this.demo = demo;
     this.shiftEndSec = this.clockSec + (SHIFT_LEN_SEC[Math.max(1, Math.min(5, skill)) - 1] ?? 600);
-    // per-shift seed byte for the $888F LCG (callsign draws):
-    // same airport+skill replays the same stream.  The hash into
-    // the seed byte stands in for the undecoded $FB init.
-    let seed = 0x4B41454F; // 'KAEO'
-    for (const ch of airport.code) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
-    seed = (Math.imul(seed ^ (skill * 2654435761), 2654435761)) >>> 0;
-    this.rng = lcg888F((seed & 0xFF) || 1);
+    // $FB seed byte (BASIC l549/l252/l800: RC = PEEK($C58F) =
+    // $FF for a new game, RC = 0 for demo/replay).  $888F has
+    // exactly three call sites, all inside the $3E9C activation,
+    // so the whole generator stream is a function of this byte.
+    this.rng = lcg888F(demo ? 0 : 0xFF);
+    this.clockStartSec = this.clockSec;
     this.bank = airport.bank;
     this.bmpBase = airport.bank + airport.charsetRel;
     this.screenBase = airport.bank + airport.screenRel;
@@ -511,7 +482,6 @@ export class KennedyRadar {
     // from the first seconds (the $265F loop exits when the
     // incremented index passes V37).  Timed creations then run
     // one per generator interval (2*INT(160/DN) clock-s).
-    this.genIdx = 0;
     // BASIC l932/l934-938: DN = 2*S+M+2 (S = skill 1..5, M = airport
     // index 1..5 at $C580); the l934 rescale DN = INT(2*DN/3), min 8,
     // applies when NOT(S<4 AND (S=1 OR M<>3)) — the original gates
@@ -523,83 +493,108 @@ export class KennedyRadar {
     if (!(S < 4 && (S === 1 || M !== 3))) dn = Math.max(8, Math.floor(2 * dn / 3));
     this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
     this.airportPage = AIRPORT_PAGES[M] ?? AIRPORT_PAGES[1];
+    this.sv0cStart = S > 2 ? 301 : 601; // BASIC l939
+    // $9739 gate-busy expiries start free ($7F7F): the $25CF
+    // segment rewrites $7F bytes through the table every main-loop
+    // pass, neutralizing the airport page's init words — emulator
+    // check: gate2 (page word 553) accepts at remaining=600.
+    for (let g = 0; g < 18; g++) this.gateBusy[g] = 0x7F7F;
     // initial burst: pool records 0..V37 (V37+1 creations)
     const burst = Math.floor(dn / 3) + 3;
-    for (let i = 0; i < burst; i++) this.spawn(undefined, this.drawCreation());
-    this.nextGenClock = this.clockSec + this.genTickS;
+    for (let i = 0; i < burst; i++) this.spawn();
+    this.nextGenClock = this.clockSec + 1; // first timed activation at SV0C 600
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
 
   rngByte(): number { return Math.floor(this.rng() * 256) & 0xFF; }
 
-  // Entry-gate draw (W $3E9C activation head): one K $888F byte
-  // r indexes the airport page: gate = $96C1[r] (SVAR0), entry
-  // point SVAR$60/$62 = $95F0/$9602[gate] (x = b0*2).  Kind/type
-  // are NOT drawn here: the player pool dump shows them carried
-  // by the timetable record bytes (b2=0 parked departures,
-  // b5=0/b6=$FF light aircraft), so they come from the pool slot
-  // (GEN_LIST).  The SVAR$76/$971B fields $3E9C also computes
-  // belong to the movement init ($460B) — not yet translated.
-  drawCreation() {
+  // W $3E9C activation (head $3EAB-$3F2B, allocator $3FC1,
+  // callsign tail $4109/$4129) — the ONLY $888F consumer in the
+  // engine.  v = draw byte; r = (v*D)>>8 with D = page[$96BB+skill]
+  // (the $96BB+SVAR$48 deref at $3EA8, SVAR$48 = skill): the $888F
+  // word normalization ($87DE >>8 over the stack quad) multiplies
+  // the draw by the pair below it on the stack — emulator-verified
+  // on every activation.  gate = $96C1[r], SV68 = $96DF[r]; an
+  // outer gate (gate<9) used within the last 48 clock-s redraws
+  // the whole activation ($3FC1/$3FE8, one draw consumed).
+  // Kind: gate<9 = arrival entering at SVAR$60/$62 (b2=80 =
+  // 5000 ft), gate>=9 = parked departure at the home gate.
+  // SVAR$76: 1 default; 2 when gate>=9 && SV68>=9; |gate-SV68|
+  // when $96BA>=3 && gate+SV68>=12 && |gate-SV68|>=8.
+  // Callsign: airline (v*3)>>8 when SV76==1 else fixed 4, mid
+  // digit (v*10)>>8 (each factor = the pair pushed below the draw).
+  drawActivation() {
     const pg = this.airportPage;
-    const r = this.rngByte();
-    const gate = pg[PG_T96C1 + r] ?? 0;
+    const D = pg[0x11B + this.skill] ?? 10;
+    const remaining = this.sv0cStart - (this.clockSec - this.clockStartSec);
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const r = (this.rngByte() * D) >> 8;
+      const gate = pg[PG_T96C1 + r] ?? 0;
+      if (gate < 9) {
+        const expiry = this.gateBusy[gate] ?? 0;
+        if (remaining > expiry && remaining <= expiry + 48) continue; // $3FC1 redraw (busy window incl. elapsed 0)
+      }
+      const sv68 = pg[PG_T96DF + r] ?? 0;
+      let sv76 = 1;
+      if (gate >= 9 && sv68 >= 9) sv76 = 2;
+      if ((pg[0x11A] ?? 0) >= 3 && gate + sv68 >= 12 && Math.abs(gate - sv68) >= 8) sv76 = Math.abs(gate - sv68);
+      const airline = sv76 === 1 ? (this.rngByte() * 3) >> 8 : 4;
+      const mid = (this.rngByte() * 10) >> 8;
+      if (gate < 9) this.gateBusy[gate] = remaining - 48;
+      return {
+        gate, sv68, sv76, airline, mid,
+        gateX: (pg[PG_GATE_X + gate] ?? 0) * 2,
+        gateY: pg[PG_GATE_Y + gate] ?? 0,
+        origIdx: pg[0x74 + gate] ?? 0,
+        destIdx: pg[0x74 + sv68] ?? 0,
+      };
+    }
+    // Unreachable with the shipped tables (the LCG cycles gates
+    // within 256 draws); safe parked-departure fallback.
     return {
-      gate,
-      gateX: (pg[PG_GATE_X + gate] ?? 0) * 2,
-      gateY: pg[PG_GATE_Y + gate] ?? 0,
+      gate: 10, sv68: 0, sv76: 1, airline: 0, mid: 0,
+      gateX: (pg[PG_GATE_X + 10] ?? 0) * 2, gateY: pg[PG_GATE_Y + 10] ?? 0,
+      origIdx: pg[0x74 + 10] ?? 0, destIdx: pg[0x74] ?? 0,
     };
   }
 
-  spawn(spec?: GenFlight, draw?: { gateX: number; gateY: number }): boolean {
+  spawn(): boolean {
     const board = BOARD_ROUTES[this.airport.code];
     if (!board || !board.gates.length) return false;
     // record-table bound ($9400, 26 records incl. cursor slot 0):
-    // no free slot, no new flight — the timetable tick is retried
-    // on the next tick until the player clears a slot
+    // no free slot, no new activation — the tick is retried on
+    // the next tick until a slot clears (no draw consumed)
     if (this.aircraft.length >= MAX_AIRCRAFT) return false;
-    const flight: GenFlight = spec ?? GEN_LIST[this.genIdx % GEN_LIST.length];
+    // W $3E9C activation: kind/gate/dest/callsign all from the draw
+    const act = this.drawActivation();
+    const destIsAirport = act.gate < 9;
+    // engine type byte is SVAR$76 (record b11): 1 = airline
+    // aircraft (icon family (b11<<3)+b3, $902D), else N-number
+    const type = act.sv76 === 1 ? 'JET' : 'LIGHT';
     const used = new Set(this.aircraft.map(a => a.slot));
     // record slot 0 is special in the engine (cursor record: no main icon
     // blit, $90E4) — aircraft use slots 1..25 like the real records do
     let slot = 1; while (used.has(slot)) slot++;
-    const type = flight.type;
-    const alt = SPAWN_ALT_FT;
-    const destIsAirport = flight.kind === 'AIR';
-    // Entry gate: arrivals come in beyond the extreme gate for their
-    // timetable entry (EAST = eastmost, SOUTH = southernmost,
-    // NORTHB = northernmost printed gate — at ATL these are LON
-    // (300,124), MIA (244,196), BST (244,44), matching the traced
-    // record entry points (320,124), (256,196), (256,44)).  Parked
-    // departures get a destination gate for their route (the
-    // record's dest byte was not decoded, so that one draw stays
-    // random).
-    const entryGate = (e: 'EAST' | 'SOUTH' | 'NORTHB') => {
-      const gs = board.gates;
-      return gs.reduce((b, g) =>
-        e === 'EAST' ? (g.x > b.x ? g : b)
-        : e === 'SOUTH' ? (g.y > b.y || (g.y === b.y && g.x > b.x) ? g : b)
-        : (g.y < b.y || (g.y === b.y && g.x > b.x) ? g : b), gs[0]);
-    };
-    // Departure destination: the timetable record's dest byte was
-    // not decoded from the $9400 pool, so gates rotate through the
-    // board's gate list instead of a seeded RNG draw — the seeded
-    // stream's first draws cluster on one gate (ATL S1 draws gave
-    // CHI, CHI, NOR — every departure westward), which read as
-    // "only take-offs, always one direction".  Rotation keeps
-    // departures spread over the board from the first flight and
-    // stays deterministic for replay.
-    let gate = destIsAirport
-      ? entryGate(flight.entry ?? 'EAST')
-      : board.gates[this.depGateIdx++ % board.gates.length];
-    if (draw && destIsAirport) {
-      // $3E9C arrival: the entry point is the drawn table gate
-      // (SVAR$60/$62); the printed board gate nearest it carries
-      // the label/corridor for display and landing routing.
-      gate = board.gates.reduce((b, g) =>
-        Math.hypot(g.x - draw.gateX, g.y - draw.gateY) < Math.hypot(b.x - draw.gateX, b.y - draw.gateY) ? g : b, board.gates[0]);
+    const pg = this.airportPage;
+    const nearestGate = (x: number, y: number) => board.gates.reduce(
+      (b, g) => Math.hypot(g.x - x, g.y - y) < Math.hypot(b.x - x, b.y - y) ? g : b, board.gates[0]);
+    // printed gate carrying a table gate's letter index ($9614):
+    // the outer table gate (coords != 0) sharing SV68's letter idx
+    // supplies the dest corridor point; SV68==10 is this airport.
+    let destGate: { label: string; x: number; y: number } | null = null;
+    if (act.sv68 !== 10 && act.destIdx !== 0) {
+      for (let gI = 0; gI < 18; gI++) {
+        if ((pg[PG_GATE_X + gI] ?? 0) === 0 && (pg[PG_GATE_Y + gI] ?? 0) === 0) continue;
+        if ((pg[0x74 + gI] ?? 0) === act.destIdx) {
+          destGate = nearestGate((pg[PG_GATE_X + gI] ?? 0) * 2, pg[PG_GATE_Y + gI] ?? 0);
+          break;
+        }
+      }
     }
+    // arrivals enter at the drawn table gate (SVAR$60/$62): the
+    // printed board gate nearest it carries label/corridor
+    const gate = destIsAirport ? nearestGate(act.gateX, act.gateY) : (destGate ?? board.gates[0]);
     let routeIn = board.routes[gate.label];
     if (!routeIn || routeIn.length < 2) return false;
     {
@@ -613,10 +608,10 @@ export class KennedyRadar {
     // centre (stored routes terminate at the label anchor point,
     // ~17 px off the strip)
     route[destIsAirport ? route.length - 1 : 0] = [this.airport.airport.x, this.airport.airport.y];
-    if (draw && destIsAirport) {
+    if (destIsAirport) {
       // enter at the drawn table-gate point itself (SVAR$60/$62),
       // clamped inside the scope for out-of-range table entries
-      route[0] = [Math.max(2, Math.min(318, draw.gateX)), Math.max(40, Math.min(198, draw.gateY))];
+      route[0] = [Math.max(2, Math.min(318, act.gateX)), Math.max(40, Math.min(198, act.gateY))];
     }
     if (destIsAirport) {
       // enter ON the corridor: several printed gate labels sit a few
@@ -737,26 +732,26 @@ export class KennedyRadar {
     // airborne at the field), climbing to the ordered altitude
     // while exiting along the corridor.  Nothing materializes at
     // cruise.
-    // arrival entry lanes by type (separated flows, dump evidence);
-    // LIGHT enters at the manual's 5000 ft
     // every traced arrival spawn record carries b2=80 (5000 ft at
     // the 62.5 ft altitude unit; the just-airborne departure record
     // is b2=2 = 125 ft) — all types enter at 5000 ft
-    const ENTRY_ALT: Record<string, number> = { LIGHT: 5000, JET: 5000 };
-    const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 0;
+    const spawnAlt = destIsAirport ? SPAWN_ALT_FT : 0; // SV64: arrivals b2=80, parked departures b2=0
     // Arrivals enter with no altitude order (cmdAlt null) at the
     // 5000 ft entry, in demo and player shifts alike — the port
     // previously stacked demo arrivals on invented 1000 ft layers.
-    const csNum = String(100 + ((this.rng() * 900) | 0));
-    const cs = type === 'LIGHT' ? 'N' + csNum
-      : AIRLINES[(this.rng() * AIRLINES.length) | 0] + csNum;
+    // callsign ($964C/$9666/$9680/$969A): airline phrase index,
+    // mid digit from the draw, then slot tens/units (the $8A2F
+    // divide of SVAR$32) — $42E8 speaks phrases [idx+10, mid,
+    // tens, units]
+    const csSlot = this.nextLetter;
+    const cs = `${CS_NAMES[act.airline] ?? 'UN'}${act.mid}${(csSlot / 10) | 0}${csSlot % 10}`;
     this.aircraft.push({
       id: this.nextId++, slot, letterIdx: this.nextLetter++, callsign: cs,
       // ORIG/DEST are the gate label printed on THIS board and this
       // airport — inbound: gate -> airport; outbound: airport -> gate
       orig: destIsAirport ? gate.label : this.airport.code,
-      dest: destIsAirport ? this.airport.code : gate.label,
-      destIsAirport, x, y, hd: hdInit,
+      dest: act.sv68 === 10 ? this.airport.code : (destGate?.label ?? gate.label),
+      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, x, y, hd: hdInit,
       alt: spawnAlt,
       // parked departures await clearance (cmdAlt stays null until
       // the player/demo orders a climb — then the TAKEOFF roll runs)
@@ -770,7 +765,6 @@ export class KennedyRadar {
       mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
       enterT: 0,
     });
-    if (!spec) this.genIdx++; // draw only supplies the entry point; pool slot still advances
     return true;
   }
 
@@ -977,7 +971,7 @@ export class KennedyRadar {
     this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
-    if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(undefined, this.drawCreation())) this.nextGenClock = this.clockSec + this.genTickS;
+    if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn()) this.nextGenClock += this.genTickS;
     const ap = this.airport.airport;
     this.integrateStick();
 
@@ -1442,8 +1436,8 @@ export class KennedyRadar {
         const cx = 14 + a.letterIdx;
         if (cx > 39) continue;
         codes[cx] = 0x81 + a.letterIdx;
-        codes[40 + cx] = 0x80 + (a.orig.toUpperCase().charCodeAt(0) - 64);
-        codes[80 + cx] = 0x80 + (a.dest.toUpperCase().charCodeAt(0) - 64);
+        codes[40 + cx] = 0x80 + a.origIdx;
+        codes[80 + cx] = 0x80 + a.destIdx;
         codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
       }
     }
