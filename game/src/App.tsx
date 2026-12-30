@@ -1,20 +1,21 @@
-// Kennedy Approach — menus are NATIVE React/DOM controls
-// (buttons and lists in the page, per the session's ground rule:
-// everything selectable from the native web menu in
-// React/JavaScript).  No draggable OS-style windows, and no
-// raster-text menu screens: the canvas shows the title picture
-// or the radar, and every choice (START / skill level / airport
-// offers / demo / replay / evaluation options) is a clickable
-// DOM button.  Keyboard shortcuts mirror the same actions.
+// Kennedy Approach — ONE native React menu panel before playing:
+// skill level + airport offers + DEMO / REPLAY FROM DISK as real
+// DOM buttons (the session's ground rule: everything chosen from
+// the native web menu in React/JavaScript).  No sequential
+// panels, no draggable windows, no raster-text menu screens.
+// The canvas shows the title picture behind the menu and the
+// radar during a shift; EVALUATION after the shift is one more
+// native panel with buttons.  Keyboard shortcuts mirror the
+// buttons.
 //
 // Career logic is 6.PRG BASIC (l20 RK=1 per run; l100-160 options;
 // l500-549 offers; l599-622 evaluation/pay; l700-751 eval options):
 //   SK$(1..5)/T%(1..5) = TRAINEE 1h, GRAVEYARD 4h, AFTERNOON 13h,
 //   MORNING 8h, PRIME TIME 5h; AR$(1..5) = ATL, FTW, DEN, DCA, NYC.
 //   GS = RK+6, SL = (RK+1)*6000/yr.  MN (career total) starts at 0
-//   when a skill is picked on OPTIONS (l160) and accumulates
-//   SL/12 + bonus per shift.  Nothing persists between runs —
-//   the original keeps the career in memory only.
+//   when a new career begins (l160) and accumulates SL/12 + bonus
+//   per shift.  Nothing persists between runs — the original
+//   keeps the career in memory only.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TITLE_PIC, RADARS } from './port/assets';
@@ -27,14 +28,14 @@ import { renderFrame, W, H, type VicRegs } from './port/vic';
 import { sid } from './audio/sid';
 import './App.css';
 
-type Phase = 'title' | 'options' | 'offers' | 'radar' | 'eval';
+type Phase = 'menu' | 'radar' | 'eval';
 
 interface HudSnap { paused: boolean; demo: boolean; turbo: boolean }
 
 interface ShiftMeta { airportIdx: number; skill: number; rk: number }
 interface SavedShift extends ShiftMeta { events: ReplayEvent[] }
 
-// title picture frame (bitmap screen dump, as before)
+// title picture frame (bitmap screen dump)
 function buildTitleFrame(): { mem: Uint8Array; color: Uint8Array; regs: VicRegs } {
   const mem = new Uint8Array(65536);
   mem.set(TITLE_PIC.mem, TITLE_PIC.bank);
@@ -59,8 +60,8 @@ export default function App() {
   const wheelThrottleRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [phase, setPhase] = useState<Phase>('title');
-  const phaseRef = useRef<Phase>('title');
+  const [phase, setPhase] = useState<Phase>('menu');
+  const phaseRef = useRef<Phase>('menu');
   phaseRef.current = phase;
 
   // career state (6.PRG: RK/MN in memory only)
@@ -68,8 +69,9 @@ export default function App() {
   const rkRef = useRef(1);
   const careerRef = useRef(0);
   const [, setCareerTotal] = useState(0);
-  const [optionsDigit, setOptionsDigit] = useState(1);
-  const [offerSel, setOfferSel] = useState(1); // 1-based airport index (MP)
+  const [skillDigit, setSkillDigit] = useState(1); // selected skill level (RK candidate)
+  const careerActiveRef = useRef(false);           // a career is in progress (MN kept)
+  const [offerSel, setOfferSel] = useState(1);     // highlighted offer (1-based airport)
   const [hud, setHud] = useState<HudSnap | null>(null);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
@@ -97,13 +99,19 @@ export default function App() {
     setMuted((m) => { sid.setMuted(!m); return !m; });
   }, []);
 
-  // ---- flow (6.PRG) ----
-  const enterOptions = useCallback(() => {
-    // l100: RK clamped to 5 when (re)entering OPTIONS
-    const clamped = Math.min(rkRef.current, 5);
-    rkRef.current = clamped; setRk(clamped);
-    setOptionsDigit(clamped);
-    setPhase('options');
+  // ---- flow (6.PRG career in one menu panel) ----
+  const enterMenu = useCallback((mode: 'new' | 'continue' | 'keep') => {
+    if (mode === 'new') {
+      // fresh career next start (l160 MN=0); skill clamped at OPTIONS (l100)
+      careerActiveRef.current = false;
+      setSkillDigit(Math.min(rkRef.current, 5));
+    } else {
+      // continue career (l751 -> offers) or demo return: keep RK/MN
+      setSkillDigit(rkRef.current);
+    }
+    const { m1, m2 } = offerRange(mode === 'new' ? Math.min(rkRef.current, 5) : rkRef.current);
+    setOfferSel((v) => Math.max(m1, Math.min(m2, v)));
+    setPhase('menu');
   }, []);
 
   const startShift = useCallback((idx: number, opts?: { demo?: boolean; replaySkill?: number; replayEvents?: ReplayEvent[] }) => {
@@ -134,12 +142,25 @@ export default function App() {
     requestAnimationFrame(pollHud);
   }, [pollHud]);
 
+  // fly from the menu: choosing a skill different from the current
+  // career rank (or no career yet) starts a new career (l160 MN=0)
+  const startFromMenu = useCallback((ap1: number) => {
+    const sk = skillDigit;
+    if (!careerActiveRef.current || sk !== rkRef.current) {
+      rkRef.current = sk; setRk(sk);
+      careerRef.current = 0; setCareerTotal(0);
+      careerActiveRef.current = true;
+    }
+    setOfferSel(ap1);
+    startShift(ap1 - 1);
+  }, [skillDigit, startShift]);
+
   const exitDemo = useCallback(() => {
-    // demo film ends / is interrupted -> back to OPTIONS (l252)
+    // demo film ends / is interrupted -> back to the menu (l252)
     radarRef.current = null;
     setHud(null);
-    enterOptions();
-  }, [enterOptions]);
+    enterMenu('keep');
+  }, [enterMenu]);
   exitDemoRef.current = exitDemo;
 
   const endShift = useCallback(() => {
@@ -195,15 +216,6 @@ export default function App() {
   }, []);
   endShiftRef.current = endShift;
 
-  const confirmSkill = useCallback((digit: number) => {
-    // l160: RK=Z, SK=RK, MP=1, MN=0 -> offers
-    rkRef.current = digit; setRk(digit);
-    careerRef.current = 0; setCareerTotal(0);
-    setOfferSel(offerRange(digit).m1);
-    setPhase('offers');
-    sid.confirm();
-  }, []);
-
   const saveReplay = useCallback(() => {
     const s = lastShiftRef.current;
     if (!s) { sid.deny(); return; }
@@ -225,12 +237,11 @@ export default function App() {
     if (idx === 1) {
       if (d.continueCareer) {
         // l751 ZV=1, AA=1 -> GOTO 500 (offers, career continues)
-        setOfferSel(offerRange(rkRef.current).m1);
-        setPhase('offers');
+        enterMenu('continue');
         sid.confirm();
       } else {
-        // l750: AA=0, ZV=1 -> ZV=4 -> GOTO 100 (options)
-        enterOptions();
+        // l750: AA=0, ZV=1 -> ZV=4 -> GOTO 100 (options = the menu)
+        enterMenu('new');
       }
     } else if (idx === 2) {
       // l800 INSTANT REPLAY
@@ -242,16 +253,9 @@ export default function App() {
       saveReplay();
     } else if (idx === 4) {
       // RESTART ENTIRE GAME -> GOTO 100
-      enterOptions();
+      enterMenu('new');
     }
-  }, [evalData, enterOptions, saveReplay, startShift]);
-
-  // OPTIONS idle timeout -> demo attract (l100-111: A=1500 counts down)
-  useEffect(() => {
-    if (phase !== 'options') return;
-    const t = setTimeout(() => startShift(0, { demo: true }), 30000);
-    return () => clearTimeout(t);
-  }, [phase, startShift]);
+  }, [evalData, enterMenu, saveReplay, startShift]);
 
   // ---- keyboard shortcuts mirroring the native menu buttons ----
   useEffect(() => {
@@ -259,44 +263,25 @@ export default function App() {
       sid.ensure();
       if (e.code === 'KeyM') { toggleMute(); return; }
       const ph = phaseRef.current;
-      if (ph === 'title') {
-        e.preventDefault();
-        enterOptions();
-        return;
-      }
-      if (ph === 'options') {
+      if (ph === 'menu') {
+        const { m1, m2 } = offerRange(skillDigit);
         if (e.code.startsWith('Digit')) {
           const d = parseInt(e.code.slice(5), 10);
-          if (d >= 1 && d <= 5) { setOptionsDigit(d); confirmSkill(d); }
+          if (d >= 1 && d <= 5) { setSkillDigit(d); setOfferSel((v) => Math.max(offerRange(d).m1, Math.min(offerRange(d).m2, v))); sid.move(); }
           return;
         }
         switch (e.code) {
-          case 'ArrowUp': case 'KeyW':
-            e.preventDefault(); setOptionsDigit((v) => Math.min(5, v + 1)); sid.move(); break;
-          case 'ArrowDown': case 'KeyS':
-            e.preventDefault(); setOptionsDigit((v) => Math.max(1, v - 1)); sid.move(); break;
-          case 'Enter': e.preventDefault(); confirmSkill(optionsDigit); break;
+          case 'ArrowUp':
+            e.preventDefault(); setOfferSel((v) => Math.max(m1, v - 1)); sid.move(); break;
+          case 'ArrowDown':
+            e.preventDefault(); setOfferSel((v) => Math.min(m2, v + 1)); sid.move(); break;
+          case 'ArrowLeft': case 'KeyA':
+            e.preventDefault(); setSkillDigit((v) => Math.max(1, Math.min(5, v - 1))); sid.move(); break;
+          case 'ArrowRight': case 'KeyC':
+            e.preventDefault(); setSkillDigit((v) => Math.max(1, Math.min(5, v + 1))); sid.move(); break;
+          case 'Enter': e.preventDefault(); startFromMenu(offerSel); break;
           case 'KeyD': startShift(0, { demo: true }); break;
           case 'KeyR': fileRef.current?.click(); break;
-          case 'Escape': setPhase('title'); break;
-        }
-        return;
-      }
-      if (ph === 'offers') {
-        const { m1, m2 } = offerRange(rkRef.current);
-        if (e.code.startsWith('Digit')) {
-          const d = parseInt(e.code.slice(5), 10);
-          if (d >= m1 && d <= m2) startShift(d - 1);
-          else sid.deny();
-          return;
-        }
-        switch (e.code) {
-          case 'ArrowUp': case 'KeyW':
-            e.preventDefault(); setOfferSel((v) => Math.max(m1, v - 1)); sid.move(); break;
-          case 'ArrowDown': case 'KeyS':
-            e.preventDefault(); setOfferSel((v) => Math.min(m2, v + 1)); sid.move(); break;
-          case 'Enter': e.preventDefault(); startShift(offerSel - 1); break;
-          case 'Escape': enterOptions(); break;
         }
         return;
       }
@@ -355,7 +340,7 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onBlur);
     };
-  }, [confirmSkill, enterOptions, evalActivate, evalData, evalSel, offerSel, optionsDigit, pollHud, startShift, toggleMute]);
+  }, [evalActivate, evalData, evalSel, offerSel, pollHud, skillDigit, startFromMenu, startShift, toggleMute]);
 
   // ---- render loop: PAL 50 Hz fixed-step sim + VIC frame ----
   useEffect(() => {
@@ -418,8 +403,7 @@ export default function App() {
   };
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     sid.ensure();
-    if (phase === 'title') { enterOptions(); return; }
-    if (phase !== 'radar') return; // menus are DOM buttons, not canvas clicks
+    if (phase !== 'radar') return; // menus are DOM buttons
     const r = radarRef.current;
     if (!r) return;
     if (r.demo) { exitDemo(); return; }
@@ -477,13 +461,21 @@ export default function App() {
 
   const click = (fn: () => void) => () => { sid.ensure(); fn(); };
 
-  // offers for the current rank (6.PRG l500-515)
-  const { m1, m2 } = offerRange(rk);
+  const pickSkill = (d: number) => {
+    setSkillDigit(d);
+    const { m1, m2 } = offerRange(d);
+    setOfferSel((v) => Math.max(m1, Math.min(m2, v)));
+    sid.move();
+  };
+
+  // offers for the selected skill (6.PRG l500-515)
+  const { m1, m2 } = offerRange(skillDigit);
   const offers = [];
   for (let ap1 = m1; ap1 <= m2; ap1++) {
-    const sk = offerSkill(rk, ap1) ?? 1;
+    const sk = offerSkill(skillDigit, ap1) ?? 1;
     offers.push({ ap1, code: RADARS[ap1 - 1].code, name: AIRPORT_NAMES[ap1 - 1], skill: sk });
   }
+  void rk;
 
   const ev = evalData;
   const evNoErrors = !!ev && ev.crashes + ev.badExits + ev.emergExits + ev.conflictMinInt + ev.delayMinInt === 0;
@@ -491,9 +483,7 @@ export default function App() {
     evNoErrors ? 'CONGRATULATIONS, NO ERRORS !' : 'GOOD WORK !';
 
   const hint =
-    phase === 'title' ? 'CLICK START — OR PRESS ANY KEY' :
-    phase === 'options' ? 'CHOOSE SKILL LEVEL · DEMO · REPLAY FROM DISK' :
-    phase === 'offers' ? 'CHOOSE A JOB OFFER' :
+    phase === 'menu' ? 'CHOOSE SKILL LEVEL, THEN CLICK AN AIRPORT TO FLY' :
     phase === 'eval' ? 'EVALUATION — CHOOSE AN OPTION' :
     hud?.demo ? 'DEMO FLIGHT · CLICK OR PRESS ANY KEY TO EXIT' :
     'DRAG = STICK · WHEEL = ALTITUDE · TAB NEXT · ENTER LAND · H HOLD · SPACE TURBO · F1 PAUSE · ESC END SHIFT';
@@ -514,53 +504,31 @@ export default function App() {
       />
       <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onReplayFile} />
 
-      {/* ---------- native web menu panels (React/DOM) ---------- */}
+      {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       <div className="ka-overlay">
-        {phase === 'title' && (
+        {phase === 'menu' && (
           <div className="ka-panel">
             <h1>KENNEDY APPROACH</h1>
             <p className="ka-sub">by Andy Hollis · MicroProse 1985</p>
-            <p className="ka-blurb">
-              Click a plane, hold and drag like a joystick: left/right turns,
-              up/down climbs or descends. Full down on final lands it.
-            </p>
-            <div className="ka-row">
-              <button type="button" className="ka-btn primary big" onClick={click(enterOptions)}>START</button>
-              <button type="button" className="ka-btn" onClick={click(() => startShift(0, { demo: true }))}>DEMO FLIGHT</button>
-            </div>
-          </div>
-        )}
 
-        {phase === 'options' && (
-          <div className="ka-panel">
-            <h2>OPTIONS</h2>
-            <p className="ka-sub">SKILL LEVEL</p>
-            <div className="ka-list">
+            <p className="ka-label">SKILL LEVEL</p>
+            <div className="ka-skillrow">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
                   type="button"
-                  className={`ka-btn choice ${optionsDigit === n ? 'on' : ''}`}
-                  onClick={click(() => { setOptionsDigit(n); sid.move(); })}
+                  className={`ka-btn skill ${skillDigit === n ? 'on' : ''}`}
+                  onClick={click(() => pickSkill(n))}
                 >
-                  <span>{n} — {SKILL_NAMES[n - 1]} · {SHIFT_HOURS[n - 1]}h shift</span>
-                  <span className="ka-pay">GS {gsOfRk(n)} · ${salaryMoOfRk(n).toLocaleString()}/mo</span>
+                  <b>{n}</b>
+                  <span>{SKILL_NAMES[n - 1]}</span>
+                  <small>{SHIFT_HOURS[n - 1]}h</small>
                 </button>
               ))}
             </div>
-            <div className="ka-row">
-              <button type="button" className="ka-btn primary" onClick={click(() => confirmSkill(optionsDigit))}>JOB OFFERS</button>
-              <button type="button" className="ka-btn" onClick={click(() => startShift(0, { demo: true }))}>DEMO</button>
-              <button type="button" className="ka-btn" onClick={click(() => fileRef.current?.click())}>REPLAY FROM DISK</button>
-              <button type="button" className="ka-btn" onClick={click(() => setPhase('title'))}>BACK</button>
-            </div>
-          </div>
-        )}
+            <p className="ka-sub2">RATING GS {gsOfRk(skillDigit)} · SALARY ${salaryMoOfRk(skillDigit) * 12}/YR</p>
 
-        {phase === 'offers' && (
-          <div className="ka-panel">
-            <h2>JOB OFFERS</h2>
-            <p className="ka-sub">RATING GS {gsOfRk(rk)} · SALARY ${salaryMoOfRk(rk) * 12}</p>
+            <p className="ka-label">JOB OFFERS — CLICK AN AIRPORT TO FLY</p>
             <div className="ka-list">
               {offers.map((o) => (
                 <button
@@ -568,7 +536,7 @@ export default function App() {
                   type="button"
                   className={`ka-btn choice ${offerSel === o.ap1 ? 'on' : ''}`}
                   onMouseEnter={() => setOfferSel(o.ap1)}
-                  onClick={click(() => startShift(o.ap1 - 1))}
+                  onClick={click(() => startFromMenu(o.ap1))}
                 >
                   <span className="ka-code">{o.code}</span>
                   <span className="ka-main">
@@ -579,9 +547,15 @@ export default function App() {
                 </button>
               ))}
             </div>
+
             <div className="ka-row">
-              <button type="button" className="ka-btn" onClick={click(enterOptions)}>← BACK</button>
+              <button type="button" className="ka-btn" onClick={click(() => startShift(0, { demo: true }))}>DEMO FLIGHT</button>
+              <button type="button" className="ka-btn" onClick={click(() => fileRef.current?.click())}>REPLAY FROM DISK</button>
             </div>
+            <p className="ka-blurb">
+              In the radar: click a plane and drag like a joystick —
+              left/right turns, up/down climbs or descends; full down on final lands it.
+            </p>
           </div>
         )}
 

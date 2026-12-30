@@ -75,10 +75,10 @@
   margin-bottom: 14px;
 }
 .ka-blurb {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   color: #c8d4ea;
-  margin-bottom: 16px;
+  margin-top: 14px;
 }
 
 .ka-list {
@@ -171,6 +171,43 @@
   letter-spacing: 0.06em;
 }
 .ka-stats b { color: #ffd75e; }
+
+.ka-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #9fb0cc;
+  margin: 16px 0 8px;
+  text-align: left;
+}
+.ka-sub2 {
+  color: #9fb0cc;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-align: left;
+}
+.ka-skillrow {
+  display: flex;
+  gap: 6px;
+}
+.ka-btn.skill {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  line-height: 1.25;
+}
+.ka-btn.skill b { font-size: 16px; }
+.ka-btn.skill span { font-size: 11px; letter-spacing: 0.02em; }
+.ka-btn.skill small { font-size: 11px; font-weight: 400; color: #9fb0cc; }
+.ka-btn.skill.on {
+  background: #5b3ea8;
+  border-color: #ffd75e;
+  color: #fff;
+}
+.ka-btn.skill.on small { color: #ddd2ff; }
 
 /* ---------- footer caption strip ---------- */
 .ka-footer {
