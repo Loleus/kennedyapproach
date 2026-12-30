@@ -1593,3 +1593,22 @@ alive, both loops feeding `update(0.02)` -> exactly double clock
 (and double movement).  Fix: module-token guard in App.tsx — each
 loop captures a token, self-terminates when superseded; cleanup
 clears the token.  No sim constants changed.
+
+## Audio correction 17 — drag ticks paced by serve tick (loop/hang fix); clock record corrected
+
+User report: mouse press + parameter drag loops a synthesis
+fragment / hangs.  Cause: correction 14 emitted phrase-8 ticks
+from `update()` at frame rate behind a 0.42 s wall-clock gate —
+back-to-back fragment loop with the queue never draining.
+Fix: drag ticks now emit from `stepTick()` (serve-round cadence,
+sparse; the 0.45 s phrase always drains between ticks), matching
+the $2B01 loop's blocking-speak-per-iteration pacing.  Keyboard
+repeats keep their App-keydown path.
+Clock, for the record: the original pace is serve-load dependent
+(user-established; demo traces do not transfer to the player
+clock — the ka_clk 58/50 fit was a DEMO measurement, retained in
+the port only as a flagged abstraction).  The token guard of the
+previous host fix does not change game pace and cannot kill
+pre-guard duplicate loops in an already-running tab (hard
+refresh does); it stays as cheap insurance.  Player-mode
+serve-paced clock remains open work, not demo-measurable.

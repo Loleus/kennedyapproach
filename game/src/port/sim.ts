@@ -989,10 +989,6 @@ export class KennedyRadar {
         const dec = dt * 7;
         this.stickHAcc = Math.abs(this.stickHAcc) <= dec ? 0 : this.stickHAcc - Math.sign(this.stickHAcc) * dec;
       }
-      // W $2B01 adjust loop: phrase 8 per iteration while the
-      // stick is deflected (mouse drag = deflection here;
-      // keyboard-hold repeats tick from the App keydown path).
-      if (Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6) this.stickTick();
     }
     this.integrateStick();
     this.tickAcc += dt;
@@ -1091,6 +1087,14 @@ export class KennedyRadar {
     if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(true)) this.nextGenClock += this.genTickS;
     const ap = this.airport.airport;
     this.integrateStick();
+    // W $2B01 adjust loop paced by the SERVE ROUND: phrase 8 per
+    // iteration while deflected (blocking speak in the original).
+    // Emitted at stepTick cadence so a drag gets sparse ticks and
+    // the speech queue drains between them — the update()-rate
+    // ticks of correction 14 looped a fragment endlessly and
+    // backlogged the confirmation (user report: "zapętla/zawiecha").
+    if (this.fireBaseHd !== null && !this.holdArmed &&
+        (Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6)) this.stickTick();
 
     for (const a of this.aircraft) {
       // W $333E serve gate (b10 countdown): timed arrivals are
