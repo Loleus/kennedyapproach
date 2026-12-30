@@ -337,7 +337,6 @@ export class KennedyRadar {
   bank: number; bmpBase: number; screenBase: number;
   aircraft: Aircraft[] = [];
   nextId = 1;
-  nextLetter = 0; // creation-order aircraft letter index (W $4174 writes $81+index); pool slots fill sequentially and clear only at shift start, so letters are never reused mid-shift
   clockSec = 6600; // game seconds; engine clock starts at 01:50:00 (measured)
   tickAcc = 0;
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
@@ -363,6 +362,8 @@ export class KennedyRadar {
   // first axis to dominate (1.3x) owns the drag until both axes
   // return to the dead zone.
   stickAxis: 'x' | 'y' | null = null;
+  stickSteps = 0;    // quantized heading steps with hysteresis (see integrateStick)
+  stickAltSteps = 0; // quantized altitude steps with hysteresis (500 ft each)
   landLatch = false; // landing guidance already engaged for this FIRE hold
   // HOLD entry from the stick (W $325D-$3276): sideways deflection
   // accumulates in SVAR$18 parallel to the $31C2 joystick reads,
@@ -778,10 +779,17 @@ export class KennedyRadar {
     // mid digit from the draw, then slot tens/units (the $8A2F
     // divide of SVAR$32) — $42E8 speaks phrases [idx+10, mid,
     // tens, units]
-    const csSlot = this.nextLetter;
+    // $4174 column index and $42E8 callsign digits are the record
+    // slot itself (SVAR$32): slot1 -> 'A'/00, slot2 -> 'B'/01, ...
+    // Using the slot (not an ever-increasing creation counter)
+    // keeps the board detail pattern, the bar column and the
+    // callsign in sync after a completed aircraft frees its slot
+    // for a later arrival (creation-counter letters eventually ran
+    // past col 39, leaving board aircraft with no bar column).
+    const csSlot = slot - 1;
     const cs = `${CS_NAMES[act.airline] ?? 'UN'}${act.mid}${(csSlot / 10) | 0}${csSlot % 10}`;
     this.aircraft.push({
-      id: this.nextId++, slot, letterIdx: this.nextLetter++, callsign: cs,
+      id: this.nextId++, slot, letterIdx: csSlot, callsign: cs,
       // ORIG/DEST are the gate label printed on THIS board and this
       // airport — inbound: gate -> airport; outbound: airport -> gate
       orig: destIsAirport ? gate.label : this.airport.code,
@@ -925,25 +933,30 @@ export class KennedyRadar {
     // the arrow, column and bar values react the moment the stick
     // deflects, while aircraft movement stays on the engine tick
     // HOLD accumulation (SVAR$18/$1E equivalent, W $324B): in the
-    // original the accumulator adds the stick's sideways deflection
-    // every serve cycle, so a BRIEF deflection tap turns the plane
-    // while a SUSTAINED sideways push crosses |8| and the hold
-    // transmits ($2C0D) — a consequence of the deflection, not of
-    // FIRE.  Mouse adaptation: like the digital stick, ANY
-    // sustained sideways deflection counts (x-dominant beyond the
-    // 6 px dead zone), at ~7 counts/s — a quick flick steps the
-    // heading at once, ~1.1 s of sustained push latches HOLD.
-    // The accumulator is not cleared by returning to neutral
-    // (the original adds 0 when centred).
-    if (this.fireBaseHd !== null && !this.holdArmed && this.stickAxis === 'x' && Math.abs(this.stickDx) > 6) {
-      this.stickHAcc += Math.sign(this.stickDx) * dt * 7;
-      if (Math.abs(this.stickHAcc) >= 8) {
-        this.holdDir = Math.sign(this.stickHAcc);
-        this.stickHAcc = 0;
-        // Armed only when the order actually went out (airborne
-        // aircraft); a grounded selection consumes the crossing
-        // and the arrow stays up.
-        if (this.transmitStickHold()) this.holdArmed = true;
+    // original a BRIEF sideways tap turns the plane while a
+    // SUSTAINED sideways push crosses |8| and transmits HOLD
+    // ($2C0D) — a consequence of the deflection, not of FIRE.
+    // Mouse adaptation must NOT count ordinary aiming: drag
+    // distance already encodes the heading step (32 px = +180°),
+    // so holding an aim for a second is not a hold order.  Only an
+    // EXTREME shove beyond the maximum heading step (|dx| >= 40)
+    // sustained ~1.1 s latches HOLD; below that the accumulator
+    // decays back to neutral (user report: HOLD kept engaging
+    // while merely aiming the arrow with the mouse).
+    if (this.fireBaseHd !== null && !this.holdArmed) {
+      if (this.stickAxis === 'x' && Math.abs(this.stickDx) >= 40) {
+        this.stickHAcc += Math.sign(this.stickDx) * dt * 7;
+        if (Math.abs(this.stickHAcc) >= 8) {
+          this.holdDir = Math.sign(this.stickHAcc);
+          this.stickHAcc = 0;
+          // Armed only when the order actually went out (airborne
+          // aircraft); a grounded selection consumes the crossing
+          // and the arrow stays up.
+          if (this.transmitStickHold()) this.holdArmed = true;
+        }
+      } else {
+        const dec = dt * 7;
+        this.stickHAcc = Math.abs(this.stickHAcc) <= dec ? 0 : this.stickHAcc - Math.sign(this.stickHAcc) * dec;
       }
     }
     this.integrateStick();
@@ -996,18 +1009,37 @@ export class KennedyRadar {
     // 180° orders (engine shortest-way alone would go right).
     // Dead zone: pressing and holding still must not issue orders
     // from a couple of px of press offset.
-    const effDx = this.stickAxis === 'y' || Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
-    const steps = Math.max(-4, Math.min(4, Math.round(effDx / 8)));
-    if (steps !== 0) {
-      sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
-      sa.cmdHd = (((this.fireBaseHd + steps * 45) % 360) + 360) % 360;
-      sa.cmdTurnDir = steps > 0 ? 1 : -1;
+    if (this.stickAxis !== 'y') {
+      const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+      // Quantize with hysteresis: retain the current step until
+      // the drag passes its centre by >6 px, so hand jitter at a
+      // round(dx/8) boundary cannot flip the arrow back and forth.
+      // Returning to the dead zone settles the order back on the
+      // press heading instead of leaving a stale offset that then
+      // jumps 90° when the drag crosses to the other side.
+      let steps = this.stickSteps;
+      while (steps < 4 && effDx > steps * 8 + 6) steps++;
+      while (steps > -4 && effDx < steps * 8 - 6) steps--;
+      this.stickSteps = steps;
+      if (steps !== 0) {
+        sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
+        sa.cmdHd = (((this.fireBaseHd + steps * 45) % 360) + 360) % 360;
+        sa.cmdTurnDir = steps > 0 ? 1 : -1;
+      } else {
+        sa.cmdHd = ((this.fireBaseHd % 360) + 360) % 360;
+        sa.cmdTurnDir = 0;
+      }
     }
     // x-locked drag: altitude order untouched (no drift steps from
     // a slightly diagonal hand path).
     if (this.stickAxis !== 'x') {
       const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
-      const dAltSt = Math.max(-19, Math.min(19, Math.round(-effDy / 8))) * 500;
+      const upPx = -effDy; // + = climb
+      let altSteps = this.stickAltSteps;
+      while (altSteps < 19 && upPx > altSteps * 8 + 6) altSteps++;
+      while (altSteps > -19 && upPx < altSteps * 8 - 6) altSteps--;
+      this.stickAltSteps = altSteps;
+      const dAltSt = altSteps * 500;
       if (dAltSt !== 0) sa.landing = false;
       sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
       // Reaching zero on an inbound engages landing guidance; any
@@ -1466,35 +1498,31 @@ export class KennedyRadar {
         codes[120 + i] = r3[i]; this.color[120 + i] = 7;
       }
     }
-    // selected aircraft values (black on purple, template color 0)
+    // W $4174 columns: ONE COLUMN PER EXISTING aircraft, always
+    // present for every aircraft on the board — ID letter
+    // $81+slotIndex (col 14+index), ORIG $80|$9614[gate], DEST
+    // $80|$9614[type], ALT '*' on the ground else
+    // $B0+((b2+1)>>4) (thousands-of-feet digit).  A column appears
+    // only once the aircraft exists (ram_02: 11 aircraft = A-K, the
+    // never-used slots stay blank) — never the whole alphabet
+    // pre-printed, and the count starts at 0.  The selected
+    // aircraft's column is highlighted (yellow colorRAM) so board
+    // selection and bar stay visibly in sync; its detailed
+    // callsign/heading/altitude text is row 4 ($46B2 statusLine).
+    // (User report: selecting a plane to command it used to erase
+    // every other plane's column and misalign the values at col14.)
+    for (let r = 0; r < 4; r++) for (let cx = 14; cx < 40; cx++) codes[r * 40 + cx] = 0xA0;
+    for (const a of this.aircraft) {
+      const cx = 14 + a.letterIdx;
+      if (cx > 39) continue;
+      codes[cx] = 0x81 + a.letterIdx;
+      codes[40 + cx] = 0x80 + a.origIdx;
+      codes[80 + cx] = 0x80 + a.destIdx;
+      codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
+    }
     if (sel) {
-      this.barValue(0, sel.callsign);
-      this.barValue(1, sel.orig);
-      this.barValue(2, sel.dest);
-      // ALT field follows the ordered altitude IMMEDIATELY while
-      // commanding (mouse drag / buttons), not only once the
-      // aircraft has climbed/descended to it
-      const barAlt = this.fireBaseHd !== null && sel.cmdAlt !== null ? sel.cmdAlt : sel.alt;
-      const barHdg = this.fireBaseHd !== null && sel.cmdHd !== null ? sel.cmdHd : sel.hd;
-      this.barValue(3, `${String(Math.round(barAlt / 100) * 100)} ${String(((Math.round(barHdg / 45) * 45) % 360 + 360) % 360).padStart(3, '0')}`);
-    } else {
-      // Nothing selected: W $4174 writes ONE COLUMN PER EXISTING
-      // aircraft — ID letter $81+index (col 14+index), ORIG
-      // $80|$9614[gate], DEST $80|$9614[type], ALT '*' on the ground
-      // else $B0+((b2+1)>>4) (thousands-of-feet digit).  Letters are
-      // assigned sequentially at creation and a column appears only
-      // once the aircraft exists (ram_02: 11 aircraft = A-K, the
-      // never-used slots stay blank) — never the whole alphabet
-      // pre-printed, and the count starts at 0.
-      for (let r = 0; r < 4; r++) for (let cx = 14; cx < 40; cx++) codes[r * 40 + cx] = 0xA0;
-      for (const a of this.aircraft) {
-        const cx = 14 + a.letterIdx;
-        if (cx > 39) continue;
-        codes[cx] = 0x81 + a.letterIdx;
-        codes[40 + cx] = 0x80 + a.origIdx;
-        codes[80 + cx] = 0x80 + a.destIdx;
-        codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
-      }
+      const scx = 14 + sel.letterIdx;
+      if (scx <= 39) for (let r = 0; r < 4; r++) this.color[r * 40 + scx] = 7;
     }
     // radio message strip, row 4: message-font codes, white (color 1).
     // Transient builder text while it lasts; else the selected
@@ -1695,7 +1723,7 @@ export class KennedyRadar {
     this.selectedId = a ? a.id : null;
     // a fresh selection starts a fresh stick entry: the SVAR$18
     // accumulator and any latched hold belong to the old session
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
     // selecting must not touch the aircraft's orders: the previous
     // version snapped cmdAlt to the nearest 500 ft on selection, so
     // merely clicking a plane at e.g. 5125 ft started a descent —
@@ -1775,7 +1803,7 @@ export class KennedyRadar {
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
   }
   fireDrag(dxPx: number, dyPx: number): void {
     this.record('fireDrag', [dxPx, dyPx]);
@@ -1784,17 +1812,19 @@ export class KennedyRadar {
     // press-point base while held up/down)
     this.stickDx = dxPx;
     this.stickDy = dyPx;
-    // digital-stick axis: the DOMINANT axis of the current
-    // deflection, recomputed on every sample (a 1.3x lead switches
-    // axis immediately — no persistent lock: the old lock stranded
-    // the stick on whichever axis moved first, so after a
-    // vertical start a sideways push never accumulated HOLD).
-    // Near-diagonal samples keep the previous axis (hysteresis).
+    // digital-stick axis with hysteresis: acquire the dominant
+    // axis at a 1.3x lead, but once acquired only surrender it to
+    // the other axis at a 1.8x lead (or on return to the dead
+    // zone).  The previous every-sample 1.3x switching flipped
+    // axis on hand jitter around the diagonal, freezing/jumping
+    // the heading arrow and snapping the altitude order.
     const adx = Math.abs(dxPx), ady = Math.abs(dyPx);
     if (adx <= 6 && ady <= 6) this.stickAxis = null;
+    else if (this.stickAxis === 'x') { if (ady > adx * 1.8) this.stickAxis = 'y'; }
+    else if (this.stickAxis === 'y') { if (adx > ady * 1.8) this.stickAxis = 'x'; }
     else if (adx > ady * 1.3) this.stickAxis = 'x';
     else if (ady > adx * 1.3) this.stickAxis = 'y';
-    else if (this.stickAxis === null) this.stickAxis = adx >= ady ? 'x' : 'y';
+    else this.stickAxis = adx >= ady ? 'x' : 'y';
   }
   endFire(): void {
     this.record('endFire', []);
@@ -1803,7 +1833,7 @@ export class KennedyRadar {
     const deflected = Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
     if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') {
       // A hold armed by accumulated deflection was already
       // transmitted at the threshold crossing (transmitStickHold);

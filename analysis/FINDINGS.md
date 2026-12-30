@@ -786,3 +786,29 @@ creation. Full $33xx-$3Axx state machine (SV$52 states,
 fuel decrement gate $37FB, ground ops, conflict/crash
 announcements) remains the big undecoded chunk; port keeps
 its verified airborne movement + documented approximations.
+
+## Mouse stick fixes (user report, supersedes two adaptations above)
+
+- Arrows jumping / HOLD constantly engaging: the mouse adaptation
+  counted ANY x-dominant deflection >6 px toward SVAR$18 at ~7/s, so
+  merely aiming a heading for >1.1 s transmitted HOLD.  Mouse drag
+  distance already encodes the heading step (32 px = +180°); only an
+  EXTREME shove beyond the maximum step (|dx| >= 40) sustained ~1.1 s
+  now latches HOLD, and the accumulator decays below that.  Heading/
+  altitude quantization gained hysteresis (retain a step until the
+  drag passes its centre by >6 px; dead zone settles cmdHd back to the
+  press heading instead of leaving a stale offset that jumped 90° on
+  crossing centre), and axis switching gained hysteresis (acquire at
+  1.3x lead, surrender only at 1.8x) so diagonal jitter no longer
+  freezes/snaps the arrow.  Keyboard repeats accumulate HOLD but no
+  longer turn 45° per OS repeat.
+- Bar letters are SLOT-based, not a creation counter (supersedes the
+  "never reused" port note under $4174): $4174's index is SVAR$32 (the
+  record slot), so letterIdx = slot-1 and callsign digits use the
+  slot.  The creation counter eventually ran past col 39 (cx>39
+  skipped), leaving later board aircraft with no bar column and
+  desynced from their slot detail pattern after a slot freed.
+- Columns are now always drawn for every existing aircraft (selected
+  or not); the selected column is highlighted via colorRAM=7 and the
+  detailed selected text stays in row 4 ($46B2).  Selecting a plane to
+  command it no longer erases all other columns.

@@ -537,8 +537,8 @@ export default function App() {
         // accumulation; at the threshold the HOLD transmits and the
         // plain turn of that repeat is skipped (original: the hold
         // is a consequence of the deflection, not of a button)
-        case 'ArrowLeft': case 'KeyA': if (!r.keyHoldAccum(-1)) r.turnSelected(-45); break;
-        case 'ArrowRight': case 'KeyD': if (!r.keyHoldAccum(1)) r.turnSelected(45); break;
+        case 'ArrowLeft': case 'KeyA': if (!r.keyHoldAccum(-1) && !e.repeat) r.turnSelected(-45); break;
+        case 'ArrowRight': case 'KeyD': if (!r.keyHoldAccum(1) && !e.repeat) r.turnSelected(45); break;
         case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
         case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
         case 'Space': r.turbo = true; if (!e.repeat) r.fireSelected(); break;
