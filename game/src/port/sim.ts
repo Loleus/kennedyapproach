@@ -901,9 +901,15 @@ export class KennedyRadar {
     // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
     // at normal game pace in the port)
     const period = this.turbo ? TURBO_TICK_S : CLOCK_PERIOD_S;
+    // Cap ticks per update() and drop any excess backlog (keeping the
+    // sub-period remainder): a feeding anomaly (dt spike, double rAF
+    // loop after HMR) must slow the game briefly, never bunch several
+    // generator intervals into one frame ("suddenly N aircraft").
+    let guard = 0;
     while (this.tickAcc >= period) {
       this.tickAcc -= period;
       this.stepTick();
+      if (++guard >= 8) { this.tickAcc %= period; break; }
     }
   }
 
