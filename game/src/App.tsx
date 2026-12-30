@@ -472,6 +472,11 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       sid.ensure();
+      // browser/OS chords pass through untouched (Ctrl+Shift+R hard
+      // reload, Ctrl+D bookmark, ...): the plain-letter shortcuts
+      // below match on e.code, which ignores modifiers, so
+      // Ctrl+Shift+R used to open the replay file picker instead
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyM') { toggleMute(); return; }
       const ph = phaseRef.current;
       if (ph === 'menu') {

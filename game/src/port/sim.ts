@@ -1524,7 +1524,14 @@ export class KennedyRadar {
       codes[cx] = 0x81 + a.letterIdx;
       codes[40 + cx] = 0x80 + a.origIdx;
       codes[80 + cx] = 0x80 + a.destIdx;
-      codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
+      // ALT digit follows the ORDERED altitude when the player has
+      // one pending (landing guidance excluded — it owns the
+      // profile), so a climb/descent order shows on the bar at
+      // once instead of waiting for the actual altitude to cross
+      // the next thousand (user report).  Ground '*' only when
+      // actual and ordered altitude are both zero.
+      const dispAlt = a.cmdAlt !== null && !a.landing ? a.cmdAlt : a.alt;
+      codes[120 + cx] = a.alt === 0 && dispAlt === 0 ? 0xAA : 0xB0 + ((((dispAlt / 62.5) | 0) + 1) >> 4);
     }
     if (sel) {
       const scx = 14 + sel.letterIdx;
@@ -1533,7 +1540,11 @@ export class KennedyRadar {
     // radio message strip, row 4: message-font codes, white (color 1).
     // Transient builder text while it lasts; else the selected
     // aircraft's $46B2 status line (serve refresh in the original).
-    const row4 = this.msgT > 0 && this.msg ? this.msg : sel ? this.statusLine(sel) : null;
+    // while commanding, row 4 shows the LIVE status line (ordered
+    // heading/altitude follow the drag at once); a transient
+    // message from the previous order must not mask it for seconds
+    const row4 = sel && this.fireBaseHd !== null ? this.statusLine(sel)
+      : this.msgT > 0 && this.msg ? this.msg : sel ? this.statusLine(sel) : null;
     if (row4) {
       const base = 160;
       for (let cx = 0; cx < 40; cx++) { codes[base + cx] = 0x20; this.color[base + cx] = 1; }

@@ -858,3 +858,18 @@ its verified airborne movement + documented approximations.
   Y=3); demo text confirms the format ("CLIMB->2000").  Text now
   prints full feet; speech codes unchanged (single thousands
   digit phrase).  check_speech2 expectations updated 50->5000.
+
+## Bar ALT follows ordered altitude; Ctrl chords pass through
+
+- User report: bar ALT column did not change when altitude was
+  ordered, so the new height was unknowable.  $4174 writes the
+  actual b2 digit; the port now shows the ordered altitude
+  (cmdAlt) in the ALT column whenever the player has one pending
+  (landing guidance excluded, it owns the profile; ground '*'
+  only when actual and ordered are both zero).  Row 4 likewise
+  shows the live $46B2 status while FIRE is held, instead of a
+  stale transient message masking the drag feedback for seconds.
+- App keyboard handler matched plain-letter menu shortcuts on
+  e.code only, so Ctrl+Shift+R (hard reload) opened the replay
+  JSON file picker.  Ctrl/Meta/Alt chords now return untouched
+  at the top of the handler.
