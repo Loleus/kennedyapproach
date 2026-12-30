@@ -479,13 +479,11 @@ export class KennedyRadar {
       const rrad = rollHd * Math.PI / 180;
       startPt = [fx - Math.sin(rrad) * off, fy + Math.cos(rrad) * off];
     }
-    // spawn gating: arrivals keep their entry gate clear (30 px).
-    // Parked departures stack at the threshold point exactly like
-    // the original ground records (all at one field coordinate),
-    // so no field-clear check applies to them.
-    const busy = destIsAirport
-      && this.aircraft.some(a => Math.hypot(a.x + 12 - start[0], a.y - start[1]) <= 30);
-    if (busy) return false;
+    // No spawn gating: the traced timetable spawns unconditionally
+    // every 64 clock seconds — slot 8 appears at (320,124) exactly
+    // 64 s after slot 7 at the same gate, with slot 7 only ~18 px
+    // inside.  (A port-invented 30 px gate-clear check delayed
+    // slots 8-12 by minutes and bunched them at the hour tail.)
     const x = startPt[0] - 12, y = startPt[1]; // record ground point (b0*2, b1)
     // initial heading toward a point 24px along the route (the first
     // waypoints can be a 1px jog — aiming at it swings slow types
