@@ -113,6 +113,7 @@ export interface Aircraft {
   routeBeforeHold: [number, number][] | null; // corridor route saved on entering the hold
   landing: boolean;
   rollT: number;             // ticks spent in ROLLOUT/TAXI ground states
+  takeoffCleared: boolean;   // departure roll starts only after a TRANSMITTED climb order (stick release / keys), never from live drag-aim alone
   enterT: number;            // timetable-entry dwell (clock-s) before first movement
 }
 
@@ -802,7 +803,7 @@ export class KennedyRadar {
       // (MANUAL): the engine record steers by heading byte only —
       // no auto-corridor, no auto-hold.  The demo film's autopilot
       // steered by heading orders; that stand-in is deleted.
-      mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
+      mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0, takeoffCleared: false,
       enterT: 0,
     });
     return true;
@@ -881,7 +882,7 @@ export class KennedyRadar {
     const hdgTxt = a.holding ? 'HOLDING AT VOR,'
       : `${['TURNING R.->', 'HEADING ', 'TURNING L.->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
     const altTxt = land ? 'CLEAR->LAND'
-      : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${this.altKOf(a)}0`;
+      : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${Math.round(a.cmdAlt ?? a.alt)}`;
     this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3);
   }
   ack(a: Aircraft, deflected = false): void {
@@ -899,7 +900,7 @@ export class KennedyRadar {
       ? (a.holdSign > 0 ? 'HOLD R. AT VOR,' : 'HOLD L. AT VOR,')
       : `${['TURN RIGHT->', 'HEAD ', 'TURN LEFT->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
     const altTxt = a.cmdAlt === 0 ? 'CLEAR->LAND'
-      : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${this.altKOf(a)}0`;
+      : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${Math.round(a.cmdAlt ?? a.alt)}`;
     return `${this.csText(a)},${hdgTxt}${altTxt}`;
   }
   // landing guidance: cmdAlt==0 readback (phrase 39 branch of $2F67)
@@ -1204,28 +1205,36 @@ export class KennedyRadar {
         // at the threshold and accelerate along the axis, rotating
         // into the climb (alt 125 ft, the original departure
         // spawn record)
-        // parked departures (TAKEOFF with no climb order yet) sit
-        // at the threshold stacked, exactly like the original
-        // ground records; the roll starts only once cleared
-        // (player climb order via the stick, or the demo autopilot)
-        const parked = a.state === 'TAKEOFF' && (a.cmdAlt ?? 0) <= 0;
+        // parked departures sit at the threshold stacked, exactly
+        // like the original ground records; the roll starts only
+        // once a climb order has been TRANSMITTED (stick release,
+        // keyboard/wheel order) — the live cmdAlt while merely
+        // aiming the arrow during a drag must not start the roll
+        // (user report: departures rolling away immediately).
+        const parked = a.state === 'TAKEOFF' && !(a.takeoffCleared && (a.cmdAlt ?? 0) > 0);
         if (!parked) a.rollT++;
         if (a.state === 'TAKEOFF' && !parked) {
           const uG = a.speed * (3 + a.rollT);
           a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
           a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
-          // rotate just past the threshold (2-tick roll): a long
-          // roll along the runway axis sends the climbing departure
-          // down the extended centreline where arrivals fly final —
-          // demo A/B showed doubled midairs from that geometry
-          if (a.rollT >= 2) {
+          // rotate near the far strip end: traced departures roll
+          // most of the strip (e.g. NYC x 160->132) before lifting
+          // off at 125 ft — a 2-tick rotation just past the
+          // threshold read as planes streaming off immediately.
+          const dirX = Math.sin(a.hd * Math.PI / 180), dirY = -Math.cos(a.hd * Math.PI / 180);
+          const alongRoll = ((a.x + 12) - ap.x) * dirX + (a.y - ap.y) * dirY;
+          const stripEnd = (STRIP_HALF[this.airport.code] ?? 20) - 6;
+          if (alongRoll >= stripEnd || a.rollT >= 14) {
             a.state = 'OUTBOUND'; a.alt = 125;
-            // head straight for the first enroute waypoint at
-            // rotation (the pre-taxi-out spawn did exactly this):
-            // droning along the extended centreline while the
-            // ROUTE turn rate catches up put the climbing departure
-            // into the arrival stream (demo A/B midairs)
-            const r1 = a.route[1] ?? a.route[0];
+            // head for the first route point well ahead of the
+            // liftoff position (route[1] is the airport-end anchor,
+            // BEHIND a departure that rolled to the strip end —
+            // aiming at it would turn the plane back east)
+            let r1 = a.route[a.route.length - 1];
+            for (let i = 1; i < a.route.length; i++) {
+              const pt = a.route[i];
+              if (Math.hypot(pt[0] - (a.x + 12), pt[1] - a.y) > 24) { r1 = pt; break; }
+            }
             const ang1 = (Math.atan2(r1[0] - (a.x + 12), -(r1[1] - a.y)) * 180 / Math.PI + 360) % 360;
             a.hd = ((Math.round(ang1 / 45)) % 8) * 45;
             a.turnAcc = 0;
@@ -1770,6 +1779,7 @@ export class KennedyRadar {
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
+    a.takeoffCleared = a.cmdAlt > 0;
     this.maybeLandAtZero(a);
   }
   setAltitudeSelected(ft: number): void {
@@ -1777,6 +1787,7 @@ export class KennedyRadar {
     const a = this.selected(); if (!a) return;
     a.landing = false;
     a.cmdAlt = Math.max(0, Math.min(9500, ft));
+    a.takeoffCleared = a.cmdAlt > 0;
     this.maybeLandAtZero(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the
@@ -1839,6 +1850,9 @@ export class KennedyRadar {
       // A hold armed by accumulated deflection was already
       // transmitted at the threshold crossing (transmitStickHold);
       // release must not speak an additional heading/altitude ack.
+      // transmitting on release clears a parked departure to roll;
+      // the live cmdAlt during the drag is only the pending order
+      if (a.state === 'TAKEOFF' && (a.cmdAlt ?? 0) > 0) a.takeoffCleared = true;
       if (!wasSent) this.ack(a, deflected);
     }
   }
@@ -1983,6 +1997,7 @@ export class KennedyRadar {
     // this; Backspace/EXIT is a keyboard adaptation of that.
     a.cmdHd = a.hd;
     a.cmdAlt = 4000; // manual: aircraft exit the area at 4000 ft
+    a.takeoffCleared = true;
     a.destIsAirport = false;
     this.ack(a, true);
   }

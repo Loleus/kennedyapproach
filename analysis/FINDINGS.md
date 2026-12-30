@@ -831,3 +831,30 @@ its verified airborne movement + documented approximations.
   departures lining up outside the airport.  Stacking is the
   original behaviour; records are told apart by bar column and
   detail letter, and selection cycles through the stack.
+
+## Departure roll only on transmitted order; altitude text in feet
+
+- User report: "planes take off immediately, all of them".  The
+  port applied cmdAlt LIVE while the stick was deflected (for
+  arrow feedback), so merely aiming a departure's arrow with an
+  upward drag component started its roll before FIRE release —
+  and stacked departures could then be cleared one per
+  click-drag in quick succession, streaming off one behind
+  another.  Fix: a TAKEOFF record rolls only when takeoffCleared
+  is set — by a transmitted order (stick release in endFire,
+  keyboard/wheel altitude orders, EXIT) — never by the pending
+  live cmdAlt during the drag.  Idle/stepTick paths verified:
+  parked departures never roll without input.
+- Takeoff roll now runs to near the far strip end before
+  rotating at 125 ft (traced NYC departure: x 160->132), instead
+  of the invented 2-tick rotation just past the threshold.
+  Rotation heading aims at the first route point >24 px ahead
+  (route[1] is the airport-end anchor BEHIND a liftoff at the
+  strip end).
+- Altitude TEXT (contact + $46B2 statusLine) printed the
+  thousands digit + "0" ("AT 50" for 5000 ft — user: "what is
+  climbing 10-40, should be 1000-4000").  The $46B2 builder at
+  $4789/$4791 prints SV$20 then a 3-digit field ($87A5 + $8BDB
+  Y=3); demo text confirms the format ("CLIMB->2000").  Text now
+  prints full feet; speech codes unchanged (single thousands
+  digit phrase).  check_speech2 expectations updated 50->5000.
