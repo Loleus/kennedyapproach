@@ -414,7 +414,7 @@ export class KennedyRadar {
   onEvent: ((e: string) => void) | null = null; // 'radio'|'land'|'crash'|'conflict' -> SID
   // ESS spoken-message queue codes (K.PRG $8EA5/$8EE0 semantics):
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
-  // 254 silence, 255 noise burst.  See audio/sid.ts playRadio().
+  // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
 
   // ----- instant replay (6.PRG l800: engine records inputs) -----
@@ -1133,7 +1133,40 @@ export class KennedyRadar {
           a.cmdHd = (Math.atan2(t[0] - gx, -(t[1] - gy)) * 180 / Math.PI + 360) % 360;
         }      }
       let topNow = a.y - 5;
-      if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
+      // Touchdown verdict geometry, evaluated BEFORE movement:
+      // W $36E8 runs its tests whenever SV$64 < 0 in the serve,
+      // before the movement step can climb the record back up —
+      // gate/geometry/heading only, ordered altitude NOT consulted.
+      // At alt 0 inside the strip rectangle (half-length + 3 px,
+      // within 4 px of centreline) aligned with the one-way
+      // runway direction, the record converts to ground even if
+      // the player just ordered a climb (user bug: a plane on the
+      // field could be pulled off the runway surface by a late
+      // altitude order because the old verdict ran after movement).
+      // There is no LANDING capture state in W — these tests are
+      // the whole landing logic; anywhere else at ground level the
+      // record simply flies on (W falls through to $37E9).
+      const rwyHd = RWY_HD(this.airport.code);
+      const dirDiff = Math.abs(((a.hd - rwyHd + 540) % 360) - 180);
+      const rr = rwyHd * Math.PI / 180;
+      const alongC = ((a.x + 12) - ap.x) * Math.sin(rr) + (a.y - ap.y) * (-Math.cos(rr));
+      const latC = ((a.x + 12) - ap.x) * Math.cos(rr) + (a.y - ap.y) * Math.sin(rr);
+      const onStrip = a.destIsAirport &&
+        Math.abs(alongC) <= (STRIP_HALF[this.airport.code] ?? 20) + 3 &&
+        Math.abs(latC) <= 4 && dirDiff < 23;
+      let touchedDown = false;
+      if (a.alt <= 0 && (a.state === 'INBOUND' || a.state === 'OUTBOUND') && onStrip) {
+        // touchdown: roll out down the strip, then taxi clear
+        // (completion CP/EL credited at taxi-off, creditLanding).
+        // No radio text: \u201cLANDING!\u201d is not a T.PRG fragment
+        // (port-invented, removed).
+        a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false;
+        touchedDown = true;
+        this.onEvent?.('land');
+      }
+      if (touchedDown) {
+        // converted to a ground record this tick (W $3749/$3781): no movement
+      } else if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
         // ground movement: after touchdown a decelerating rollout
         // down the runway axis, a right turn off and a short taxi
         // clear (completion counts at taxi-off); departures spawn
@@ -1226,64 +1259,6 @@ export class KennedyRadar {
       topNow = a.y - trimNow - 5;
       if (!a.entered && a.x + 24 >= 0 && a.x < 320 && topNow < 200 && topNow + 7 >= 0) a.entered = true;
       } // end airborne movement (ground branch above handles ROLLOUT/TAXI)
-      // landing / ground (icon centre vs airport point)
-      // ground-point distance to the airport ground point (the icon
-      // centre floats trim px above it — landing geometry uses ground)
-      const dGroundAp = Math.hypot(ap.x - (a.x + 12), (ap.y) - a.y);
-      const rwyHd = RWY_HD(this.airport.code);
-      const dirDiff = Math.abs(((a.hd - rwyHd + 540) % 360) - 180);
-      const rr = rwyHd * Math.PI / 180;
-      const alongC = ((a.x + 12) - ap.x) * Math.sin(rr) + (a.y - ap.y) * (-Math.cos(rr));
-      const latC = ((a.x + 12) - ap.x) * Math.cos(rr) + (a.y - ap.y) * Math.sin(rr);
-      // Touchdown verdict geometry: ON the strip means inside the
-      // strip rectangle (measured half-length + 3 px, within 4 px
-      // of the centreline) AND aligned exactly with the one-way
-      // runway direction.  Anything else at ground level is a
-      // crash — no sideways (45°-off) landings, no touchdowns
-      // 30 px beside the strip, no endless re-tries: a committed
-      // LANDING descends to the verdict.  (The old code accepted
-      // d<30 px in ANY direction and looped go-arounds until the
-      // plane eventually landed, often sideways.)
-      const onStrip = a.destIsAirport &&
-        Math.abs(alongC) <= (STRIP_HALF[this.airport.code] ?? 20) + 3 &&
-        Math.abs(latC) <= 4 && dirDiff < 23;
-      if (a.state === 'INBOUND' && dGroundAp < 22 && a.alt <= 1200 && dirDiff < 23 && Math.abs(latC) <= 4 &&
-          alongC + a.alt / 62.5 + 1 <= (STRIP_HALF[this.airport.code] ?? 20) + 3 &&
-          alongC + a.alt / 62.5 + 1 - 6 >= -((STRIP_HALF[this.airport.code] ?? 20) + 3)) {
-        // on final geometry (centreline, runway heading): the
-        // aircraft lands itself from here.  Descending out of the
-        // hold reaches this via the manual descent on final
-        // geometry (centreline + runway heading).
-        a.state = 'LANDING'; a.cmdAlt = 0;
-        a.cmdHd = rwyHd; a.cmdTurnDir = 0;
-      }
-      if (a.state === 'LANDING' && a.alt <= 0) {
-        if (onStrip) {
-          // touchdown: roll out down the runway, then taxi clear
-          // (the aircraft stays on the ground after landing; the
-          // flight completion counts when it taxis off).  No radio
-          // text: "LANDING!" is not a T.PRG fragment (port-invented,
-          // removed) — the SID touchdown sound marks it instead.
-          a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
-          this.onEvent?.('land');
-        }
-        else {
-          // missed the strip rectangle at alt 0: W falls through to
-          // the $37E9 serve and the record keeps flying at ground
-          // level (it can still enter the strip rectangle, climb
-          // away, or exit with emergency) \u2014 no instant crash.
-          a.state = 'INBOUND';
-        }
-      } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
-        // reached zero (only if the player commanded 0): touchdown
-        // only on the strip rectangle; anywhere else the record
-        // continues at ground level (W $36F8 gate test -> $37E9),
-        // it does not crash into the ground short of the field.
-        if (a.cmdAlt === 0 && onStrip) {
-          a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
-          this.onEvent?.('land');
-        }
-      }
       // leaving the sector: only after the icon has been on screen,
       // remove it once fully past an edge (never vanish mid-map).
       // An inbound that leaves without landing is a BAD EXIT (EX,

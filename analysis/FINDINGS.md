@@ -1088,3 +1088,57 @@ counting). tsc --noEmit PASS.
 Open micro-item: the exact EE predicate at $36AC-$36C5 compares
 SV$72 against 40 before EE++ ($36C5); the port's alt<1000 rule is
 retained pending a full $3604 decode.
+
+## Touchdown verdict before movement; LANDING capture removed
+## (user report: aircraft on "autolanding" can lift off from the field)
+The port's post-move verdict ran AFTER the altitude step: a plane at
+alt 0 in LANDING capture (or INBOUND) that received a climb order
+between ticks stepped alt 0->125 in movement before the verdict ever
+saw alt<=0, so it lifted off the runway surface like a departure.
+W $36E8 runs its tests whenever SV$64 < 0 in the serve, before the
+movement step, and the tests consult gate/geometry/heading only —
+never the ordered altitude SV$20.  Port now computes the verdict
+geometry BEFORE movement and converts alt<=0 + onStrip records
+(INBOUND/OUTBOUND) to ROLLOUT regardless of cmdAlt (touchedDown
+skips movement that tick).  The port-invented LANDING capture
+(d<22 px window forcing cmdAlt=0/cmdHd=rwyHd) is deleted: W has no
+capture state, the $36E8 tests are the whole landing logic; off-strip
+at ground level the record flies on ($37E9 fallthrough) as before.
+Verified: check_manual_land MANUAL-LAND-OK, check_player_stats
+PLAYER-STATS-OK (marginal final still touches down x=154, credits CP).
+
+## Complete SID inventory: DAC-only audio, pause frags 40-44,
+## $FF = frag 44 (user report: rest of SID sounds missing)
+Every SID writer in W/K/N/BASIC/M was enumerated (raw PRG scans for
+$D400-$D418 stores + emulator write traces tools/probe_sid3.py /
+probe_sid4.py, player mode).  Findings:
+- The ONLY audible path is the ESS DAC: N.PRG CIA2 timer-B IRQ
+  ($C087 handler chain) writes sample>>1 to $D418 every tick
+  (latch $65 -> 9659 Hz); V1 in TEST mode (ctrl $41 pulse / $11
+  triangle from the W setups $3309/$33BC/$394D/$44B5) is a DC
+  carrier through the LP filter ($D412=$41 from N $C544), so $D418
+  volume steps are the waveform.  essData.ts streams (frags 0-39)
+  re-captured byte-identical via tools/probe_essrig.py (fresh N
+  driver + J.PRG at $9800, manual NMI injection, $01 bit1 gate at
+  $C502 modelled): phrase0 matches 4364/4365 (voices 0/1).
+- J.PRG frag table has 45 entries (data_ptr, descriptor_ptr);
+  entries 40-44 are PAUSE fragments: rig streams are pure idle
+  nibble 7 for 257/513/1025/2049/3969 ticks (27/53/106/212/411 ms).
+  Builders emit them as timed pauses (readback tail [44,255,...]).
+- K $FF dequeue ($8F1C): writes V2 PW hi=$1C, V3 freq hi $00->$81,
+  PW $00/$F0 — all on gated voices ($D409/$D40E never gated on;
+  N $C544 zeroes $D40E+ each phrase start) — inaudible; then
+  A=44 -> N dispatcher plays frag 44 (the pause above).  The
+  port's synthesised noise burst for $FF was invented and is
+  removed; $FF now pauses 3969 ticks, codes 40-44 pause exactly.
+- $80/$81/$82 voice codes: K $8EFF writes pitch params to
+  $C56F/$C571 (table $8D8B/$8D8D: $81=(00,FF) $82=(64,FD)) + PW
+  writes on silent voices — inaudible, port already silent.
+- T.PRG $849A beep (V1 freq hi $3B, ctrl $41) is DAC-carrier setup
+  inside T's wait-for-RETURN utility ($844D); no caller in
+  W/K/M gameplay (K calls only $8106 sprite / $8112 blit helpers).
+- BASIC menus/evaluation: no SID pokes (54272-54296 scan empty),
+  evaluation (6.PRG l980-999) prints stats only.  M.PRG: no SID
+  stores, no K sound JSRs.  Touchdown/crash/conflict events have
+  no SID writes in W (next $D4 store after $3749 is $394F conflict
+  speech setup) — silent in the original, silent in the port.

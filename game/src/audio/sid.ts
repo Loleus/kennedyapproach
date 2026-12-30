@@ -1,16 +1,22 @@
-// SID sound for the port, modelled on the original voice-2 beep
-// player (K.PRG $8EA0-$8F49, sequencer in N.PRG):
-//   - square wave (ctrl $80 = gate + square), pulse width $07
-//   - $FF note: PW $1C, freq $00/$F0, ctrl $81 (a harsh tick)
-//   - $FE: gate off (rest)
-//   - volume ramped through $D418 with the filter open ($F0/$41
-//     init in N.PRG $C544: SID registers $D400-$D40E cleared)
-// The original has no music and no UI beeps during the radar
-// shift — voice 2 sounds only inside the ESS speech queue.  The
-// port therefore emits NO invented sounds (explicit user
-// requirement): menus are silent, touchdown/crash/conflict are
-// silent, evaluation is silent; the only audio is the ESS speech
-// queue below (phrases + $FF squelch).
+// SID sound for the port.  Decoded audio model of the original
+// (all SID writers in W/K/N/BASIC/M enumerated; emulator traces
+// tools/probe_sid{3,4}.py + tools/probe_essrig.py):
+//   - The ONLY audible path is the ESS DAC: N.PRG's CIA2 timer-B
+//     IRQ handler writes sample>>1 to $D418 (master volume/filter)
+//     every tick (latch $65 -> 102 cycles -> 9659 Hz); V1 runs in
+//     TEST mode (ctrl $41/$11 from the W setups) as a constant-DC
+//     carrier through the LP filter, so $D418 volume steps ARE the
+//     waveform.  essData.ts holds those tick streams (frags 0-39,
+//     byte-identical re-capture verified).
+//   - Frags 40-44 (J.PRG entries) are silence pauses (rig-measured
+//     257/513/1025/2049/3969 ticks); K $FF = inaudible tick writes
+//     (V2 PW hi $1C, V3 freq hi $00->$81 on gated voices) then N
+//     plays frag 44.  Codes $80/$81/$82 voice selects and all W
+//     serve/setup writes ($33BC/$3309/$394D/$44B5) touch only
+//     gated/test voices — inaudible.  Menus, evaluation, and all
+//     game events (touchdown/crash/conflict) are silent in the
+//     original too: no music, no beeps anywhere (explicit user
+//     requirement honoured by emitting exactly the ESS queue).
 //
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
@@ -28,6 +34,11 @@
 // like the original builders.
 
 import { ESS_VOICE0, ESS_VOICE1, ESS_RATE } from './essData';
+
+// Pause fragment durations in driver ticks (9659 Hz), rig-measured
+// (tools/probe_essrig.py gen: frags 40-44 streams are pure idle
+// nibble 7).  Code 255 ($FF squelch) plays frag 44 in the original.
+const PAUSE_TICKS: Record<number, number> = { 40: 257, 41: 513, 42: 1025, 43: 2049, 44: 3969 };
 
 export type SidProfile = '6581-r2' | '6581-r4' | '8580';
 
@@ -159,7 +170,7 @@ class SidVoice {
 
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
   // 129 ($81) / 130 ($82) voice pitch, 254 ($FE) end, 255 ($FF)
-  // squelch burst.  Phrases are queued back-to-back like the
+  // squelch = frag-44 pause.  Phrases are queued back-to-back like the
   // CIA2-timer-driven original (the game blocks while speaking).
   playRadio(codes: number[]): void {
     if (!this.radioEnabled || this.muted) return;
@@ -181,22 +192,13 @@ class SidVoice {
       if (code === 130) { this.radioVoice = 1; continue; }
       if (code === 254) { t += 0.06; continue; }
       if (code === 255) {
-        // squelch tick before a new speaker ($FF in the queue)
-        const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.09));
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * 0.5;
-        const src = this.ctx.createBufferSource();
-        src.buffer = buf;
-        const g = this.ctx.createGain();
-        g.gain.value = 0.5;
-        src.connect(g).connect(this.master);
-        src.start(t);
-        this.radioSrcs.push(src);
-        src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
-        t += 0.09;
+        // $FF squelch: K writes tick registers on gated voices
+        // (inaudible), then N plays frag 44 — a 3969-tick pause.
+        t += PAUSE_TICKS[44] / ESS_RATE;
         continue;
       }
+      const pauseTicks = PAUSE_TICKS[code];
+      if (pauseTicks !== undefined) { t += pauseTicks / ESS_RATE; continue; }
       if (code < 0 || code >= ESS_VOICE0.length) { t += 0.07; continue; }
       const buf = this.phraseBuffer(code, this.radioVoice);
       if (!buf) continue;
