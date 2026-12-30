@@ -2,17 +2,23 @@
 // WebSid6581Core, proven in Wozzle/Locomotion): the Kennedy
 // Approach demo RSID (kennedySidBinary.ts) is played by the real
 // 6581 engine, subtune N = ESS phrase N (verified: phrase 19
-// matches the essData stream).  Pilot voice (1) uses the demo's
-// native $82 pitch; tower voice (0) uses the same bytes patched
-// to the K $81 pitch ($C56F=$00/$C571=$FF) — a second variant.
+// matches the essData stream).
+//
+// Only the TOWER voice (0) is rendered here, with bytes patched
+// to the K $81 pitch ($C56F=$00/$C571=$FF): its spectrum matches
+// the game capture.  The demo body's pilot ($82) render does NOT
+// match the game's pilot spectrum (demo base $C56D=$98 vs game
+// $50 changes the pilot scene flow - dominant ~1408 Hz vs
+// ~500 Hz in the game captures; FINDINGS correction 8), so pilot
+// phrases keep the essData nibble buffers in sid.ts.
 //
 // Kennedy's driver does not restart via the core's
 // selectSubtune (verified: after any render the emu stays
 // silent), so every phrase is rendered with a FRESH core
-// instance.  All 80 (voice,phrase) renders run as a background
-// preload after the first user gesture (priority phrases first),
-// each cached and time-aligned to the essData tick stream
-// (active-span stretch + head/tail pads) so sid.ts scheduling and
+// instance.  The 40 tower renders run as a background preload
+// after the first user gesture (priority phrases first), each
+// cached and time-aligned to the essData tick stream
+// (envelope-correlation offset/scale) so sid.ts scheduling and
 // pitch are unchanged.  Until a phrase is rendered (or on any
 // failure) sid.ts uses the nibble buffers.
 
@@ -182,10 +188,8 @@ export function sidEngineInit(sampleRate: number): void {
   for (let i = 0; i < 40; i++) if (!PRIORITY.includes(i)) order.push(i);
   void (async () => {
     for (const idx of order) {
-      for (const voice of [1, 0]) {
-        await renderPhrase(idx, voice, sampleRate);
-        await new Promise((r) => setTimeout(r, 10));
-      }
+      await renderPhrase(idx, 0, sampleRate); // tower only (see header)
+      await new Promise((r) => setTimeout(r, 10));
     }
   })();
 }

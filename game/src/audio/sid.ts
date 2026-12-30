@@ -131,10 +131,11 @@ class SidVoice {
   clear(): void { this.stopRadioQueue(); /* original $80 stop */ }
 
   // ----- ESS speech phrases (original recordings, essData.ts) -----
-  // phraseBufs[voice][idx]: voice 0 = $81 pitch stream, 1 = $82 stream.
-  // Each voice is its own tick-accurate capture played at rate 1.0 —
-  // no resampling pitch-shift (that raised e.g. the phrase-19
-  // "roger" tail by x1.23 while other phrases sat at ~x1.1).
+  // phraseBufs[voice][idx]: voice 0 = $81 pitch, 1 = $82 pitch.
+  // Tower (0) prefers the WebSID engine render; pilot (1) uses
+  // the essData game captures — the demo body's $82 render does
+  // not match the game's pilot spectrum (demo base $C56D=$98 vs
+  // game $50; FINDINGS correction 8).  Playback rate 1.0 always.
   private phraseBufs: (AudioBuffer | null)[][] | null = null;
   private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
   private radioSrcs: AudioBufferSourceNode[] = [];
@@ -149,10 +150,12 @@ class SidVoice {
     if (this.phraseBufs[voice][idx]) return this.phraseBufs[voice][idx];
     // Preferred: true 6581 render via the author's WebSID core
     // (wozzle-c64), time-aligned to the essData tick stream.
-    const eng = sidEngineRenderPhrase(idx, voice, this.ctx.sampleRate);
+    const eng = voice === 0 ? sidEngineRenderPhrase(idx, voice, this.ctx.sampleRate) : null;
     if (eng) {
       const eb = this.ctx.createBuffer(1, eng.length, this.ctx.sampleRate);
-      eb.getChannelData(0).set(eng);
+      const ed = eb.getChannelData(0);
+      ed.set(eng);
+      this.applyEdgeFades(ed);
       this.phraseBufs[voice][idx] = eb;
       return eb;
     }
@@ -177,6 +180,7 @@ class SidVoice {
       const j = Math.floor((i * ESS_RATE) / sr);
       out[i] = raw[Math.min(raw.length - 1, j)] ?? 0;
     }
+    this.applyEdgeFades(out);
     this.phraseBufs[voice][idx] = buf;
     return buf;
   }
@@ -191,51 +195,36 @@ class SidVoice {
     this.radioEndAt = t;
   }
 
-  // V2 noise underlay (K $FF: ctrl $81 = noise+gate, SR $F0,
-  // freq hi $1C; voice select: SR $80, freq hi $07; $FE/$80:
-  // ctrl 0).  Hardware output = vol(t) x (V3 carrier + env x
-  // noise): hiss fills pauses (idle vol 7) and sits under pilot
-  // phrases, scaled by the instantaneous volume nibble.
-  private fillNoise(out: Float32Array, sr: number, hz: number, amp: number): void {
-    const seg = Math.max(1, Math.round(sr / Math.max(1, hz)));
-    let v = 0;
-    for (let i = 0; i < out.length; i++) {
-      if (i % seg === 0) v = Math.random() * 2 - 1;
-      out[i] = amp * v;
+  // 2 ms edge fades baked into cached phrase buffers (the
+  // engine render starts with an init burst remnant and the
+  // nibble ZOH starts at a nonzero DAC level — both click).
+  private applyEdgeFades(d: Float32Array): void {
+    const sr = this.ctx ? this.ctx.sampleRate : 48000;
+    const f = Math.min(Math.round(sr * 0.002), Math.floor(d.length / 8));
+    for (let i = 0; i < f; i++) {
+      const g = i / f;
+      d[i] *= g;
+      d[d.length - 1 - i] *= g;
     }
   }
 
-  private scheduleNoise(at: number, durSec: number, env: number, hz: number): void {
-    if (!this.ctx || !this.master || durSec <= 0) return;
-    const sr = this.ctx.sampleRate;
-    const len = Math.max(1, Math.round(durSec * sr));
-    const buf = this.ctx.createBuffer(1, len, sr);
-    const out = buf.getChannelData(0);
-    this.fillNoise(out, sr, hz, env * (7 / 15)); // idle volume 7
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.connect(this.master);
-    src.start(at);
-    this.radioSrcs.push(src);
-    src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
-  }
-
-  // Clean phrase buffer + V2 noise in the hardware ratio:
-  // out = s + env x noise x vol/15, with vol/15 = (s+1)/2.
-  private mixedBuffer(clean: AudioBuffer, env: number, hz: number): AudioBuffer {
-    if (!this.ctx) return clean;
-    const sr = this.ctx.sampleRate;
-    const srcData = clean.getChannelData(0);
-    const buf = this.ctx.createBuffer(1, clean.length, sr);
-    const out = buf.getChannelData(0);
-    const seg = Math.max(1, Math.round(sr / Math.max(1, hz)));
-    let nv = 0;
-    for (let i = 0; i < srcData.length; i++) {
-      if (i % seg === 0) nv = Math.random() * 2 - 1;
-      const sv = srcData[i];
-      out[i] = sv + env * nv * (sv + 1) / 2;
+  // essData volume nibbles v(t) for one phrase — the hardware
+  // $D418 envelope that drives the V2 noise underlay amplitude.
+  private volCache = new Map<string, Uint8Array>();
+  private phraseVols(voice: number, idx: number): Uint8Array | null {
+    const key = `${voice}:${idx}`;
+    const hit = this.volCache.get(key);
+    if (hit) return hit;
+    const ph = (voice === 1 ? ESS_VOICE1 : ESS_VOICE0)[idx];
+    if (!ph) return null;
+    const bin = atob(ph.b64);
+    const v = new Uint8Array(ph.n);
+    for (let i = 0; i < ph.n; i++) {
+      const b = bin.charCodeAt(i >> 1);
+      v[i] = (i & 1) === 0 ? b & 0x0F : (b >> 4) & 0x0F;
     }
-    return buf;
+    this.volCache.set(key, v);
+    return v;
   }
 
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
@@ -256,44 +245,98 @@ class SidVoice {
     // the stream stops everything queued, as in the builders.
     const now = this.ctx.currentTime;
     if (this.radioEndAt - now > 10 && codes[0] !== 128) return;
-    let t = Math.max(now + 0.02, this.radioEndAt + 0.02);
-    // V2 noise state (K $FF: ctrl $81 + SR $F0 + freq hi $1C;
-    // voice select: SR $80 + freq hi $07; $FE/$80: ctrl 0).
+    const sr = this.ctx.sampleRate;
+    // Timeline spans: phrases (clean buffers) interleaved with
+    // pauses/gaps.  The V2 noise underlay is ONE continuous
+    // buffer over the whole message: amp = env(t) x vol(t)/15
+    // with vol(t) from the essData nibbles during phrases and
+    // idle 7.5/15 during pauses — hardware-faithful and free of
+    // the chunk-boundary clicks of per-fragment scheduling.
+    type Span = { dur: number; on: boolean; env: number; hz: number; vol: [number, number] | null; buf: AudioBuffer | null };
+    let spans: Span[] = [];
+    let tStart = Math.max(now + 0.02, this.radioEndAt + 0.02);
+    let t = tStart;
     let noiseOn = this.noiseOn;
     let noiseEnv = this.noiseEnv;
     let noiseHz = this.noiseHz;
+    const gap = (dur: number) => {
+      if (dur > 0) { spans.push({ dur, on: noiseOn, env: noiseEnv, hz: noiseHz, vol: null, buf: null }); t += dur; }
+    };
     for (const code of codes) {
-      if (code === 128) { this.stopRadioQueue(); noiseOn = false; noiseEnv = 1; noiseHz = 13477; t = this.ctx.currentTime + 0.02; continue; }
+      if (code === 128) { this.stopRadioQueue(); spans = []; noiseOn = false; noiseEnv = 1; noiseHz = 13477; tStart = this.ctx.currentTime + 0.02; t = tStart; continue; }
       if (code === 129) { this.radioVoice = 0; if (noiseOn) { noiseEnv = 8 / 15; noiseHz = 3368; } continue; }
       if (code === 130) { this.radioVoice = 1; if (noiseOn) { noiseEnv = 8 / 15; noiseHz = 3368; } continue; }
-      if (code === 254) { noiseOn = false; t += 0.06; continue; }
+      if (code === 254) { noiseOn = false; gap(0.06); continue; }
       if (code === 255) {
         // $FF: K gates V2 noise on (ctrl $81, SR $F0, freq hi $1C)
-        // and dispatches frag 44 — squelch hiss burst over the pause.
+        // and dispatches frag 44 — squelch hiss over the pause.
         noiseOn = true; noiseEnv = 1; noiseHz = 13477;
-        this.scheduleNoise(t, PAUSE_TICKS[44] / ESS_RATE, noiseEnv, noiseHz);
-        t += PAUSE_TICKS[44] / ESS_RATE;
+        gap(PAUSE_TICKS[44] / ESS_RATE);
         continue;
       }
       const pauseTicks = PAUSE_TICKS[code];
-      if (pauseTicks !== undefined) {
-        if (noiseOn) this.scheduleNoise(t, pauseTicks / ESS_RATE, noiseEnv, noiseHz);
-        t += pauseTicks / ESS_RATE;
-        continue;
-      }
-      if (code < 0 || code >= ESS_VOICE0.length) { t += 0.07; continue; }
+      if (pauseTicks !== undefined) { gap(pauseTicks / ESS_RATE); continue; }
+      if (code < 0 || code >= ESS_VOICE0.length) { gap(0.07); continue; }
       const buf = this.phraseBuffer(code, this.radioVoice);
       if (!buf) continue;
-      // Each voice is its own tick-accurate stream (frame-repeat
-      // timing baked in at capture), so playbackRate stays 1.0:
-      // consistent pitch/duration across all phrases and voices.
+      spans.push({ dur: buf.duration, on: noiseOn, env: noiseEnv, hz: noiseHz, vol: [this.radioVoice, code], buf });
+      t += buf.duration;
+      gap(0.035);
+    }
+    // Phrase sources: clean buffers, back-to-back.
+    let at = tStart;
+    for (const sp of spans) {
+      if (sp.buf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = sp.buf;
+        src.connect(this.master);
+        src.start(at);
+        this.radioSrcs.push(src);
+        src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
+      }
+      at += sp.dur;
+    }
+    // Continuous V2 noise buffer (K $FF: ctrl $81 + SR $F0 +
+    // freq hi $1C; voice select: SR $80 + freq hi $07; $FE/$80:
+    // ctrl 0).  Env steps are ramped over 128 samples (SID SR
+    // attack is not instantaneous); vol(t) steps stay abrupt,
+    // as DAC writes do on hardware.
+    if (spans.some((sp) => sp.on)) {
+      const total = spans.reduce((a, sp) => a + sp.dur, 0);
+      const len = Math.max(1, Math.round(total * sr));
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const out = buf.getChannelData(0);
+      const RAMP = 128;
+      let pos = 0;
+      let prevEnvAmp = 0;
+      for (const sp of spans) {
+        const n = Math.round(sp.dur * sr);
+        const target = sp.on ? sp.env : 0;
+        const seg = Math.max(1, Math.round(sr / Math.max(1, sp.hz)));
+        const vols = sp.vol ? this.phraseVols(sp.vol[0], sp.vol[1]) : null;
+        let nv = 0;
+        for (let i = 0; i < n && pos < len; i++, pos++) {
+          if (i % seg === 0) nv = Math.random() * 2 - 1;
+          let vol: number;
+          if (vols) {
+            const ti = Math.floor((i * ESS_RATE) / sr);
+            vol = (vols[Math.min(vols.length - 1, ti)] ?? 7.5) / 15;
+          } else {
+            vol = 7.5 / 15; // idle volume during pauses/gaps
+          }
+          const envAmp = i < RAMP ? prevEnvAmp + (target - prevEnvAmp) * (i / RAMP) : target;
+          out[pos] = nv * envAmp * vol;
+        }
+        prevEnvAmp = target;
+      }
+      const tf = Math.min(240, len >> 2);
+      for (let i = 0; i < tf; i++) out[len - 1 - i] *= i / tf;
       const src = this.ctx.createBufferSource();
-      src.buffer = noiseOn ? this.mixedBuffer(buf, noiseEnv, noiseHz) : buf;
+      src.buffer = buf;
       src.connect(this.master);
-      src.start(t);
+      src.start(tStart);
       this.radioSrcs.push(src);
       src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
-      t += buf.duration + 0.035;
     }
     this.noiseOn = noiseOn;
     this.noiseEnv = noiseEnv;

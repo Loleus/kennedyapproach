@@ -1333,3 +1333,41 @@ to the essData tick streams by envelope cross-correlation
 anything not yet rendered.  The correction-5 V2-noise overlay
 for `$FF/$81/$82` fragments stays in `sid.ts` (those register
 writes are not part of any subtune phrase).
+
+## Audio correction 8 — pilot pitch, continuous hiss, chunk clicks
+
+Reported: pilot pitch wrong; radio hiss chopped during messages
+(should be continuous); pops instead of parameter-change sounds;
+other sounds missing.
+
+Pilot pitch (measured, VICE-style DFT of renders vs essData
+nibble spectra): demo-body pilot ($82) render peaks at ~1408 Hz;
+game capture (essData V1) formant family ~450-530 Hz.  Tower
+render ~488 Hz matches V0 ~450 Hz.  Root cause: demo base byte
+$C56D=$98 vs game $50 (K never writes $C56C/$C56D; the $FD
+base-set dispatcher $C518 is never dispatched by the game
+builders) — the pilot scene computes freq = base + offset
+($C1E7), so demo pilot timbre != game pilot timbre.  Patching
+demo base/state block to game values only rumbles (measured);
+a game-body SID (J.PRG@$5000 + N.PRG@$C000 + demo init wrapper
+at $8000) stays silent (game boot semantics differ).  Fix:
+pilot phrases use the essData nibble captures (game vol(t),
+pitch previously approved); tower keeps the correction-7 engine
+renders (40 phrases, ~10 s background preload).
+
+Chopped hiss + pops: correction-5 mixedBuffer modulated noise
+by (sample+1)/2, which for engine buffers gates noise at
+carrier rate, and per-fragment scheduleNoise chunks clicked at
+every boundary.  Now one continuous noise buffer per message:
+amp = env(t) x vol(t)/15, vol(t) from essData nibbles (idle
+7.5/15 in pauses), env steps ramped 128 samples, tail fade;
+phrase buffers get 2 ms edge fades.  check_radio rewritten for
+the unified model (RADIO-OK).
+
+Parameter-change sounds: none are audible in the original —
+W snippets $33BC/$394D/$448A write only $D401/$D404/$D405/$D406;
+pulse-width regs $D402/$D403 are never written (zeroed at
+$C544 speech init) so the blips are silent in emulation; the T
+fire beep ($849A, $D401=$3B = 28.4 kHz) is ultrasonic.  The pops
+heard at transmissions were our noise-chunk boundaries (now
+removed).  No invented sounds added.
