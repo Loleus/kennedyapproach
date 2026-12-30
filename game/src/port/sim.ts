@@ -1590,6 +1590,16 @@ export class KennedyRadar {
       // visibly descends/ascends with the altitude order, like the
       // original.  On release (transmit) the plane glyph returns.
       const commanding = this.fireBaseHd !== null && a.id === this.selectedId;
+      // Parked departures are NOT drawn at all until released: in
+      // the original the ground records have no icon blit while
+      // awaiting clearance — the plane appears at the threshold
+      // only when the player releases it with the cursor (a
+      // transmitted climb order sets takeoffCleared).  While
+      // commanding, the arrow glyph below still shows at the
+      // threshold point; trail and detail letter stay hidden
+      // until release (user report: airport flooded with
+      // parked-plane sprites).
+      const parkedHidden = a.state === 'TAKEOFF' && !a.takeoffCleared;
       // Visual float while commanding starts at the aircraft's
       // ACTUAL altitude at the moment of the press and then follows
       // only the user's drag delta — it must NOT jump to a pending
@@ -1600,7 +1610,7 @@ export class KennedyRadar {
         : (a.cmdAlt ?? a.alt);
       const trimVis = trimOfAlt(visAlt);
       const zB7g = commanding ? Math.round(a.y) - trimVis - 5 : zB7;
-      if (a.slot !== 0) {
+      if (a.slot !== 0 && (!parkedHidden || commanding)) {
         if (commanding && this.holdArmed) {
           // HOLD armed under FIRE (SVAR$1E latched by the sideways
           // accumulation): the entry-32 VOR glyph replaces the arrow.
@@ -1629,7 +1639,7 @@ export class KennedyRadar {
       // 125 ft with cruise ordered dangled a 29-row column below
       // its ground point: the "junk" under sprites.)
       const trimTrail = commanding ? trimVis : trim;
-      {
+      if (!parkedHidden) {
         // always stamped (stub at ground level): gating on
         // trim>=1 made the column vanish below ~500 ft
         const rows = Math.max(2, trimTrail - 1);
@@ -1645,7 +1655,7 @@ export class KennedyRadar {
       // pattern 0 is 'A'.  Indexing by the port's 1-based slot
       // stamped every letter one too high (screen B,C,D... while
       // the bar correctly showed A,B,C... — user report).
-      if (a.letterIdx * 10 + 10 <= DETAIL_PATS.length) {
+      if (!parkedHidden && a.letterIdx * 10 + 10 <= DETAIL_PATS.length) {
         this.stampIcon(DETAIL_PATS, a.letterIdx * 10, zB5 + 16, zB7g + 8, 5, 1);
       }
     }

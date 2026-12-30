@@ -884,3 +884,19 @@ sits on 125 ft movement steps (125 ft just after rotation,
 mouse drag anchor (beginFire), keyboard/wheel relative orders
 (altitudeSelected) and the absolute setter.  Actual altitude
 still moves in 125 ft steps toward the order.
+
+## Parked departures are not drawn until released
+
+User report: departure (GRD) aircraft must NOT be visible at
+the airport at all until the player releases them with the
+cursor; ours flooded the field with parked sprites.  In the
+original the ground records have no icon blit while awaiting
+clearance.  prepareFrame now skips icon/trail/detail stamps
+for TAKEOFF records with takeoffCleared=false (the arrow glyph
+still shows while commanding one).  The records remain in the
+pool (bar columns present, cursor/Tab selection at the
+threshold point works) and appear at the threshold rolling
+once a transmitted climb order clears them.  Shift start now
+reads as the original: bar ABCD with only the two arrivals
+drawn on the scope (ATL S1).  Timed GRD activations likewise
+stay invisible until released.
