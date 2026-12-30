@@ -711,7 +711,13 @@ export class KennedyRadar {
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null, cmdTurnDir: 0,
       state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
-      mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
+      // Player aircraft fly straight at their entry/ordered heading
+      // (MANUAL): the engine record steers by heading byte only —
+      // there is no auto-corridor and no auto-hold at the airport;
+      // the plane turns only on player orders.  ROUTE corridor
+      // following is the DEMO autopilot stand-in for the film's
+      // continuous heading orders.
+      mode: this.demo ? 'ROUTE' : 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
       // Timetable arrivals sit at the entry gate for ~38 clock-s
       // before their first movement (ka_clk trace: slots 6,7,8,9,11
       // all stationary at spawn for the first ~30+ clock-s, then
@@ -931,10 +937,11 @@ export class KennedyRadar {
       // and departures (enterT == 0) are unaffected.
       const dwelling = a.enterT > 0;
       if (dwelling) a.enterT--;
-      // corridor flight (default): steer the ground point (x+12, y)
-      // onto the next route waypoint — the printed airway lines.
-      // A heading command switches the aircraft to MANUAL; altitude
-      // commands keep the route (climb/descend while following it).
+      // corridor flight (DEMO autopilot stand-in for the film's
+      // continuous heading orders): steer the ground point (x+12, y)
+      // onto the next route waypoint along the printed airway lines.
+      // Player aircraft are MANUAL (straight flight); ROUTE here is
+      // reached only via enterHold's oval (holding) in player mode.
       if (!dwelling && a.mode === 'ROUTE') {
         const gx = a.x + 12, gy = a.y;
         const last = a.route.length - 1;
@@ -1836,7 +1843,9 @@ export class KennedyRadar {
       a.wp = Math.max(1, Math.min(a.route.length - 1, best + 1));
     }
     a.routeBeforeHold = null;
-    a.holding = false; a.mode = 'ROUTE'; a.routeDir = 1; a.landing = false;
+    // releasing a hold: demo resumes the corridor; player aircraft
+    // resume straight flight on the current heading (no auto-route)
+    a.holding = false; a.mode = this.demo ? 'ROUTE' : 'MANUAL'; a.routeDir = 1; a.landing = false;
     a.cmdHd = null; a.cmdAlt = null;
   }
   // enter the holding oval (kołowanie) around the field fix; the
