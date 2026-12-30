@@ -303,6 +303,7 @@ export default function App() {
 
   // ---- flow (6.PRG career in one menu panel) ----
   const enterMenu = useCallback((mode: 'new' | 'continue' | 'keep') => {
+    sid.clear();
     if (mode === 'new') {
       // fresh career next start (l160 MN=0); skill clamped at OPTIONS (l100)
       careerActiveRef.current = false;
@@ -319,12 +320,12 @@ export default function App() {
   }, []);
 
   const startShift = useCallback((idx: number, opts?: { demo?: boolean; replaySkill?: number; replayEvents?: ReplayEvent[] }) => {
+    sid.clear();
     const demo = !!opts?.demo;
     const sk = demo ? 1 : opts?.replaySkill ?? (offerSkill(rkRef.current, idx + 1) ?? 1);
     const r = new KennedyRadar(RADARS[idx], sk, demo);
     r.onEvent = (e) => {
-      if (e === 'radio') sid.radio();
-      else if (e === 'land') sid.land();
+      if (e === 'land') sid.land();
       else if (e === 'crash') sid.crash();
       else if (e === 'conflict') sid.conflict();
     };
@@ -363,6 +364,7 @@ export default function App() {
 
   const exitDemo = useCallback(() => {
     // demo film ends / is interrupted -> back to the menu (l252)
+    sid.clear();
     radarRef.current = null;
     setHud(null);
     enterMenu('keep');
@@ -372,6 +374,9 @@ export default function App() {
   const endShift = useCallback(() => {
     const r = radarRef.current;
     if (!r) return;
+    // silence speech + beeps NOW: sources scheduled seconds ahead
+    // otherwise keep playing over the evaluation screen forever
+    sid.clear();
     if (isReplayRef.current) {
       // l800: instant replay returns to the EVALUATION options
       // without redoing the accounting

@@ -11,11 +11,11 @@
 //   menu cursor move   -> short tick
 //   menu confirm       -> two rising ticks
 //   menu deny          -> low buzz
-//   radio readback     -> one short blip (per printed message)
-//   touchdown          -> two-note chime
-//   crash              -> noise burst + falling tone
-//   conflict onset     -> double alarm blip
-//   shift evaluation   -> short fanfare (rising / falling if fired)
+//   radio readback     -> ESS speech queue (see below)
+//   touchdown          -> CLEAR->LAND speech only (no chime)
+//   crash              -> filtered noise burst
+//   conflict onset     -> one short high tick
+//   shift evaluation   -> silent (original BASIC screen)
 //
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
@@ -107,22 +107,42 @@ class SidVoice {
     }
   }
 
+  // every scheduled tone/noise source, so clear() can silence ALL
+  // sound (speech queue + beeps) when a shift/demo ends
+  private toneSrcs = new Set<AudioScheduledSourceNode>();
+  private pulseWaveCache: PeriodicWave | null = null;
+  // SID voice-2 style narrow pulse (PW ~$07 of $FFF): a short harsh
+  // tick, not a 50%-duty PC-speaker square (which read as artificial
+  // synth beeps over the ESS speech)
+  private pulseWave(): PeriodicWave {
+    if (!this.pulseWaveCache && this.ctx) {
+      const N = 24, d = 0.06;
+      const re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+      for (let n = 1; n <= N; n++) im[n] = Math.sin(2 * Math.PI * n * d) / (Math.PI * n);
+      this.pulseWaveCache = this.ctx.createPeriodicWave(re, im, { disableNormalization: true });
+    }
+    return this.pulseWaveCache!;
+  }
+
   private tone(freq: number, atMs: number, durMs: number, opts: ToneOpts = {}): void {
     if (!this.ctx || !this.master || this.muted) return;
     const t0 = this.ctx.currentTime + atMs / 1000;
     const osc = this.ctx.createOscillator();
-    osc.type = opts.type ?? 'square';
+    osc.setPeriodicWave(this.pulseWave());
     osc.frequency.setValueAtTime(freq, t0);
     if (opts.slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.slideTo), t0 + durMs / 1000);
     const g = this.ctx.createGain();
     const v = opts.vol ?? 0.5;
     g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(v, t0 + 0.004);
-    g.gain.setValueAtTime(v, t0 + Math.max(0.004, durMs / 1000 - 0.01));
+    g.gain.linearRampToValueAtTime(v, t0 + 0.002);
+    g.gain.setValueAtTime(v, t0 + Math.max(0.002, durMs / 1000 - 0.008));
     g.gain.linearRampToValueAtTime(0, t0 + durMs / 1000);
     osc.connect(g).connect(this.master);
     osc.start(t0);
-    osc.stop(t0 + durMs / 1000 + 0.05);
+    const stopAt = t0 + durMs / 1000 + 0.05;
+    osc.stop(stopAt);
+    this.toneSrcs.add(osc);
+    osc.onended = () => { this.toneSrcs.delete(osc); };
   }
 
   private noise(atMs: number, durMs: number, vol = 0.7): void {
@@ -143,9 +163,23 @@ class SidVoice {
     g.gain.exponentialRampToValueAtTime(0.01, t0 + durMs / 1000);
     src.connect(f).connect(g).connect(this.master);
     src.start(t0);
+    this.toneSrcs.add(src);
+    src.onended = () => { this.toneSrcs.delete(src); };
   }
 
-  clear(): void { this.stopRadioQueue(); /* original $80 stop / $FE gate-off */ }
+  // Silence EVERYTHING now: speech queue ($80 stop semantics) plus
+  // all pending beeps/noise.  Called on shift end, demo exit and
+  // menu entry — without it, WebAudio sources scheduled seconds
+  // ahead kept playing over the evaluation screen.
+  clear(): void {
+    this.stopRadioQueue();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const s of this.toneSrcs) {
+      try { s.stop(t); } catch { /* already ended */ }
+    }
+    this.toneSrcs.clear();
+  }
 
   // ----- ESS speech phrases (original recordings, essData.ts) -----
   // phraseBufs[voice][idx]: voice 0 = $81 pitch stream, 1 = $82 stream.
@@ -155,6 +189,7 @@ class SidVoice {
   private phraseBufs: (AudioBuffer | null)[][] | null = null;
   private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
   private radioSrcs: AudioBufferSourceNode[] = [];
+  private radioEndAt = 0; // ctx time the queued speech drains at
 
   private phraseBuffer(idx: number, voice: number): AudioBuffer | null {
     if (!this.ctx) return null;
@@ -193,6 +228,7 @@ class SidVoice {
       try { s.stop(t); } catch { /* already ended */ }
     }
     this.radioSrcs = [];
+    this.radioEndAt = t;
   }
 
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
@@ -203,15 +239,17 @@ class SidVoice {
     if (!this.radioEnabled || this.muted) return;
     this.ensure();
     if (!this.ctx || !this.master) return;
-    // A new message interrupts the previous one (original builders
-    // push $80 stop before speaking).  Without the flush, repeated
-    // orders/demo readbacks stacked whole messages back-to-back in
-    // the schedule — the synthesizer appeared to loop forever and
-    // lag further behind with every call.  Each playRadio call in
-    // the port is one complete message, so flush unconditionally.
-    this.stopRadioQueue();
+    // Queue semantics like the original $8E65 ring: a new message
+    // is appended after the currently speaking one instead of
+    // chopping it (the unconditional flush made consecutive
+    // readbacks — demo traffic, wheel altitude orders — audibly
+    // interrupt/overlap each other).  An explicit leading $80 stop
+    // still interrupts immediately, and a backlog beyond ~12 s is
+    // flushed so input spam cannot lag the synth minutes behind.
     const now = this.ctx.currentTime;
-    let t = now + 0.02;
+    const explicitStop = codes[0] === 128;
+    if (explicitStop || this.radioEndAt - now > 12) this.stopRadioQueue();
+    let t = Math.max(now + 0.02, this.radioEndAt + 0.02);
     for (const code of codes) {
       if (code === 128) { this.stopRadioQueue(); t = this.ctx.currentTime + 0.02; continue; }
       if (code === 129) { this.radioVoice = 0; continue; }
@@ -246,6 +284,7 @@ class SidVoice {
       this.radioSrcs.push(src);
       t += buf.duration + 0.035;
     }
+    this.radioEndAt = t;
   }
 
   move(): void { if (this.uiEnabled) this.tone(990, 0, 35, { vol: 0.32 }); }
@@ -255,23 +294,17 @@ class SidVoice {
   // ($4211 builder): squelch, voice $82, "this is" (16), callsign
   // United (10) + digits 1-0-1, "emergency" (17).
   radio(): void { this.playRadio([255, 130, 16, 10, 1, 0, 1, 17, 254]); }
-  land(): void { if (!this.gameEnabled) return; this.tone(784, 0, 80, { vol: 0.4 }); this.tone(1175, 70, 140, { vol: 0.4 }); }
-  crash(): void { if (!this.gameEnabled) return; this.noise(0, 380, 0.8); this.tone(300, 0, 380, { vol: 0.4, slideTo: 42 }); }
-  conflict(): void { if (!this.gameEnabled) return; this.tone(1560, 0, 60, { vol: 0.35 }); this.tone(1560, 90, 60, { vol: 0.35 }); }
-  fanfare(fired: boolean): void {
-    if (!this.gameEnabled) return;
-    if (fired) {
-      this.tone(392, 0, 140, { vol: 0.4 });
-      this.tone(330, 130, 140, { vol: 0.4 });
-      this.tone(262, 260, 260, { vol: 0.4 });
-    } else {
-      this.tone(523, 0, 100, { vol: 0.4 });
-      this.tone(659, 90, 100, { vol: 0.4 });
-      this.tone(784, 180, 100, { vol: 0.4 });
-      this.tone(1047, 270, 220, { vol: 0.42 });
-    }
-  }
-  demoStart(): void { if (!this.uiEnabled) return; this.tone(880, 0, 70, { vol: 0.38 }); this.tone(880, 90, 70, { vol: 0.38 }); }
+  // The original has NO melodic jingles: touchdown = CLEAR->LAND
+  // speech only, evaluation = silent BASIC screen, demo start = the
+  // first spoken message.  The port previously played invented
+  // square-wave chimes/arpeggios over the speech (user: artificial,
+  // overlapping) — removed; only short voice-2-style ticks and the
+  // crash noise burst remain.
+  land(): void { /* speech only */ }
+  crash(): void { if (!this.gameEnabled) return; this.noise(0, 300, 0.55); }
+  conflict(): void { if (!this.gameEnabled) return; this.tone(1900, 0, 45, { vol: 0.22 }); }
+  fanfare(_fired: boolean): void { /* silent evaluation screen */ }
+  demoStart(): void { /* first demo radio message speaks for itself */ }
 }
 
 export const sid = new SidVoice();

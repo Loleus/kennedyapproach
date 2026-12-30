@@ -396,3 +396,22 @@ użytkownika i ponownym odczycie W/BASIC:
    opóźniał pierwszy lot o pełny interwał generatora (ATL S1: 64
    ticków ~= 74 s czasu rzeczywistego). Batch startowy dotyczy obu
    trybów; GEN_LIST jedzie dalej co genTickS od +genTickS.
+
+### Audio: kolejka mowy, stop przy końcu zmiany, bez wymyślonych tonów (2026-12-28)
+
+Zgłoszenie: syntezy się nakładają, dodatkowe dźwięki SID są
+sztuczne, po skończonej karierze synteza gra dalej. Przyczyny:
+(a) playRadio flush-ował poprzednią wiadomość przy każdym nowym
+readbacku (demo/wheel) — fragmenty się ucięły i nakładały;
+(b) tony portu (land chime, fanfare, crash slide, conflict beepy)
+to osobne oscylatory nieobecne w radioSrcs — grały ponad mowę;
+(c) endShift/exitDemo nigdy nie wołały sid.clear(), więc źródła
+zaplanowane sekundy do przodu grały nad ekranem oceny.
+Fix: kolejka jak ring $8E65 (append po końcu bieżącej, $80 na
+początku = natychmiastowy stop, flush przy backlogu >12 s);
+clear() zatrzymuje też tony/oscy (toneSrcs) i jest wołane w
+endShift/exitDemo/enterMenu/startShift; melodyjne tony usunięte
+(oryginał: tylko mowa + squelch $FF + ticki voice-2), tone()
+generuje wąski impuls (PW ~6%) zamiast 50% square. Zweryfikowane
+fałszywym AudioContext: append bez uciania, stop/$80 i clear
+zatrzymują wszystkie źródła.
