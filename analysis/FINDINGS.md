@@ -1371,3 +1371,34 @@ $C544 speech init) so the blips are silent in emulation; the T
 fire beep ($849A, $D401=$3B = 28.4 kHz) is ultrasonic.  The pops
 heard at transmissions were our noise-chunk boundaries (now
 removed).  No invented sounds added.
+
+## Audio correction 9 — end-of-radio bang, tower pitch, UI silence proof
+
+Reported: radio ends with a "shot"; tower voice now too high;
+no UI sound effects.
+
+Bang at transmission end/stop: stopRadioQueue hard-stopped
+sources mid-waveform (every message head $80, clear() at shift
+end) and the $FE env cut was 128 samples.  Now all radio
+sources route through a fade gate (12 ms down / restore before
+the next message's first phrase), env ramps are 640 samples
+(~13 ms), noise tail fade 15 ms.  check_radio asserts the gate
+fade + restore.
+
+Tower pitch: fine tempo search (k step 0.004) shows the engine
+align tempo was already right (k 0.95-1.06, envelope corr
+0.85-0.92) — the perceived height is carrier buzz (~488 Hz
+demo render) vs DAC-direct game capture (~450 Hz, previously
+approved).  Both voices now play essData captures; the WebSID
+engine stays in the repo behind USE_ENGINE_TOWER=false for
+audition.  (In correction 7 the tower was still on captures
+during the audition because the both-voice preload had not
+finished — that is why only the pilot was flagged then.)
+
+UI sounds: verified absent in the original.  T fire beep $849A
+writes $D401=$3B, AD/SR, then $D406=0 — gate off; pulse width
+$D402/$D403 never written anywhere (zeroed at $C544), so the
+beep and the W snippets ($33BC/$394D/$448A, PW=0) are silent in
+emulation.  No other SID writes exist on UI paths in T/W/K.
+Original UI = ESS speech + $33BC new-plane squelch only.  The
+port reproduces that; no invented UI sounds added.

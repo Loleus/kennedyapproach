@@ -63,11 +63,20 @@ const PROFILE_TONE: Record<SidProfile, { freq: number; q: number; trim: number }
   '8580': { freq: 7600, q: 0.5, trim: 1.06 },
 };
 
+// Engine renders are DEMO-body renders: the demo pilot ($82)
+// spectrum is proven wrong vs the game (correction 8) and the
+// demo tower carrier pitch is likewise rejected by ear against
+// the game captures (correction 9).  Playback therefore uses
+// the essData game captures for both voices.  Set true to
+// audition the WebSID tower renders again (pilot stays nibble).
+const USE_ENGINE_TOWER = false;
+
 class SidVoice {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private filter: BiquadFilterNode | null = null;
   private trimGain: GainNode | null = null;
+  private radioGate: GainNode | null = null; // fades radio stops ($80/clear)
   profile: SidProfile = '6581-r2';
   muted = false;
   volume = 1;
@@ -87,10 +96,12 @@ class SidVoice {
       this.filter.type = 'lowpass';
       this.trimGain = this.ctx.createGain();
       this.applyProfile();
+      this.radioGate = this.ctx.createGain();
+      this.radioGate.connect(this.master);
       this.master.connect(this.filter);
       this.filter.connect(this.trimGain);
       this.trimGain.connect(this.ctx.destination);
-      sidEngineInit(this.ctx.sampleRate); // author's WebSID core (wozzle-c64), async
+      if (USE_ENGINE_TOWER) sidEngineInit(this.ctx.sampleRate); // author's WebSID core (wozzle-c64), async
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
@@ -150,7 +161,7 @@ class SidVoice {
     if (this.phraseBufs[voice][idx]) return this.phraseBufs[voice][idx];
     // Preferred: true 6581 render via the author's WebSID core
     // (wozzle-c64), time-aligned to the essData tick stream.
-    const eng = voice === 0 ? sidEngineRenderPhrase(idx, voice, this.ctx.sampleRate) : null;
+    const eng = USE_ENGINE_TOWER && voice === 0 ? sidEngineRenderPhrase(idx, voice, this.ctx.sampleRate) : null;
     if (eng) {
       const eb = this.ctx.createBuffer(1, eng.length, this.ctx.sampleRate);
       const ed = eb.getChannelData(0);
@@ -188,10 +199,22 @@ class SidVoice {
   private stopRadioQueue(): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    // Fade the gate before stopping: a hard stop mid-waveform
+    // bangs (the $80 flush at every message head, clear() at
+    // shift end).  Gate restores for the next message, whose
+    // first phrase starts >=20 ms out (a soft squelch opening).
     for (const s of this.radioSrcs) {
-      try { s.stop(t); } catch { /* already ended */ }
+      try { s.stop(t + 0.03); } catch { /* already ended */ }
     }
     this.radioSrcs = [];
+    if (this.radioGate) {
+      const g = this.radioGate.gain;
+      if (g.cancelScheduledValues) g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(0.0001, g.value), t);
+      g.linearRampToValueAtTime(0, t + 0.012);
+      g.setValueAtTime(0, t + 0.03);
+      g.linearRampToValueAtTime(1, t + 0.055);
+    }
     this.radioEndAt = t;
   }
 
@@ -289,7 +312,7 @@ class SidVoice {
       if (sp.buf) {
         const src = this.ctx.createBufferSource();
         src.buffer = sp.buf;
-        src.connect(this.master);
+        src.connect(this.radioGate ?? this.master);
         src.start(at);
         this.radioSrcs.push(src);
         src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
@@ -298,15 +321,15 @@ class SidVoice {
     }
     // Continuous V2 noise buffer (K $FF: ctrl $81 + SR $F0 +
     // freq hi $1C; voice select: SR $80 + freq hi $07; $FE/$80:
-    // ctrl 0).  Env steps are ramped over 128 samples (SID SR
-    // attack is not instantaneous); vol(t) steps stay abrupt,
+    // ctrl 0).  Env steps are ramped over 640 samples so $FF/$FE
+    // transitions do not click; vol(t) steps stay abrupt,
     // as DAC writes do on hardware.
     if (spans.some((sp) => sp.on)) {
       const total = spans.reduce((a, sp) => a + sp.dur, 0);
       const len = Math.max(1, Math.round(total * sr));
       const buf = this.ctx.createBuffer(1, len, sr);
       const out = buf.getChannelData(0);
-      const RAMP = 128;
+      const RAMP = 640; // ~13 ms env steps: no clicks at $FF/$FE
       let pos = 0;
       let prevEnvAmp = 0;
       for (const sp of spans) {
@@ -329,11 +352,11 @@ class SidVoice {
         }
         prevEnvAmp = target;
       }
-      const tf = Math.min(240, len >> 2);
+      const tf = Math.min(720, len >> 2); // 15 ms tail fade
       for (let i = 0; i < tf; i++) out[len - 1 - i] *= i / tf;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.master);
+      src.connect(this.radioGate ?? this.master);
       src.start(tStart);
       this.radioSrcs.push(src);
       src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };

@@ -11,6 +11,9 @@
 // $50 changes the pilot scene flow - dominant ~1408 Hz vs
 // ~500 Hz in the game captures; FINDINGS correction 8), so pilot
 // phrases keep the essData nibble buffers in sid.ts.
+// Correction 9: tower playback also uses the captures (engine
+// tower carrier pitch rejected by ear vs the game); this module
+// preloads only when USE_ENGINE_TOWER is enabled in sid.ts.
 //
 // Kennedy's driver does not restart via the core's
 // selectSubtune (verified: after any render the emu stays
