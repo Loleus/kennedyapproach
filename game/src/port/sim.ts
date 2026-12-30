@@ -11,7 +11,7 @@
 // UI lives in App.tsx (fullscreen C64 screens, no OS windows);
 // this module is pure logic + per-frame bitmap preparation.
 
-import { RADARS, ICON_TABLE, ARROW_TABLE, CURSOR_GLYPH, type RadarAirport } from './assets';
+import { RADARS, ICON_TABLE, ARROW_TABLE, type RadarAirport } from './assets';
 import { BOARD_ROUTES } from './routes';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
@@ -48,23 +48,19 @@ export { RADARS };
 // engine in SVAR 38/39).  The traced 64 s tick at ATL/S1 is
 // exactly 2*INT(160/5), so the generator interval generalizes as
 // 2*V38 clock seconds: denser shifts (higher S/M) tick faster.
-// (The l934 GM-variant DN rescaling needs the $C582 byte, not
-// modeled in this port — DN stays unscaled, as intended.)
+// DN rescaling per BASIC l934-937 (skill/airport condition; the
+// $C582 timing bit is not modeled — see constructor).
 //
 // Hard bound from the record table: $9400-$959F holds 26 records
 // (BASIC l940 initializes slots 0..25 inactive); at most 25
 // aircraft exist at once — the generator waits for a free slot
-// instead of piling up without limit.  GEN_INIT below is the
-// demo-replay starting state only (see constructor).
+// instead of piling up without limit.  Records enter play in
+// slot order on the generator timer (W $2303 creation, BASIC
+// SVAR38): first record on the first tick, then one every
+// 2*INT(160/DN) clock-s.  No pre-seeded starting batch.
 const GEN_TICK_S = 64; // traced ATL/S1 tick (DN=5 -> 2*INT(160/5))
 const MAX_AIRCRAFT = 25;
 type GenFlight = { kind: 'GRD' | 'AIR'; type: 'LIGHT' | 'JET'; entry?: 'EAST' | 'SOUTH' | 'NORTHB' };
-const GEN_INIT: GenFlight[] = [
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'JET', entry: 'EAST' },
-  { kind: 'GRD', type: 'JET' },
-  { kind: 'GRD', type: 'JET' },
-];
 const GEN_LIST: GenFlight[] = [
   { kind: 'GRD', type: 'JET' },
   { kind: 'GRD', type: 'JET' },
@@ -85,21 +81,17 @@ const AIRLINES = ['UN', 'AM', 'DL', 'AF'];
 // board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
 // flight are the entry gate / this airport, never another board's
 // airport.  Planes fly the printed color-7 corridors between them.
-// Pace, measured on the genuine game (vc64core trace ka_clk,
-// skill 1, 596 clock-seconds sampled at native speed): the bar
-// clock ($0400) advances 1 game-second per 58 PAL frames while
-// <=2-3 aircraft are airborne, degrading to ~270 frames at ~5
-// airborne — the engine main loop slows under traffic and races
-// again as it thins (per-aircraft movement/render cost).  One
-// clock second = one engine tick in the port (CLOCK_PER_TICK=1),
-// so the tick period follows the airborne count:
-//   frames/clock-s = 58 * exp(0.68 * max(0, airborne-2.6)), cap 320
-// (fit to the 30-clock-second window medians of the trace).
+// Pace (vc64core trace ka_clk, skill 1): the bar clock advances
+// 1 game-second per 58 PAL frames.  An earlier port revision
+// fitted an exponential slowdown vs airborne count to emulator
+// trace medians — that curve is NOT an original rule (the C64
+// main loop is raster-synchronised; the degradation was host
+// emulator load), and it stretched spawn intervals to minutes
+// of real time.  Tick period is fixed: 58 frames = 58/50 s.
 // TURBO (SPACE held) skips the $8121 gate and ticks every 5 CIA
-// IRQs (latch $852A = 34090 @ 985248 Hz => ~173 ms) regardless of
-// load, as in the original.
-const clockPeriodS = (airborne: number) =>
-  Math.min(320, 58 * Math.exp(0.68 * Math.max(0, airborne - 2.6))) / 50;
+// IRQs (latch $852A = 34090 @ 985248 Hz => ~173 ms), as in the
+// original.
+const CLOCK_PERIOD_S = 58 / 50;
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
@@ -305,13 +297,11 @@ const ARROW_WHITE: number[] = ARROW_TABLE.map((b, i) => {
   for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
   return out;
 });
-// Cursor record (slot 0) glyph, white-remapped the same way.
-const CURSOR_WHITE: number[] = CURSOR_GLYPH.map((b, i) => {
-  if (i % 6 >= 3) return b;
-  let out = 0;
-  for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
-  return out;
-});
+// (No cursor/"VOR" glyph is stamped for HOLD-armed command:
+// M.PRG entry 32 is the slot-0 cursor record's glyph, not a
+// holding marker — the port previously invented that use.  The
+// commanded arrow stays up; the strip text and ESS speech carry
+// the HOLD order, as in the original.)
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -487,30 +477,27 @@ export class KennedyRadar {
     this.colorClean.set(board.colors);
     this.color = new Uint8Array(1024);
     this.regs = { ctrl1: airport.ctrl1, ctrl2: airport.ctrl2, bg: airport.bg, bankBase: airport.bank, screenRel: airport.screenRel, charsetRel: airport.charsetRel };
-    // Initial flight batch: slots 0-3 of the $9400 pool are active
-    // from the first frame in the original (the ka_clk film starts
-    // with them already on scope: 3 parked departures at the field
-    // + 1 airborne arrival; the player's first timetable entries
-    // activate at shift start too — BASIC l940 only marks the
-    // not-yet-entered slots byte10=$FF).  An earlier port revision
-    // read l940 as "empty start" and delayed the first flight by a
-    // full generator interval (~74 real seconds at ATL S1) — wrong.
-    // The remaining timetable (GEN_LIST) follows on generator ticks.
+    // Pool creation (BASIC l932-940 + W $2303): records enter play
+    // in slot order, one per generator timer expiry
+    // (SVAR38 = INT(160/DN) -> one record per 2*SVAR38 clock-s).
+    // NOTHING is pre-seeded: no invented starting batch.  The first
+    // timetable record is created on the first tick (live ATL RAM
+    // dumps show slot 0 filled within the first seconds of a
+    // shift; later snapshots fill slots progressively), then one
+    // record every genTickS.  BASIC l940 only marks slots
+    // not-yet-entered (byte10=$FF).
     this.genIdx = 0;
-    // BASIC l932/l938: DN = 2*S+M+2, interval = 2*INT(160/DN) clock-s
-    // (S = this shift's skill at this airport, M = airport index 1..5)
-    const mIdx = Math.max(1, RADARS.indexOf(airport) + 1);
-    const dn = 2 * Math.max(1, Math.min(5, skill)) + mIdx + 2;
+    // BASIC l932/l934-938: DN = 2*S+M+2 (S = skill 1..5, M = airport
+    // index 1..5 at $C580); the l934 rescale DN = INT(2*DN/3), min 8,
+    // applies when NOT(S<4 AND (S=1 OR M<>3)) — the original gates
+    // it additionally on the timing byte PEEK($C582)&1, which has
+    // no port equivalent (not modeled).  Interval = 2*INT(160/DN).
+    const S = Math.max(1, Math.min(5, skill));
+    const M = Math.max(1, RADARS.indexOf(airport) + 1);
+    let dn = 2 * S + M + 2;
+    if (!(S < 4 && (S === 1 || M !== 3))) dn = Math.max(8, Math.floor(2 * dn / 3));
     this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
-    this.nextGenClock = this.clockSec + this.genTickS;
-    // Player shift: the first two pool entries are on scope from
-    // the first frame (one parked departure + one airborne
-    // arrival — "sometimes immediately there are two"); the full
-    // 4-slot batch is the demo film's replay state only.  (Seeding
-    // all 4 into player shifts parked 3 departures nose-to-tail at
-    // the strip — user: far too many planes at the airport.)
-    const initBatch = demo ? GEN_INIT : GEN_INIT.slice(0, 2);
-    for (const f of initBatch) this.spawn(f);
+    this.nextGenClock = this.clockSec; // first record on the first tick
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
@@ -699,22 +686,9 @@ export class KennedyRadar {
     // is b2=2 = 125 ft) — all types enter at 5000 ft
     const ENTRY_ALT: Record<string, number> = { LIGHT: 5000, JET: 5000, CONCORDE: 5000 };
     const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 0;
-    // Demo attract ONLY: stack arrivals on free 1000 ft layers so
-    // the autopilot's traffic never shares an altitude in the hold.
-    // This is part of the demo-autopilot stand-in for the traced
-    // replay film (U.PRG): the film's recorded inputs space the
-    // traffic, the port autopilot cannot — layers keep the attract
-    // mode from being a midair crashfest.  Player shifts never see
-    // this (arrivals keep cmdAlt null at the 5000 ft entry).
-    let arrCmdAlt: number | null = null;
-    if (this.demo && destIsAirport) {
-      for (const L of [0, 1, 2, -1, -2, 3]) {
-        const layer = spawnAlt + 1000 * L;
-        if (layer < 3000 || layer > 8000) continue;
-        if (!this.aircraft.some(b => b.destIsAirport && Math.abs((b.cmdAlt ?? b.alt) - layer) < 500)) { arrCmdAlt = layer; break; }
-      }
-      if (arrCmdAlt === null) arrCmdAlt = spawnAlt;
-    }
+    // Arrivals enter with no altitude order (cmdAlt null) at the
+    // 5000 ft entry, in demo and player shifts alike — the port
+    // previously stacked demo arrivals on invented 1000 ft layers.
     const csNum = String(100 + ((this.rng() * 900) | 0));
     const cs = type === 'LIGHT' ? 'N' + csNum
       : AIRLINES[(this.rng() * AIRLINES.length) | 0] + csNum;
@@ -728,15 +702,14 @@ export class KennedyRadar {
       alt: spawnAlt,
       // parked departures await clearance (cmdAlt stays null until
       // the player/demo orders a climb — then the TAKEOFF roll runs)
-      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: destIsAirport ? arrCmdAlt : null, cmdTurnDir: 0,
+      type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null, cmdTurnDir: 0,
       state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
       mode: 'ROUTE', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
       // Timetable arrivals sit at the entry gate for ~38 clock-s
       // before their first movement (ka_clk trace: slots 6,7,8,9,11
       // all stationary at spawn for the first ~30+ clock-s, then
-      // cruising at 0.5 b-units/s; the initial batch created by the
-      // loader is already moving at shift start).
+      // cruising at 0.5 b-units/s).
       enterT: !spec && destIsAirport ? 38 : 0,
     });
     if (!spec) this.genIdx++;
@@ -869,8 +842,7 @@ export class KennedyRadar {
     this.tickAcc += dt;
     // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
     // at normal game pace in the port)
-    const airb = this.aircraft.reduce((n, a) => n + (a.alt > 0 && a.state !== 'DONE' ? 1 : 0), 0);
-    const period = this.turbo ? TURBO_TICK_S : clockPeriodS(airb);
+    const period = this.turbo ? TURBO_TICK_S : CLOCK_PERIOD_S;
     while (this.tickAcc >= period) {
       this.tickAcc -= period;
       this.stepTick();
@@ -940,7 +912,7 @@ export class KennedyRadar {
     this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
-    if (this.clockSec >= this.nextGenClock && this.spawn()) this.nextGenClock += this.genTickS;
+    if (this.clockSec >= this.nextGenClock && this.spawn()) this.nextGenClock = this.clockSec + this.genTickS;
     const ap = this.airport.airport;
     this.integrateStick();
 
@@ -1042,11 +1014,11 @@ export class KennedyRadar {
           a.cmdHd = (Math.atan2(cx - gx, -(cy - gy)) * 180 / Math.PI + 360) % 360;
         }
         // demo radio traffic (the film's attract mode is full of it):
-        // acknowledge each >=45° corridor turn, throttled to 45 s so
-        // the attract mode is one calm voice, not a stream of acks
+        // acknowledge each >=45° corridor turn; the ESS queue
+        // (K $8E65 ring) speaks them one at a time, in order
         if (this.demo && a.mode === 'ROUTE' && a.cmdHd !== null) {
           const dd = Math.abs(((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180);
-          if (dd >= 45 && this.clockSec - this.lastDemoMsg >= 45) {
+          if (dd >= 45) {
             this.lastDemoMsg = this.clockSec;
             this.ack(a);
           }
@@ -1511,13 +1483,7 @@ export class KennedyRadar {
       const trimVis = trimOfAlt(visAlt);
       const zB7g = commanding ? Math.round(a.y) - trimVis - 5 : zB7;
       if (a.slot !== 0) {
-        if (commanding && this.holdArmed) {
-          // HOLD entry armed (accumulated sideways deflection hit
-          // the threshold): the engine stamps the cursor-record
-          // glyph (M.PRG entry 32, the slot-0 blit's only glyph)
-          // instead of the arrow.
-          this.stampIcon(CURSOR_WHITE, 0, zB5, zB7g, 7, 3);
-        } else if (commanding) {
+        if (commanding) {
           const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
           // ARROW_WHITE remaps the solid 11 pairs to 10 so the
           // arrow renders white (screen-code color 1) like the

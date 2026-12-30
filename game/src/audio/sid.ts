@@ -115,7 +115,7 @@ class SidVoice {
   private phraseBufs: (AudioBuffer | null)[][] | null = null;
   private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
   private radioSrcs: AudioBufferSourceNode[] = [];
-  private lastRadioAt = -1; // ctx time of the last accepted message (debounce)
+  private radioEndAt = 0; // ctx time the queued speech drains at (K $8E65 ring)
 
   private phraseBuffer(idx: number, voice: number): AudioBuffer | null {
     if (!this.ctx) return null;
@@ -154,6 +154,7 @@ class SidVoice {
       try { s.stop(t); } catch { /* already ended */ }
     }
     this.radioSrcs = [];
+    this.radioEndAt = t;
   }
 
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
@@ -164,16 +165,16 @@ class SidVoice {
     if (!this.radioEnabled || this.muted) return;
     this.ensure();
     if (!this.ctx || !this.master) return;
-    // ONE voice at a time: a new message interrupts the previous
-    // one ($80 stop semantics of the original builders), so speech
-    // can never stack up or play several voices at once.  A 200 ms
-    // debounce drops same-tick double acks (demo autopilot + player
-    // order in the same frame) instead of chopping syllables.
+    // Original K.PRG speech queue ($8E65 ring, $8EA5 enqueue /
+    // $8EE0 dequeue): messages are appended and spoken strictly
+    // one phrase after another — a single voice, never chopped
+    // and never overlapping.  If the backlog passes ~10 s the
+    // new message is dropped rather than spoken minutes late
+    // (the ring is finite in the original too).  A $80 code in
+    // the stream stops everything queued, as in the builders.
     const now = this.ctx.currentTime;
-    if (now - this.lastRadioAt < 0.2 && codes[0] !== 128) return;
-    this.lastRadioAt = now;
-    this.stopRadioQueue();
-    let t = now + 0.02;
+    if (this.radioEndAt - now > 10 && codes[0] !== 128) return;
+    let t = Math.max(now + 0.02, this.radioEndAt + 0.02);
     for (const code of codes) {
       if (code === 128) { this.stopRadioQueue(); t = this.ctx.currentTime + 0.02; continue; }
       if (code === 129) { this.radioVoice = 0; continue; }
@@ -192,6 +193,7 @@ class SidVoice {
         src.connect(g).connect(this.master);
         src.start(t);
         this.radioSrcs.push(src);
+        src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
         t += 0.09;
         continue;
       }
@@ -206,8 +208,10 @@ class SidVoice {
       src.connect(this.master);
       src.start(t);
       this.radioSrcs.push(src);
+      src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
       t += buf.duration + 0.035;
     }
+    this.radioEndAt = t;
   }
 
   // NO invented sounds at all (explicit user requirement): UI
