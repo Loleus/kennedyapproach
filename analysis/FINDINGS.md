@@ -237,3 +237,35 @@ Gramatyka strumienia (zweryfikowana bajt-w-bajt na sprzęcie):
   canvas C64 w tle (tytuł z samolotem / radar), menu i HUD jako
   przeciągalne okna React; pełna obsługa myszą, **bez kodów dostępów
   i bez pisania**. Kody dostępów 1-16 zostają tylko jako fakt historyczny.
+
+## Styl menu web — źródła (2026-12-28)
+
+Menu portu przeglądarkowego przepisane na faktyczne klasy z dwóch
+siostrzanych projektów autora (pobrane z GitHub, nie z pamięci):
+
+- **Wozzle** (`Loleus/wozzle-c64` — `src/index.css`, `TitleOverlay.tsx`,
+  `SettingsModal.tsx`, `C64BitmapText.tsx`): panel modala
+  `rounded-xl border-2 border-[#706deb] bg-[#0b1021] p-4/6 max-w-lg
+  max-h-[90dvh]` + `.options-scrollbar` (thumb `#2e2c9b`, track
+  `#0b1021`); sekcje `rounded-lg border-slate-800 bg-[#060a14] p-2.5`;
+  przyciski główne `border-slate-700 bg-[#050811] hover:bg-[#172c38]
+  active:scale-[0.98]`; przyciski drugorzędne `border-[#426c72]
+  bg-[#101e2a]`; zaznaczenie `border-[#edf171] bg-[#2e2c9b]`; mały
+  przycisk jak CLOSE: `border-slate-700 bg-slate-800`; checkboxy
+  `accent-[#706deb]`; tło strony `#05070d`; font `.font-pixel`
+  (ui-monospace, 800, ls .08em); palety bitmap C64: teal
+  `#245052/#83bfbd/#a2d0ce`, silver `#343e50/#b2bdce/#c5cedc`,
+  muted `#293140/#788398/#919caf`.
+- **Locomotion PWA** (`Loleus/locomotionpwa`, zbudowany CSS
+  `assets/index-Bifh2hv_.css`): zmienne `--bg:#6d1703 --panel:#d6d3c1
+  --panel2:#e79041 --ink:#6d1703 --dim:#373737 --accent:#c65a11
+  --good:#51cd18`, font Chelsea Market; klasy `.wcard`
+  (bg `#23594fc7`, radius 23px, max-w 520px), `.wbtn` (bg `#bbb`,
+  hover `#e79041`), `.wopt` (wiersz opcji, `.sel` = bg panel2),
+  `.toggle button.on`, `.wselBtn`, `.sidepanel` (krem 210px).
+
+Kennedy (rekonstrukcja C64 jak Wozzle) używa systemu Wozzle 1:1
+w `game/src/App.css`; tokeny Locomotion PWA zostają odnotowane
+powyżej jako źródło alternatywne. Jedno okienko menu przed grą
+(skill + lotniska + Demo/Replay + widoki Audio/Graphics w tym
+samym panelu), natywne przyciski DOM, bez przeciągania.

@@ -7,26 +7,24 @@ jest portem zwalidowanej semantyki z `tools/render_live_frame.py`
 (wszystkie ekrany i radary renderują się piksel-w-piksel jak w VC64 —
 zweryfikowane 0 różnic, także ekran tytułowy z odrzutowcem).
 
-## Interfejs (styl Locomotion, jeden ekran)
+## Interfejs (natywne menu React, jeden ekran, styl Wozzle)
 
-Ekran gry (canvas C64) wypełnia tło; wszystko pozostałe to przeciągalne
-okna React unoszące się nad nim. Główny ekran to oryginalny tytuł z HUGE
-odrzutowcem (bitmapa `V.PRG` + screen/color RAM złapane z żywego VC64 —
-dump `ka_hunt3` nr 99). Cała gra jest obsługiwana myszą: **zero kodów
-dostępów, zero pisania na klawiaturze**.
+Canvas C64 w tle (tytuł z samolotem / radar); przed grą **jedno**
+statyczne okienko menu React z natywnymi przyciskami DOM: skill
+1–5, lista lotnisk (klik = start zmiany od razu), Demo flight,
+Replay from disk oraz widoki **Audio** i **Graphics** w tym samym
+panelu. Style przepisane 1:1 z `Loleus/wozzle-c64` (panel
+`border-[#706deb] bg-[#0b1021]`, sekcje `#060a14`, przyciski
+`#050811`/`#101e2a`, zaznaczenie `#edf171/#2e2c9b`, checkboxy
+`accent-[#706deb]`) — patrz `src/App.css` i FINDINGS.md.
+Bez przeciąganych okien, bez ekranów rastrowych jako menu.
 
-Przepływ: START → OPTIONS (skill 1–5, klik) → JOB OFFERS (klik karty
-lotniska = start zmiany od razu) → radar → EVALUATION (koniec zmiany).
+## Sterowanie (radar)
 
-## Sterowanie (radar, tylko mysz)
-
-- Klik samolotu na radarze (albo jego wiersza w oknie TRAFFIC) — wybór
-- Okno CONTROL: przyciski kursu (◀15°/15°▶ oraz 0°…315°), wysokości
-  (−500/+500, presety 1k–4k), `LAND` (prowadzi na lotnisko po profilu
-  podejścia), `EXIT SECTOR`
-- Okno STATUS: lotnisko, zegar, komunikaty radiowe, lądowania/katastrofy
-- Pasek narzędzi na dole (jak w Locomotion): przełączanie okien, pauza,
-  koniec zmiany; DEMO — autopilot lata zamiast Ciebie
+- Przeciągnięcie na samolocie = joystick (lewo/prawo skręt,
+  góra/dół wysokość), kółko = wysokość, TAB = następny samolot,
+  ENTER = LAND, H = HOLD, SPACE = turbo, F1 = pauza, ESC = koniec
+  zmiany; w stopce natywne przyciski Pause / End shift.
 
 Zasady: sprowadź samolot do pasa lotniska na wysokości ≤1000 ft wzdłuż osi
 pasa — wtedy sam się wyrówna i wyląduje. Konflikty <13 px przy różnicy
@@ -42,8 +40,8 @@ npm run build   # produkcja do dist/
 ```
 
 ## Struktura
-- `src/App.tsx` — shell Locomotion: canvas + przeciągalne okna React
-  (Welcome/Options/Job Offers/Traffic/Control/Status/Evaluation)
+- `src/App.tsx` — jedno natywne menu React (skill/lotniska/Audio/Graphics)
+  + radar na canvasie + panel EVALUATION
 - `src/port/sim.ts` — symulacja radaru (przepisane funkcje silnika:
   ruch samolotów, autopilot demo, lądowania, konflikty, statystyki)
 - `src/port/vic.ts` — renderer VIC-II (tekst/ECM/multicolor/bitmapa/sprite'y)

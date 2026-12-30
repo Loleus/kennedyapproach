@@ -1,16 +1,18 @@
-// Kennedy Approach — ONE plain native React menu panel before
+// Kennedy Approach — ONE native React menu panel before
 // playing: skill level + airport offers + Demo flight / Replay
 // from disk, plus Audio and Graphics views inside the same
-// panel (sound on/off and volume; fullscreen, smooth scaling,
-// scanlines — persisted in localStorage).  Everything is a real
-// DOM button (the session's ground rule: everything chosen from
-// the native web menu in React/JavaScript).  No sequential
-// panels, no draggable windows, no raster-text menu screens,
-// no frames or decorative colours — plain text rows on a flat
-// panel, like the classic Tycoon-era options screens.
+// panel (sound checkbox + volume; fullscreen / smooth scaling /
+// scanlines checkboxes — persisted in localStorage).  Everything
+// is a real DOM button (the session's ground rule: everything
+// chosen from the native web menu in React/JavaScript).  No
+// sequential panels, no draggable windows, no raster menu
+// screens.  Panel/button/section styling is copied token-for-
+// token from the real Wozzle reconstruction (Loleus/wozzle-c64:
+// SettingsModal + TitleOverlay + index.css) — see App.css;
+// the earlier "plain grey" styling was invented and wrong.
 // The canvas shows the title picture behind the menu and the
 // radar during a shift; EVALUATION after the shift uses the
-// same plain panel.  Keyboard shortcuts mirror the buttons.
+// same panel.  Keyboard shortcuts mirror the buttons.
 //
 // Career logic is 6.PRG BASIC (l20 RK=1 per run; l100-160 options;
 // l500-549 offers; l599-622 evaluation/pay; l700-751 eval options):
@@ -567,37 +569,41 @@ export default function App() {
       <div className="ka-overlay">
         {phase === 'menu' && menuView === 'main' && (
           <div className="ka-panel">
-            <h1>Kennedy Approach</h1>
+            <div className="ka-head"><h1>KENNEDY APPROACH</h1></div>
 
-            <p className="ka-label">Skill</p>
-            <div className="ka-skillrow">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={`ka-btn skill ${skillDigit === n ? 'on' : ''}`}
-                  onClick={click(() => pickSkill(n))}
-                >
-                  <span>{SKILL_NAMES[n - 1]}</span>
-                  <small>{SHIFT_HOURS[n - 1]}h</small>
-                </button>
-              ))}
+            <div className="ka-section">
+              <div className="ka-section-title">SKILL</div>
+              <div className="ka-skillrow">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`ka-btn skill ${skillDigit === n ? 'on' : ''}`}
+                    onClick={click(() => pickSkill(n))}
+                  >
+                    <span>{SKILL_NAMES[n - 1]}</span>
+                    <small>{SHIFT_HOURS[n - 1]}h</small>
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <p className="ka-label">Airport</p>
-            <div className="ka-list">
-              {offers.map((o) => (
-                <button
-                  key={o.ap1}
-                  type="button"
-                  className={`ka-btn choice ${offerSel === o.ap1 ? 'on' : ''}`}
-                  onMouseEnter={() => setOfferSel(o.ap1)}
-                  onClick={click(() => startFromMenu(o.ap1))}
-                >
-                  <span className="ka-name">{o.name}</span>
-                  <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {SHIFT_HOURS[o.skill - 1]}h</span>
-                </button>
-              ))}
+            <div className="ka-section">
+              <div className="ka-section-title">AIRPORT</div>
+              <div className="ka-list">
+                {offers.map((o) => (
+                  <button
+                    key={o.ap1}
+                    type="button"
+                    className={`ka-btn choice ${offerSel === o.ap1 ? 'on' : ''}`}
+                    onMouseEnter={() => setOfferSel(o.ap1)}
+                    onClick={click(() => startFromMenu(o.ap1))}
+                  >
+                    <span className="ka-name">{o.name}</span>
+                    <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {SHIFT_HOURS[o.skill - 1]}h</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="ka-links">
@@ -611,71 +617,76 @@ export default function App() {
 
         {phase === 'menu' && menuView === 'audio' && (
           <div className="ka-panel">
-            <h1>Audio</h1>
-            <div className="ka-list">
-              <button type="button" className="ka-btn choice" onClick={click(() => updateSettings({ muted: !settings.muted }))}>
-                <span className="ka-name">Sound</span>
-                <span className="ka-meta">{settings.muted ? 'Off' : 'On'}</span>
-              </button>
+            <div className="ka-head">
+              <h1>AUDIO</h1>
+              <button type="button" className="ka-smallbtn" onClick={click(() => setMenuView('main'))}>BACK</button>
             </div>
-            <div className="ka-settingrow">
-              <span>Volume</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(settings.volume * 100)}
-                onChange={(e) => updateSettings({ volume: parseInt(e.target.value, 10) / 100 })}
-              />
-              <span className="ka-valuetext">{Math.round(settings.volume * 100)}%</span>
-            </div>
-            <div className="ka-links">
-              <button type="button" className="ka-link" onClick={click(() => setMenuView('main'))}>&lt; Back</button>
+            <div className="ka-section">
+              <label className="ka-toggle">
+                <span>Sound</span>
+                <input type="checkbox" checked={!settings.muted}
+                  onChange={(e) => updateSettings({ muted: !e.target.checked })} />
+              </label>
+              <div className="ka-settingrow">
+                <span>Volume</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(settings.volume * 100)}
+                  onChange={(e) => updateSettings({ volume: parseInt(e.target.value, 10) / 100 })}
+                />
+                <span className="ka-valuetext">{Math.round(settings.volume * 100)}%</span>
+              </div>
             </div>
           </div>
         )}
 
         {phase === 'menu' && menuView === 'graphics' && (
           <div className="ka-panel">
-            <h1>Graphics</h1>
-            <div className="ka-list">
-              <button type="button" className="ka-btn choice" onClick={click(toggleFullscreen)}>
-                <span className="ka-name">Fullscreen</span>
-                <span className="ka-meta">{isFs ? 'On' : 'Off'}</span>
-              </button>
-              <button type="button" className="ka-btn choice" onClick={click(() => updateSettings({ smooth: !settings.smooth }))}>
-                <span className="ka-name">Smooth scaling</span>
-                <span className="ka-meta">{settings.smooth ? 'On' : 'Off'}</span>
-              </button>
-              <button type="button" className="ka-btn choice" onClick={click(() => updateSettings({ scanlines: !settings.scanlines }))}>
-                <span className="ka-name">Scanlines</span>
-                <span className="ka-meta">{settings.scanlines ? 'On' : 'Off'}</span>
-              </button>
+            <div className="ka-head">
+              <h1>GRAPHICS</h1>
+              <button type="button" className="ka-smallbtn" onClick={click(() => setMenuView('main'))}>BACK</button>
             </div>
-            <div className="ka-links">
-              <button type="button" className="ka-link" onClick={click(() => setMenuView('main'))}>&lt; Back</button>
+            <div className="ka-section">
+              <label className="ka-toggle">
+                <span>Fullscreen</span>
+                <input type="checkbox" checked={isFs} onChange={() => toggleFullscreen()} />
+              </label>
+              <label className="ka-toggle">
+                <span>Smooth scaling</span>
+                <input type="checkbox" checked={settings.smooth}
+                  onChange={(e) => updateSettings({ smooth: e.target.checked })} />
+              </label>
+              <label className="ka-toggle">
+                <span>Scanlines</span>
+                <input type="checkbox" checked={settings.scanlines}
+                  onChange={(e) => updateSettings({ scanlines: e.target.checked })} />
+              </label>
             </div>
           </div>
         )}
 
         {phase === 'eval' && ev && (
           <div className="ka-panel">
-            <h1>Evaluation</h1>
+            <div className="ka-head"><h1>EVALUATION</h1></div>
             <div className="ka-verdict">{evVerdictText}</div>
             {ev.promotedToRk !== null && (
               <div className="ka-verdict sub">Promoted to GS{gsOfRk(ev.promotedToRk)}</div>
             )}
-            <div className="ka-stats">
-              {ev.crashes > 0 && <div><span>Crashes</span><b>{ev.crashes}</b></div>}
-              {ev.badExits > 0 && <div><span>Bad exits</span><b>{ev.badExits}</b></div>}
-              {ev.emergExits > 0 && <div><span>Exits with emergency</span><b>{ev.emergExits}</b></div>}
-              {ev.conflictMinInt > 0 && <div><span>Conflict minutes</span><b>{ev.conflictMinInt}</b></div>}
-              {ev.delayMinInt > 0 && <div><span>Delay minutes</span><b>{ev.delayMinInt}</b></div>}
-              {ev.completions > 0 && <div><span>Completed flights</span><b>{ev.completions}</b></div>}
-              {ev.emergLandings > 0 && <div><span>Emergency landings</span><b>{ev.emergLandings}</b></div>}
-              {!ev.fired && <div><span>Salary</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
-              {!ev.fired && <div><span>Bonus</span><b>${ev.bonus.toLocaleString()}</b></div>}
-              <div><span>Career total</span><b>${ev.careerTotal.toLocaleString()}</b></div>
+            <div className="ka-section">
+              <div className="ka-stats">
+                {ev.crashes > 0 && <div><span>Crashes</span><b>{ev.crashes}</b></div>}
+                {ev.badExits > 0 && <div><span>Bad exits</span><b>{ev.badExits}</b></div>}
+                {ev.emergExits > 0 && <div><span>Exits with emergency</span><b>{ev.emergExits}</b></div>}
+                {ev.conflictMinInt > 0 && <div><span>Conflict minutes</span><b>{ev.conflictMinInt}</b></div>}
+                {ev.delayMinInt > 0 && <div><span>Delay minutes</span><b>{ev.delayMinInt}</b></div>}
+                {ev.completions > 0 && <div><span>Completed flights</span><b>{ev.completions}</b></div>}
+                {ev.emergLandings > 0 && <div><span>Emergency landings</span><b>{ev.emergLandings}</b></div>}
+                {!ev.fired && <div><span>Salary</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
+                {!ev.fired && <div><span>Bonus</span><b>${ev.bonus.toLocaleString()}</b></div>}
+                <div><span>Career total</span><b>${ev.careerTotal.toLocaleString()}</b></div>
+              </div>
             </div>
             <div className="ka-list">
               <button type="button" className={`ka-btn choice ${evalSel === 1 ? 'on' : ''}`}
