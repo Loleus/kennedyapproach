@@ -508,3 +508,12 @@ Tests: build OK; diag_original_generator ALL PASS (142; expectations updated to 
 - **Callsign speech** ($2F81/$42E8): speak $80,$81; SVAR0=idx; speak($964C[idx]+10) airline phrase, speak($9666[idx]) (raw RNG byte), speak($9680[idx]) (idx mod 10), speak($969A[idx]) (idx/10-ish); then heading/hold fragments via $9634/$963C/$9644 tables indexed by ($962F + signum(SVAR$18)). Port phrase structure already matches; RNG consumption differs (documented).
 
 No code change this round: port dynamics (speeds, turn quantization, straight flight, hold, burst+DN pacing) already match the traced behavior; remaining stand-ins (RP pacing internals, $97FD field, $FB seed, departure dest gate) stay documented.
+
+## 2026-12-28 (later still): record countdown $8127, SVAR$72 dwell timer, $2EE2 param writes
+
+- **$8127 = serve countdown pointer** (scratch byte in the $81xx fragment page): $2B89 slot0 test loads slot0 via emit tag $16/$1D; $2DEC advances SVAR$0E by $10 (next pool slot) under $8AD8 tag $0B/$16 loop; $2E13 (no-selection pass, SVAR$10<-1) loads record $8127, decrements it ($89EE), stores back; while $8127>0 -> $30B7 store+blit+next; at 0 -> $2E48: if SVAR$72!=0 and SVAR$12>SVAR$64 -> $41F3, else $2E6F handling (SVAR$74/SVAR$12 states, $434C).
+- **SVAR$72 = per-record dwell/countdown**: set at activation ($40B3: 60, $40C6: 240 when SVAR$68>9); decremented once per serve visit in the $37FB branch (only when SVAR$0C&$0E==0, i.e. budget/slot nibble clear); at <33 with (SVAR$72&7)==0 it polls $41F3; at 0 it clears SVAR$6E (commanded heading) and increments SVAR$1C ($3837-$3863). The serve-visit period (frames per visit) is not yet pinned down, so the port does NOT model a spawn dwell from this — adding one would be invention; recorded as pending.
+- **$2EE2 block** writes indexed bytes via $8909 (SVAR$34 = output counter): SVAR$0C-sign&$E0 + SVAR$0A, SVAR$0C again, (SVAR$6C<<4)+SVAR$10, (SVAR$6E<<1)&$E0, SVAR$70+8 — accumulating a per-record parameter stream (likely the $0400-page arrays' source values). Exact destination page/stride not yet traced; port movement remains the dump-validated model (0.5 b-units/clock-s, 45deg per 8 b-units).
+- $41F3 is a blit/voice refresh gate (SVAR$36/SVAR$3C tests, then $902D + SID voice2 setup at $4211), not creation.
+
+No code change: dwell unit unpinned (would be invented), movement dynamics already dump-validated. Tests unchanged (ALL PASS from previous round).
