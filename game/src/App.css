@@ -48,7 +48,7 @@
 }
 
 .app {
-  --bg: #6d1703;
+  --bg: #000000; /* frame/letterbox: black (loco --bg is #6d1703 burgundy) */
   --panel: #d6d3c1;
   --panel2: #e79041;
   --ink: #6d1703;
@@ -308,3 +308,40 @@
 }
 .ka-footer .wbtn { font-size: 12.5px; letter-spacing: 0.05em; padding: 2px 6px; }
 .ka-state { display: flex; align-items: center; gap: 6px; }
+
+/* language switcher — loco 04-menu.css (verbatim rules) */
+.languageSwitcher {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(6px, env(safe-area-inset-left));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.languageFlag {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, .22), 0 4px 6px -4px rgba(0, 0, 0, .2);
+  cursor: pointer;
+  transition: transform .3s ease;
+}
+.languageFlag:hover { transform: scale(1.1); }
+.languageFlag:active { transform: scale(.95); }
+@media (min-width: 640px) {
+  .languageSwitcher { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); gap: 8px; }
+  .languageFlag { width: 40px; height: 40px; }
+}
+@media (max-height: 500px) {
+  .languageSwitcher { gap: 6px; }
+  .languageFlag { width: 28px; height: 28px; }
+}

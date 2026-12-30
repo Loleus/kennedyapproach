@@ -40,6 +40,7 @@ import {
   type CrtColorMode, type CrtPalette, type SidProfile,
 } from './port/crt';
 import { sid } from './audio/sid';
+import { translate, chooseLanguage, type Language } from './i18n';
 import './App.css';
 
 type Phase = 'menu' | 'radar' | 'eval';
@@ -60,6 +61,7 @@ interface Settings {
   crtEnabled: boolean; crtAntialiasing: boolean; crtRasterWidth: number; crtIntensity: number;
   crtColorMode: CrtColorMode; crtPalette: CrtPalette;
   sidProfile: SidProfile;
+  language: Language;
 }
 const SETTINGS_KEY = 'kennedy-approach-settings';
 const DEFAULT_SETTINGS: Settings = {
@@ -68,6 +70,7 @@ const DEFAULT_SETTINGS: Settings = {
   crtEnabled: true, crtAntialiasing: false, crtRasterWidth: 1.4, crtIntensity: 0.75,
   crtColorMode: 'color', crtPalette: 'current',
   sidProfile: '6581-r2',
+  language: 'pl',
 };
 
 function loadSettings(): Settings {
@@ -92,6 +95,7 @@ function loadSettings(): Settings {
         ? j.crtPalette : DEFAULT_SETTINGS.crtPalette,
       sidProfile: SID_PROFILE_OPTIONS.some((o) => o.id === j.sidProfile)
         ? (j.sidProfile as SidProfile) : DEFAULT_SETTINGS.sidProfile,
+      language: j.language === 'en' ? 'en' : 'pl',
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -117,16 +121,72 @@ function buildTitleFrame(): { mem: Uint8Array; color: Uint8Array; regs: VicRegs 
   };
 }
 
+// Language switcher copied from Locomotion (components/
+// LanguageSwitcher.tsx): circular inline SVG flags, clicked flag
+// toggles via chooseLanguage, active flag rendered grayscale.
+function FlagPL() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style={{ width: '100%', height: '100%', display: 'block' }}>
+      <mask id="pl-c"><circle cx="256" cy="256" r="256" fill="#fff" /></mask>
+      <g mask="url(#pl-c)">
+        <path fill="#eee" d="M0 0h512v256H0z" />
+        <path fill="#d80027" d="M0 256h512v256H0z" />
+      </g>
+    </svg>
+  );
+}
+
+function FlagGB() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style={{ width: '100%', height: '100%', display: 'block' }}>
+      <mask id="gb-c"><circle cx="256" cy="256" r="256" fill="#fff" /></mask>
+      <g mask="url(#gb-c)">
+        <path fill="#eee" d="m0 0 8 22-8 23v23l32 54-32 54v32l32 48-32 48v32l32 54-32 54v68l22-8 23 8h23l54-32 54 32h32l48-32 48 32h32l54-32 54 32h68l-8-22 8-23v-23l-32-54 32-54v-32l-32-48 32-48v-32l-32-54 32-54V0l-22 8-23-8h-23l-54 32-54-32h-32l-48 32-48-32h-32l-54 32L68 0H0z" />
+        <path fill="#0052b4" d="M336 0v108L444 0Zm176 68L404 176h108zM0 176h108L0 68ZM68 0l108 108V0Zm108 512V404L68 512ZM0 444l108-108H0Zm512-108H404l108 108Zm-68 176L336 404v108z" />
+        <path fill="#d80027" d="M0 0v45l131 131h45L0 0zm208 0v208H0v96h208v208h96V304h208v-96H304V0h-96zm259 0L336 131v45L512 0h-45zM176 336 0 512h45l131-131v-45zm160 0 176 176v-45L381 336h-45z" />
+      </g>
+    </svg>
+  );
+}
+
+const FLAGS = [
+  { language: 'pl' as const, label: 'Polski', Flag: FlagPL },
+  { language: 'en' as const, label: 'English', Flag: FlagGB },
+];
+
+function LanguageSwitcher({ language, onChange }: {
+  language: Language; onChange: (language: Language) => void;
+}) {
+  return (
+    <nav className="languageSwitcher" aria-label={translate(language, 'Wybór języka')}>
+      {FLAGS.map(({ language: target, label, Flag }) => (
+        <button
+          key={target}
+          type="button"
+          className="languageFlag"
+          aria-label={label}
+          aria-pressed={language === target}
+          title={label}
+          style={{ filter: language === target ? 'grayscale(1)' : 'none' }}
+          onClick={() => onChange(chooseLanguage(language, target))}
+        >
+          <Flag />
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 // Locomotion-style settings row: label + On/Off toggle group (.toggle)
-function ToggleRow({ label, value, onChange }: {
-  label: string; value: boolean; onChange: (v: boolean) => void;
+function ToggleRow({ label, value, onChange, language }: {
+  label: string; value: boolean; onChange: (v: boolean) => void; language: Language;
 }) {
   return (
     <div className="wrow" style={{ padding: '3px 0' }}>
       <span className="ka-rowlabel">{label}</span>
       <div className="toggle">
-        <button type="button" className={`wbtn ${value ? 'on' : ''}`} onClick={() => onChange(true)}>On</button>
-        <button type="button" className={`wbtn ${!value ? 'on' : ''}`} onClick={() => onChange(false)}>Off</button>
+        <button type="button" className={`wbtn ${value ? 'on' : ''}`} onClick={() => onChange(true)}>{translate(language, 'WŁ.')}</button>
+        <button type="button" className={`wbtn ${!value ? 'on' : ''}`} onClick={() => onChange(false)}>{translate(language, 'WYŁ.')}</button>
       </div>
     </div>
   );
@@ -660,13 +720,16 @@ export default function App() {
   }
   void rk;
 
+  const T = (phrase: string) => translate(settings.language, phrase);
+
   const ev = evalData;
   const evNoErrors = !!ev && ev.crashes + ev.badExits + ev.emergExits + ev.conflictMinInt + ev.delayMinInt === 0;
-  const evVerdictText = !ev ? '' : ev.fired ? "You've been fired" :
-    evNoErrors ? 'Congratulations — no errors' : 'Good work';
+  const evVerdictText = !ev ? '' : ev.fired ? T('Zostałeś zwolniony') :
+    evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
     <div className={`app scale-${settings.scale}`} ref={appRef}>
+      <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className="ka-screenwrap">
         <canvas
           ref={canvasRef}
@@ -694,7 +757,7 @@ export default function App() {
           <div className="wcard">
             <h1>KENNEDY APPROACH</h1>
 
-            <div className="wsub">Skill</div>
+            <div className="wsub">{T('Poziom')}</div>
             <div className="toggle">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
@@ -708,7 +771,7 @@ export default function App() {
               ))}
             </div>
 
-            <div className="wsub">Airport</div>
+            <div className="wsub">{T('Lotnisko')}</div>
             <div className="wrows">
               {offers.map((o) => (
                 <button
@@ -725,10 +788,10 @@ export default function App() {
             </div>
 
             <div className="wrow" style={{ marginTop: 8 }}>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => startShift(0, { demo: true }))}>Demo flight</button>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => fileRef.current?.click())}>Replay from disk</button>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => setMenuView('audio'))}>Audio</button>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => setMenuView('graphics'))}>Graphics</button>
+              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => startShift(0, { demo: true }))}>{T('Lot demonstracyjny')}</button>
+              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => fileRef.current?.click())}>{T('Powtórka z dysku')}</button>
+              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => setMenuView('audio'))}>{T('DŹWIĘK')}</button>
+              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => setMenuView('graphics'))}>{T('GRAFIKA')}</button>
             </div>
           </div>
         )}
@@ -738,13 +801,13 @@ export default function App() {
             <div className="whead">
               <h1 style={{ flex: 1 }}>AUDIO</h1>
               <div className="wheadBtns">
-                <button type="button" className="wbtn small" onClick={click(() => setMenuView('main'))}>Back</button>
+                <button type="button" className="wbtn small" onClick={click(() => setMenuView('main'))}>{T('Wstecz')}</button>
               </div>
             </div>
-            <ToggleRow label="Sound" value={!settings.muted}
+            <ToggleRow language={settings.language} label={T('Efekty dźwiękowe')} value={!settings.muted}
               onChange={(v) => updateSettings({ muted: !v })} />
             <div className="ka-sliderrow">
-              <span className="ka-rowlabel">Volume</span>
+              <span className="ka-rowlabel">{T('Głośność')}</span>
               <input
                 type="range"
                 min={0}
@@ -754,11 +817,11 @@ export default function App() {
               />
               <span className="ka-valuetext">{Math.round(settings.volume * 100)}%</span>
             </div>
-            <ToggleRow label="UI sounds" value={settings.uiSounds}
+            <ToggleRow language={settings.language} label={T('Dźwięki interfejsu')} value={settings.uiSounds}
               onChange={(v) => updateSettings({ uiSounds: v })} />
-            <ToggleRow label="Radio sounds" value={settings.radioSounds}
+            <ToggleRow language={settings.language} label={T('Dźwięki radia')} value={settings.radioSounds}
               onChange={(v) => updateSettings({ radioSounds: v })} />
-            <ToggleRow label="Alarm sounds" value={settings.gameSounds}
+            <ToggleRow language={settings.language} label={T('Dźwięki alarmów')} value={settings.gameSounds}
               onChange={(v) => updateSettings({ gameSounds: v })} />
             <div className="wsub">MOS chip</div>
             <div className="wrow" role="group" aria-label="MOS chip model">
@@ -782,7 +845,7 @@ export default function App() {
                   window.setTimeout(() => sid.radio(), 280);
                   window.setTimeout(() => sid.conflict(), 560);
                 })}>
-                Test sounds
+                {T('Test dźwięków')}
               </button>
             </div>
           </div>
@@ -791,19 +854,19 @@ export default function App() {
         {phase === 'menu' && menuView === 'graphics' && (
           <div className="wcard">
             <div className="whead">
-              <h1 style={{ flex: 1 }}>GRAPHICS</h1>
+              <h1 style={{ flex: 1 }}>{T('GRAFIKA')}</h1>
               <div className="wheadBtns">
-                <button type="button" className="wbtn small" onClick={click(() => { setScaleOpen(false); setMenuView('main'); })}>Back</button>
+                <button type="button" className="wbtn small" onClick={click(() => { setScaleOpen(false); setMenuView('main'); })}>{T('Wstecz')}</button>
               </div>
             </div>
-            <ToggleRow label="Fullscreen" value={isFs}
+            <ToggleRow language={settings.language} label={T('Pełny ekran')} value={isFs}
               onChange={(v) => { if (v !== isFs) toggleFullscreen(); }} />
             <div className="wrow" style={{ padding: '3px 0' }}>
-              <span className="ka-rowlabel">Scale</span>
+              <span className="ka-rowlabel">{T('Skala')}</span>
               <div className="wsel">
                 <button type="button" className={`wselBtn ${scaleOpen ? 'open' : ''}`}
                   onClick={click(() => setScaleOpen((o) => !o))}>
-                  <span>{SCALE_OPTIONS.find((o) => o.id === settings.scale)?.label}</span>
+                  <span>{settings.scale === 'fit' ? T('Dopasuj do ekranu') : SCALE_OPTIONS.find((o) => o.id === settings.scale)?.label}</span>
                   <span aria-hidden="true">&#9660;</span>
                 </button>
                 {scaleOpen && (
@@ -822,7 +885,7 @@ export default function App() {
                 )}
               </div>
             </div>
-            <div className="wsub">C64 palette</div>
+            <div className="wsub">{T('C64 PALETTE')}</div>
             <div className="wrow" role="group" aria-label="C64 PALETTE">
               {CRT_PALETTE_OPTIONS.map((o) => (
                 <button
@@ -837,23 +900,23 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <ToggleRow label="CRT raster shader" value={settings.crtEnabled}
+            <ToggleRow language={settings.language} label={T('CRT RASTER SHADER')} value={settings.crtEnabled}
               onChange={(v) => updateSettings({ crtEnabled: v })} />
             {settings.crtEnabled && (
               <>
-                <ToggleRow label="Antialiasing" value={settings.crtAntialiasing}
+                <ToggleRow language={settings.language} label={T('ANTIALIASING')} value={settings.crtAntialiasing}
                   onChange={(v) => updateSettings({ crtAntialiasing: v })} />
                 <div className="ka-sliderrow">
-                  <span className="ka-rowlabel">Raster width <b>{settings.crtRasterWidth.toFixed(1)}×</b></span>
+                  <span className="ka-rowlabel">{T('RASTER WIDTH')} <b>{settings.crtRasterWidth.toFixed(1)}×</b></span>
                   <input type="range" min={0.5} max={2.5} step={0.1} value={settings.crtRasterWidth}
                     onChange={(e) => updateSettings({ crtRasterWidth: Number(e.target.value) })} />
                 </div>
                 <div className="ka-sliderrow">
-                  <span className="ka-rowlabel">CRT intensity <b>{Math.round(settings.crtIntensity * 100)}%</b></span>
+                  <span className="ka-rowlabel">{T('CRT INTENSITY')} <b>{Math.round(settings.crtIntensity * 100)}%</b></span>
                   <input type="range" min={0} max={1} step={0.05} value={settings.crtIntensity}
                     onChange={(e) => updateSettings({ crtIntensity: Number(e.target.value) })} />
                 </div>
-                <div className="wsub">Display color</div>
+                <div className="wsub">{T('DISPLAY COLOR')}</div>
                 <div className="wrow" role="group" aria-label="DISPLAY COLOR">
                   {CRT_COLOR_MODES.map((m) => (
                     <button
@@ -864,7 +927,7 @@ export default function App() {
                       aria-pressed={settings.crtColorMode === m.id}
                       onClick={click(() => updateSettings({ crtColorMode: m.id, ...CRT_PRESETS[m.id] }))}
                     >
-                      {m.label}
+                      {T(m.id === 'bw' ? 'CZARNO-BIAŁY' : m.id === 'mono' ? 'ZIELONY' : 'KOLOR')}
                     </button>
                   ))}
                 </div>
@@ -875,40 +938,40 @@ export default function App() {
 
         {phase === 'eval' && ev && (
           <div className="wcard">
-            <h1>EVALUATION</h1>
+            <h1>{T('Ocena')}</h1>
             <div className="ka-verdict">{evVerdictText}</div>
             {ev.promotedToRk !== null && (
-              <div className="ka-verdict sub">Promoted to GS{gsOfRk(ev.promotedToRk)}</div>
+              <div className="ka-verdict sub">{T('Awans do GS')}{gsOfRk(ev.promotedToRk)}</div>
             )}
             <div className="ka-stats">
-              {ev.crashes > 0 && <div><span>Crashes</span><b>{ev.crashes}</b></div>}
-              {ev.badExits > 0 && <div><span>Bad exits</span><b>{ev.badExits}</b></div>}
-              {ev.emergExits > 0 && <div><span>Exits with emergency</span><b>{ev.emergExits}</b></div>}
-              {ev.conflictMinInt > 0 && <div><span>Conflict minutes</span><b>{ev.conflictMinInt}</b></div>}
-              {ev.delayMinInt > 0 && <div><span>Delay minutes</span><b>{ev.delayMinInt}</b></div>}
-              {ev.completions > 0 && <div><span>Completed flights</span><b>{ev.completions}</b></div>}
-              {ev.emergLandings > 0 && <div><span>Emergency landings</span><b>{ev.emergLandings}</b></div>}
-              {!ev.fired && <div><span>Salary</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
-              {!ev.fired && <div><span>Bonus</span><b>${ev.bonus.toLocaleString()}</b></div>}
-              <div><span>Career total</span><b>${ev.careerTotal.toLocaleString()}</b></div>
+              {ev.crashes > 0 && <div><span>{T('Katastrofy')}</span><b>{ev.crashes}</b></div>}
+              {ev.badExits > 0 && <div><span>{T('Błędne wyjścia')}</span><b>{ev.badExits}</b></div>}
+              {ev.emergExits > 0 && <div><span>{T('Wyjścia z awarią')}</span><b>{ev.emergExits}</b></div>}
+              {ev.conflictMinInt > 0 && <div><span>{T('Minuty konfliktów')}</span><b>{ev.conflictMinInt}</b></div>}
+              {ev.delayMinInt > 0 && <div><span>{T('Minuty opóźnień')}</span><b>{ev.delayMinInt}</b></div>}
+              {ev.completions > 0 && <div><span>{T('Obsłużone loty')}</span><b>{ev.completions}</b></div>}
+              {ev.emergLandings > 0 && <div><span>{T('Lądowania awaryjne')}</span><b>{ev.emergLandings}</b></div>}
+              {!ev.fired && <div><span>{T('Pensja')}</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
+              {!ev.fired && <div><span>{T('Premia')}</span><b>${ev.bonus.toLocaleString()}</b></div>}
+              <div><span>{T('Suma kariery')}</span><b>${ev.careerTotal.toLocaleString()}</b></div>
             </div>
             <div className="wrows">
               <button type="button" className={`wopt ${evalSel === 1 ? 'sel' : ''}`}
                 onMouseEnter={() => setEvalSel(1)} onClick={click(() => evalActivate(1))}>
-                <span className="ka-name">{ev.continueCareer ? 'Continue career' : 'New game'}</span>
+                <span className="ka-name">{ev.continueCareer ? T('Kontynuuj karierę') : T('Nowa gra')}</span>
               </button>
               <button type="button" className={`wopt ${evalSel === 2 ? 'sel' : ''}`}
                 onMouseEnter={() => setEvalSel(2)} onClick={click(() => evalActivate(2))}>
-                <span className="ka-name">Instant replay</span>
+                <span className="ka-name">{T('Natychmiastowa powtórka')}</span>
               </button>
               <button type="button" className={`wopt ${evalSel === 3 ? 'sel' : ''}`}
                 onMouseEnter={() => setEvalSel(3)} onClick={click(() => evalActivate(3))}>
-                <span className="ka-name">Save replay</span>
+                <span className="ka-name">{T('Zapisz powtórkę')}</span>
               </button>
               {ev.continueCareer && (
                 <button type="button" className={`wopt ${evalSel === 4 ? 'sel' : ''}`}
                   onMouseEnter={() => setEvalSel(4)} onClick={click(() => evalActivate(4))}>
-                  <span className="ka-name">Restart entire game</span>
+                  <span className="ka-name">{T('Restart całej gry')}</span>
                 </button>
               )}
             </div>
@@ -918,22 +981,22 @@ export default function App() {
 
       <div className="ka-footer">
         <span>
-          {phase === 'radar' && hud?.paused && 'Paused'}
-          {phase === 'radar' && hud?.turbo && ' Turbo'}
-          {phase === 'radar' && isReplayRef.current && ' Replay'}
+          {phase === 'radar' && hud?.paused && T('PAUZA')}
+          {phase === 'radar' && hud?.turbo && ` ${T('Turbo')}`}
+          {phase === 'radar' && isReplayRef.current && ` ${T('Powtórka')}`}
         </span>
         <span className="ka-state">
           {phase === 'radar' && hud?.demo && (
-            <button type="button" className="wbtn" onClick={click(exitDemo)}>Exit demo</button>
+            <button type="button" className="wbtn" onClick={click(exitDemo)}>{T('Wyjście z demo')}</button>
           )}
           {phase === 'radar' && hud && !hud.demo && (
             <>
               <button type="button" className="wbtn"
                 onClick={click(() => { const r = radarRef.current; if (r) { r.paused = !r.paused; pollHud(); } })}>
-                {hud?.paused ? 'Resume' : 'Pause'}
+                {hud?.paused ? T('Wznów') : T('Pauza')}
               </button>
               <button type="button" className="wbtn" onClick={click(() => endShiftRef.current())}>
-                End shift
+                {T('Zakończ zmianę')}
               </button>
             </>
           )}

@@ -272,7 +272,9 @@ export class CrtRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    // NOTE: no UNPACK_FLIP_Y — the shader flips Y itself
+    // (screenUv = vec2(v_uv.x, 1.0 - v_uv.y)), exactly like loco;
+    // setting FLIP_Y here double-flips and the picture is upside down.
     for (const name of ['u_tex', 'u_resolution', 'u_sourceResolution', 'u_scanPitchPx', 'u_originYPx',
       'u_intensity', 'u_effectsEnabled', 'u_colorMode', 'u_antialiasing', 'u_aaStep', 'u_curvature',
       'u_scanlineDepth', 'u_beamHardness', 'u_beamBloom', 'u_maskStrength', 'u_halationStrength',
