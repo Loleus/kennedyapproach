@@ -150,19 +150,19 @@ export const SHIFT_LEN_SEC = SHIFT_T.map((t) => t * 600); // game-clock seconds 
 /** Back-compat alias (T% raw values). */
 export const SHIFT_HOURS = SHIFT_T;
 
-// Small deterministic PRNG (mulberry32).  The traced generator is
-// fixed (same timetable every shift), so callsigns and departure
-// gates are drawn from a per-shift seeded stream instead of
-// Math.random: a shift replays identically (instant replay of the
-// just-finished shift, 6.PRG l800, depends on this determinism).
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
+// Original RNG (K $888F): 8-bit LCG on seed byte $FB,
+// seed = seed*5+1 (ASL/ASL/ADC/ADC #1), pushed as a byte.
+// Replaces the port's invented mulberry32.  The $FB init value
+// (set by K/BASIC init, raster-dependent) is not decoded; the
+// constructor hashes airport+skill into the seed byte as a
+// documented stand-in.  Determinism per shift is preserved
+// (the port's instant-replay depends on it, as does the
+// original's fixed timetable).
+function lcg888F(seedByte: number): () => number {
+  let s = seedByte & 0xFF;
   return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    s = (s * 5 + 1) & 0xFF;
+    return s / 256;
   };
 }
 
@@ -400,7 +400,7 @@ export class KennedyRadar {
     emergLandings: 0, completions: 0,
   };
   shiftEndSec: number; // clockSec at which the shift ends (clockSec + T%(skill)*600)
-  rng: () => number;   // seeded stream (see mulberry32 above)
+  rng: () => number;   // K $888F LCG stream (see lcg888F above)
   replaying = false;
   onEvent: ((e: string) => void) | null = null; // 'radio'|'land'|'crash'|'conflict' -> SID
   // ESS spoken-message queue codes (K.PRG $8EA5/$8EE0 semantics):
@@ -459,12 +459,13 @@ export class KennedyRadar {
   constructor(airport: RadarAirport, skill: number, demo: boolean) {
     this.airport = airport; this.skill = skill; this.demo = demo;
     this.shiftEndSec = this.clockSec + (SHIFT_LEN_SEC[Math.max(1, Math.min(5, skill)) - 1] ?? 600);
-    // per-shift seed: same airport+skill replays the same callsign /
-    // departure-gate draws (deterministic generator, as traced)
+    // per-shift seed byte for the $888F LCG (callsign draws):
+    // same airport+skill replays the same stream.  The hash into
+    // the seed byte stands in for the undecoded $FB init.
     let seed = 0x4B41454F; // 'KAEO'
     for (const ch of airport.code) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
     seed = (Math.imul(seed ^ (skill * 2654435761), 2654435761)) >>> 0;
-    this.rng = mulberry32(seed || 1);
+    this.rng = lcg888F((seed & 0xFF) || 1);
     this.bank = airport.bank;
     this.bmpBase = airport.bank + airport.charsetRel;
     this.screenBase = airport.bank + airport.screenRel;

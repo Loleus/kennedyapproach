@@ -470,3 +470,14 @@ Remaining documented approximations (not hidden):
 - Tick abstraction (1 tick = 1 clock-s at fixed 58/50 s) and the landing-guidance / hold-pursuit geometry remain engine analogs, not line-for-line translations.
 
 Tests: build OK; diag_original_generator ALL PASS; check_straight STRAIGHT-OK; check_hold_circle CIRCLE-OK; check_mouse2 PASS; SPEECH-OK; AUDIO-OK.
+
+## 2026-12-28 (later still): $2303 is MAIN; gate tables identified; original LCG RNG adopted
+
+Continuing the literal $2303 translation (user: keep going).
+
+- K $8B94 init (stack/queue pointers $8654/$8656/$8658, X=0) ends JMP $2303: **W $2303 is the MAIN loop entry**, not a creation subroutine. BASIC USR(MAIN) -> $2300 JMP $8B94 -> $2303. So the whole W $2303-$47xx region is the engine loop; literal port = translating that loop (multi-turn work, in progress).
+- Record load/store decoded: $4407 builds ptr = $9400 + idx*16 (push SVAR idx, <<4 via $8835, push16 $9400 via $887F, add via $87B0, save SVAR$0E), $8D4D bulk-loads 16 pool bytes into the $8660 working record as 16-bit stack-format values ($8660+2*i); $8D6A stores back. $8D82 reads byte at ($61/$62)+$8660 (index = working-record byte 0).
+- Activation $3E9C is a slot-search loop over the $9739 table in the airport data (2-byte entries; JMP $3E9C restarts), then reads per-index parameters from $95A0-page tables $96BB/$96C1/$96DF/$96FD/$971B/$9614/$96C1/$95F0/$9602 indexed by working byte 0, plus the $888F RNG draw into SVAR0.
+- Airport data decoded: $95F0 = gate X table, $9602 = gate Y table (index 10 = the airport itself, ATL (132,124) ✓ consistent with routes.ts extraction). $96BB-family = per-gate parameter tables (small ints).
+- Hypothesis (NOT implemented, unverified): live-record byte b4 (static per record in player dumps; values 0,4,5,6,7,10) may be the gate-table index (10 = airport for departures... but LIGHT arrivals also carry 10, so it may instead be a type code with JET gate indices in 0..7). Gate-byte implementation waits for the $3E9C tail + $42E8 decode.
+- RNG: port mulberry32 replaced by the original K $888F LCG (seed byte $FB, seed = seed*5+1). $FB init undecoded — constructor hashes airport+skill into the seed byte (documented stand-in). Callsign draw consumption still approximated.
