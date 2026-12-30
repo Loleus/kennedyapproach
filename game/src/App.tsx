@@ -247,7 +247,14 @@ export default function App() {
 
   const pollHud = useCallback(() => {
     const r = radarRef.current;
-    setHud(r ? { paused: r.paused, demo: r.demo, turbo: r.turbo } : null);
+    const next = r ? { paused: r.paused, demo: r.demo, turbo: r.turbo } : null;
+    // No-change guard: the 120 ms poll must not re-render the tree
+    // when nothing changed (steady-state jank/crackle source).
+    setHud((prev) => {
+      if (prev === next) return prev;
+      if (prev && next && prev.paused === next.paused && prev.demo === next.demo && prev.turbo === next.turbo) return prev;
+      return next;
+    });
   }, []);
 
   useEffect(() => {

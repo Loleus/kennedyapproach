@@ -1612,3 +1612,26 @@ previous host fix does not change game pace and cannot kill
 pre-guard duplicate loops in an already-running tab (hard
 refresh does); it stays as cheap insurance.  Player-mode
 serve-paced clock remains open work, not demo-measurable.
+
+## Host/audio — HUD no-change guard, tick gate 1.0 s; latency root named
+
+User report: game on a thin thread, synthesis near-hanging,
+aircraft react with delay, crackles instead of sounds.
+Benchmarks (node, 20 aircraft): stepTick 0.003 ms, prepareFrame
+0.043 ms, update 0.001 ms — sim/render JS is NOT the bottleneck;
+playRadio buffer generation ~4.5 ms per long message (periodic
+hitch at message starts remains, accepted).  Fixes applied:
+- App HUD poll (120 ms) set a fresh state object every time,
+  re-rendering the tree ~8x/s regardless of change.  No-change
+  guard added (booleans compared).
+- Keyboard-hold ticks (0.42 s gate vs 0.45 s phrase) grew the
+  speech queue without bound during long holds.  Gate now 1.0 s:
+  queue always drains between ticks.
+Named root of "planes react with delay": ALL order/movement/
+verdict effects quantize to the 1.16 s engine tick (the fixed-
+period abstraction), so a heading order bends the path up to
+~1.16 s late; the original serves at ~40 ms pass cadence.  The
+structural fix is sub-tick movement (movement+verdicts at fine
+cadence, clock/gen/stage at coarse cadence) — a staged refactor
+of the most-verified code path, NOT done hastily here; it is the
+next piece of work, with the full suite as the gate.

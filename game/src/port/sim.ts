@@ -1806,7 +1806,10 @@ export class KennedyRadar {
   // the readback head would eat a queued 25, so the release
   // transmits the readback directly.
   stickTick(): void {
-    if (this.animT - this.lastTickT < 0.42) return;
+    // 1.0 s gate: a phrase-8 tick occupies ~0.45 s of queue, so the
+    // queue always drains between ticks (keyboard-hold repeats can
+    // never backlog into a looping fragment again).
+    if (this.animT - this.lastTickT < 1.0) return;
     this.lastTickT = this.animT;
     this.onRadio?.([8, 254]);
   }
