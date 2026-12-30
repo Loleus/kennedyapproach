@@ -75,7 +75,10 @@ const GEN_LIST: GenFlight[] = [
   { kind: 'AIR', type: 'LIGHT', entry: 'NORTHB' },
   { kind: 'GRD', type: 'JET' },
 ];
-const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
+// Printed callsign prefixes are the T.PRG fragment table ($8128
+// idx 28-31: UN / AM / DL / AF, spoken by ESS phrases 10-13);
+// light aircraft fly under an N-number (fragment 32, phrase 14).
+const AIRLINES = ['UN', 'AM', 'DL', 'AF'];
 // Aircraft enter/exit through the gates PRINTED on the current board
 // (city labels at the corridor ends — routes.ts, extracted from
 // board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
@@ -366,6 +369,10 @@ export class KennedyRadar {
   rng: () => number;   // seeded stream (see mulberry32 above)
   replaying = false;
   onEvent: ((e: string) => void) | null = null; // 'radio'|'land'|'crash'|'conflict' -> SID
+  // ESS spoken-message queue codes (K.PRG $8EA5/$8EE0 semantics):
+  // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
+  // 254 silence, 255 noise burst.  See audio/sid.ts playRadio().
+  onRadio: ((codes: number[]) => void) | null = null;
 
   // ----- instant replay (6.PRG l800: engine records inputs) -----
   tickCount = 0; // engine ticks completed (replay event timestamps)
@@ -707,6 +714,58 @@ export class KennedyRadar {
       parts.push(tgt > a.alt ? `CLIMB->${tgt}` : `DESCEND->AT ${tgt}`);
     }
     this.say(parts.length ? `${cs},${parts.join(',')}` : `${cs} SAY HEADING AND ALTITUDE`, 3);
+    // Spoken ESS readback, mirroring the W.PRG message builders that
+    // print the same text ($2C0D/$2F67): voice pitch $81, callsign
+    // (airline phrase + digit phrases, $42E8), then the order digits.
+    // With no order pending the pilot asks for heading/altitude
+    // (phrase 15, printed fragment 43 SAY HEADING AND ALTITUDE).
+    const codes: number[] = [129, ...this.csCodes(a)];
+    if (!parts.length) {
+      codes.push(15);
+    } else {
+      if (a.cmdHd !== null) {
+        const q = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
+        const cw = ((q(a.cmdHd) - q(a.hd)) % 8 + 8) % 8;
+        if (cw !== 0) codes.push(23, cw <= 4 ? 30 : 31); // turn right/left
+        const hdg = String(q(a.cmdHd) * 45).padStart(3, '0');
+        for (const ch of hdg) codes.push(ch.charCodeAt(0) - 48);
+      }
+      if (a.cmdAlt !== null && Math.abs(a.cmdAlt - a.alt) >= 250) {
+        const kft = String(Math.max(0, Math.round(a.cmdAlt / 1000)));
+        for (const ch of kft) codes.push(ch.charCodeAt(0) - 48);
+        codes.push(38); // "at" (altitude branch of $2D78)
+      }
+      // builder tail: squelch burst, second voice, closing phrase
+      codes.push(255, 130, 19, 254);
+    }
+    this.onRadio?.(codes);
+  }
+  // ESS callsign codes: airline-name phrase (10 UN, 11 AM, 12 DL,
+  // 13 AF, 14 N-number) + one digit phrase (0-9) per numeral digit,
+  // exactly as $42E8 enqueues them.
+  csCodes(a: Aircraft): number[] {
+    const m = a.callsign.toUpperCase().match(/^([A-Z]+)(\d+)$/);
+    if (!m) return [];
+    const air: Record<string, number> = { UN: 10, UA: 10, AM: 11, AA: 11, DL: 12, AF: 13, N: 14 };
+    const codes: number[] = [];
+    const p = air[m[1]];
+    if (p !== undefined) codes.push(p);
+    for (const ch of m[2]) codes.push(ch.charCodeAt(0) - 48);
+    return codes;
+  }
+  // CLEAR->LAND: printed fragment 27 with ESS phrase 39 enqueued
+  // right after it in both builders ($2D63, $305A).
+  sayLand(a: Aircraft): void {
+    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+    this.say(`${cs},CLEAR->LAND`, 3);
+    this.onRadio?.([129, ...this.csCodes(a), 39]);
+  }
+  // HOLDING AT VOR: printed fragment 40 with ESS phrases 22+25
+  // enqueued ($2D28 branch of the $2C0D builder).
+  sayHolding(a: Aircraft): void {
+    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
+    this.say(`${cs},HOLDING AT VOR`, 3);
+    this.onRadio?.([129, ...this.csCodes(a), 22, 25]);
   }
   // joystick fire button: transmit current commands
   fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
@@ -834,8 +893,7 @@ export class KennedyRadar {
             if (!a.destIsAirport) break;
             if (!a.holding) {
               this.enterHold(a);
-              const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-              this.say(`${cs},HOLDING AT VOR`, 3);
+              this.sayHolding(a);
             } else {
               a.wp = 1; // loop the hold oval
             }
@@ -892,7 +950,7 @@ export class KennedyRadar {
             // guidance flies to the fix from wherever it is)
             a.holding = false; a.routeBeforeHold = null;
             a.mode = 'MANUAL'; a.landing = true;
-            this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
+            this.sayLand(a);
             this.lastDemoMsg = this.clockSec;
           }
         }
@@ -913,7 +971,7 @@ export class KennedyRadar {
             a.wp >= Math.max(0, last - 2) &&
             Math.hypot(ap.x - gx, ap.y - gy) < 90) {
           a.mode = 'MANUAL'; a.landing = true;
-          this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
+          this.sayLand(a);
           this.lastDemoMsg = this.clockSec;
         }
       }
@@ -1589,7 +1647,7 @@ export class KennedyRadar {
     }
     a.cmdTurnDir = 0;
     a.cmdAlt = d < 26 ? 0 : d <= 55 ? 500 : 1500;
-    this.say(a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase() + ',CLEAR->LAND', 3);
+    this.sayLand(a);
   }
   // HOLD: send an inbound aircraft to hold at the airport fix/VOR
   // (pilot readback fragment "HOLDING AT VOR", T.PRG $8211 table).
@@ -1633,8 +1691,7 @@ export class KennedyRadar {
     if (a.holding) { this.resumeRoute(a); return; }
     this.enterHold(a);
     a.landing = false; a.cmdHd = null; a.cmdAlt = null; a.state = 'INBOUND';
-    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-    this.say(`${cs},HOLDING AT VOR`, 3);
+    this.sayHolding(a);
   }
   exitSelected(): void {
     this.record('exit', []);

@@ -98,8 +98,8 @@ pętla gry, 5008 zapisów ekranu, pełny stan VIC).
 | $6000 | V.PRG (menu charset + strony tekstowe) |
 | $8100/$86E0 | T (teksty) / K (driver sprite) |
 | $95A0 | A-E.PRG parametry lotnisk |
-| $9800 | J.PRG silnik dodatkowy |
-| $C000 | N.PRG znaki (168 znaków) |
+| $9800 | J.PRG dane mowy ESS (45 fraz: indeks 45×4 B + bloki sterujące + próbki; relokacja z $5000) |
+| $C000 | N.PRG bufor próbek ESS; silnik mowy ESS od $C080 (API $C4CF przez $C080, odtwarzanie przez $D418 co ~9830 Hz, CIA2 Timer A $65) |
 | $C580 | U.PRG demo |
 | **$C800-$CBFF** | **S.PRG = 16 DEFINICJI SPRITE'ÓW samolotów** (sloty $20-$2F) |
 | $CC00 | ekran radaru (bank3, bufor A) — **generowany przez silnik** (5008 zapisów) |

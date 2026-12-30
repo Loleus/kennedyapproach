@@ -20,6 +20,17 @@
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
 // on the first user gesture (browser autoplay policy).
+//
+// Spoken messages are the original ESS recordings: sample streams
+// captured from the N.PRG driver + J.PRG data (audio/essData.ts),
+// played through the same queue semantics as K.PRG $8EA5/$8EE0 —
+// codes 0-44 select a phrase, $81/$82 select the pilot voice pitch
+// ($C56F/$C571 = 00/$FF and $64/$FD, approximated here by playback
+// rate since the ESS pitch change is a frame-repeat change),
+// $FF is the squelch/noise burst before a new speaker, $FE ends
+// the message and $80 stops/clears the queue.
+
+import { ESS_PHRASES, ESS_RATE } from './essData';
 
 interface ToneOpts { type?: OscillatorType; vol?: number; slideTo?: number }
 
@@ -132,12 +143,111 @@ class SidVoice {
     src.start(t0);
   }
 
-  clear(): void { /* prompt confirmed: original gate-off ($FE) */ }
+  clear(): void { this.stopRadioQueue(); /* original $80 stop / $FE gate-off */ }
+
+  // ----- ESS speech phrases (original recordings, essData.ts) -----
+  private phraseBufs: (AudioBuffer | null)[] | null = null;
+  private radioEnd = 0; // ctx time the speech queue drains at
+  private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
+  private radioSrcs: AudioBufferSourceNode[] = [];
+
+  private phraseBuffer(idx: number): AudioBuffer | null {
+    if (!this.ctx) return null;
+    if (!this.phraseBufs) this.phraseBufs = ESS_PHRASES.map(() => null);
+    if (this.phraseBufs[idx]) return this.phraseBufs[idx];
+    const ph = ESS_PHRASES[idx];
+    if (!ph) return null;
+    const bin = atob(ph.b64);
+    const raw = new Float32Array(ph.n);
+    for (let i = 0; i < ph.n; i++) {
+      const b = bin.charCodeAt(i >> 1);
+      const v = (i & 1) === 0 ? (b & 0x0F) : (b >> 4) & 0x0F;
+      raw[i] = (v - 7.5) / 7.5; // ESS silence sits at volume 7-8
+    }
+    // resample 9830 Hz (CIA2 $65-count tick) -> context rate
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.round((raw.length * sr) / ESS_RATE));
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const out = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const p = (i * ESS_RATE) / sr;
+      const j = Math.floor(p);
+      const f = p - j;
+      const a = raw[j] ?? 0;
+      const b = raw[j + 1] ?? a;
+      out[i] = a + (b - a) * f;
+    }
+    this.phraseBufs[idx] = buf;
+    return buf;
+  }
+
+  private stopRadioQueue(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const s of this.radioSrcs) {
+      try { s.stop(t); } catch { /* already ended */ }
+    }
+    this.radioSrcs = [];
+    this.radioEnd = t;
+  }
+
+  // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
+  // 129 ($81) / 130 ($82) voice pitch, 254 ($FE) end, 255 ($FF)
+  // squelch burst.  Phrases are queued back-to-back like the
+  // CIA2-timer-driven original (the game blocks while speaking).
+  playRadio(codes: number[]): void {
+    if (!this.radioEnabled || this.muted) return;
+    this.ensure();
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    if (this.radioEnd < now) { this.radioEnd = now; this.radioSrcs = []; }
+    let t = Math.max(now + 0.02, this.radioEnd);
+    for (const code of codes) {
+      if (code === 128) { this.stopRadioQueue(); t = this.ctx.currentTime + 0.02; continue; }
+      if (code === 129) { this.radioVoice = 0; continue; }
+      if (code === 130) { this.radioVoice = 1; continue; }
+      if (code === 254) { t += 0.06; continue; }
+      if (code === 255) {
+        // squelch tick before a new speaker ($FF in the queue)
+        const len = Math.max(1, Math.floor(this.ctx.sampleRate * 0.09));
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * 0.5;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.5;
+        src.connect(g).connect(this.master);
+        src.start(t);
+        this.radioSrcs.push(src);
+        t += 0.09;
+        continue;
+      }
+      if (code < 0 || code >= ESS_PHRASES.length) { t += 0.07; continue; }
+      const buf = this.phraseBuffer(code);
+      if (!buf) continue;
+      // ESS pitch ($C56F/$C571) is a frame-repeat change: voice 0
+      // ($81: 00/$FF) runs ~1.18x, voice 1 ($82: $64/$FD) ~1.55x
+      // the captured (00/$00) streams, phrase dependent.
+      const rate = this.radioVoice === 1 ? 1.55 : 1.18;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      src.connect(this.master);
+      src.start(t);
+      this.radioSrcs.push(src);
+      t += buf.duration / rate + 0.035;
+    }
+    this.radioEnd = t;
+  }
 
   move(): void { if (this.uiEnabled) this.tone(990, 0, 35, { vol: 0.32 }); }
   confirm(): void { if (!this.uiEnabled) return; this.tone(660, 0, 60, { vol: 0.4 }); this.tone(990, 55, 85, { vol: 0.4 }); }
   deny(): void { if (this.uiEnabled) this.tone(165, 0, 150, { vol: 0.45 }); }
-  radio(): void { if (this.radioEnabled) this.tone(1560, 0, 42, { vol: 0.22 }); }
+  // Audio-options test: the original emergency call opening
+  // ($4211 builder): squelch, voice $82, "this is" (16), callsign
+  // United (10) + digits 1-0-1, "emergency" (17).
+  radio(): void { this.playRadio([255, 130, 16, 10, 1, 0, 1, 17, 254]); }
   land(): void { if (!this.gameEnabled) return; this.tone(784, 0, 80, { vol: 0.4 }); this.tone(1175, 70, 140, { vol: 0.4 }); }
   crash(): void { if (!this.gameEnabled) return; this.noise(0, 380, 0.8); this.tone(300, 0, 380, { vol: 0.4, slideTo: 42 }); }
   conflict(): void { if (!this.gameEnabled) return; this.tone(1560, 0, 60, { vol: 0.35 }); this.tone(1560, 90, 60, { vol: 0.35 }); }

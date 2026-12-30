@@ -121,6 +121,26 @@ F.PRG (BOOT) → G.PRG (loader/protection) → 6.PRG (main BASIC) → W.PRG (gam
 - Efekty podczas gry
 - Alerty ATC
 
+### Mowa ESS (Electronic Speech Systems) — N.PRG + J.PRG + kolejka K.PRG $8EA5
+- Silnik ESS: N.PRG, API pod $C080 → $C4CF (A=$FD ustawia bazę danych
+  $C56C/D, A=$FE wyłącza, inaczej indeks frazy). Dane: J.PRG
+  (indeks 45 wpisów w $9800 po relokacji; frazy 0-39 z dźwiękiem,
+  40-44 puste/cisza). Odtwarzanie tylko rejestrem głośności SID
+  $D418 (16 poziomów, cisza = 7-8) z przerwaniem CIA2 Timera A
+  ($65 zliczeń ≈ 9830 Hz PAL); próbki rosną w buforze $C000.
+- Kolejka K.PRG $8EA5 (kolejka $8E65, tick $8EE0 z CIA2 Timer B):
+  bajt <128 = indeks frazy ESS; $80 = stop (wyczyść kolejkę);
+  $81-$FD (≠$FE/$FF) = zdarzenie wysokości głosu — indeks
+  (bajt&$7F)-1 do tabel $8D8D/$8D8B → $C56F/$C571 (w grze tylko
+  $81: 00/$FF i $82: $64/$FD); $FE = cisza; $FF = burst szumu
+  (V2) + fraza 44.
+- Mapowanie fraz (z wywołań W.PRG): 0-9 cyfry, 10 United, 11 American,
+  12 Delta, 13 Air Force, 14 numer N, 15 „say heading and altitude",
+  16 „this is", 17 „emergency", 18 „minutes fuel", 22+25 holding/VOR,
+  39 przy CLEAR->LAND. Pełne strumienie próbek fraz 0-39:
+  `game/src/audio/essData.ts` (wygenerowane emulatorem 6502 przez
+  sterownik N.PRG).
+
 ## 7. Grafika
 
 ### VIC Sprites:

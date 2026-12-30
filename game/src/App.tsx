@@ -328,6 +328,8 @@ export default function App() {
       else if (e === 'crash') sid.crash();
       else if (e === 'conflict') sid.conflict();
     };
+    // original ESS spoken messages (K queue codes from the sim)
+    r.onRadio = (codes) => sid.playRadio(codes);
     if (opts?.replayEvents) {
       r.replayEvents = opts.replayEvents;
       r.replaying = true;
