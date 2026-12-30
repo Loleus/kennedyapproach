@@ -27,6 +27,9 @@
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
 // on the first user gesture (browser autoplay policy).
+// Phrase timbre comes from the deepsid WebSIDPlay engine rendering
+// Kennedy_Approach.sid (audio/engine.ts); the nibble streams above
+// remain as fallback and timing reference.
 //
 // Spoken messages are the original ESS recordings: tick-accurate
 // sample streams captured from the N.PRG driver + J.PRG data
@@ -41,6 +44,7 @@
 // like the original builders.
 
 import { ESS_VOICE0, ESS_VOICE1, ESS_RATE } from './essData';
+import { engineInit, engineRenderPhrase } from './engine';
 
 // Pause fragment durations in driver ticks (9659 Hz), rig-measured
 // (tools/probe_essrig.py gen: frags 40-44 streams are pure idle
@@ -73,6 +77,7 @@ class SidVoice {
   gameEnabled = true;
 
   ensure(): void {
+    engineInit(); // deepsid WebSIDPlay engine (async; nibble fallback until ready)
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
@@ -142,6 +147,15 @@ class SidVoice {
     if (!this.ctx) return null;
     if (!this.phraseBufs) this.phraseBufs = [ESS_VOICE0.map(() => null), ESS_VOICE1.map(() => null)];
     if (this.phraseBufs[voice][idx]) return this.phraseBufs[voice][idx];
+    // Preferred: true 6581 render via the deepsid engine (once
+    // ready), time-aligned to the essData tick stream.
+    const eng = engineRenderPhrase(idx, voice, this.ctx.sampleRate);
+    if (eng) {
+      const eb = this.ctx.createBuffer(1, eng.length, this.ctx.sampleRate);
+      eb.getChannelData(0).set(eng);
+      this.phraseBufs[voice][idx] = eb;
+      return eb;
+    }
     const ph = (voice === 1 ? ESS_VOICE1 : ESS_VOICE0)[idx];
     if (!ph) return null;
     const bin = atob(ph.b64);
