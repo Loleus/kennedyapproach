@@ -103,8 +103,9 @@ export interface Aircraft {
   stepT: number; // clock-s since last literal engine position step (steps every 2)
   // corridor flight: ROUTE follows the printed airway waypoints
   // (ground point x+12/y) until the player issues a heading command
-  // (MANUAL) — altitude commands keep the route.  `landing` marks
-  // active final-approach guidance (LAND button / demo autopilot).
+  // (MANUAL) — altitude commands keep the route.  `landing` is
+  // legacy state only (always false now): there is no autoland
+  // guidance — altitude orders, 0 included, are flown literally.
   mode: 'ROUTE' | 'MANUAL';
   route: [number, number][]; // ground-point waypoints in px
   wp: number;                // index of the waypoint being flown to
@@ -895,9 +896,7 @@ export class KennedyRadar {
     this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3);
   }
   ack(a: Aircraft, deflected = false): void {
-    // while landing guidance owns the aircraft, its readback
-    // (sayLand -> readback with cmdAlt 0) already went out
-    if (a.landing) return;
+    if (a.landing) return; // legacy flag, never set (see Aircraft)
     if (deflected) this.readback(a); else this.contact(a);
   }
   // W $46B2: selected-aircraft status line for row 4 (serve
@@ -1049,14 +1048,9 @@ export class KennedyRadar {
       const dAltSt = altSteps * 500;
       if (dAltSt !== 0) sa.landing = false;
       sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
-      // Reaching zero on an inbound engages landing guidance; any
-      // later vertical deflection cancels it again (the Y axis must
-      // stay responsive for the whole hold — the old landLatch
-      // froze integration after the first touch of full-down, so
-      // altitude could no longer be set at all).
-      if (sa.cmdAlt === 0 && sa.destIsAirport) {
-        this.maybeLandAtZero(sa);
-      }
+      // Order 0 stays 0 (W $2F67: SV$20==0 -> phrase 39).  The
+      // engine descends toward the order every 2 ticks; the
+      // ground verdict at alt<=0 is stepTick's (W $36E8).
     }
   }
 
@@ -1138,74 +1132,6 @@ export class KennedyRadar {
           const t = a.route[a.wp];
           a.cmdHd = (Math.atan2(t[0] - gx, -(t[1] - gy)) * 180 / Math.PI + 360) % 360;
         }      }
-      // final-approach guidance (LAND button / demo autopilot):
-      // recomputed every tick until the LANDING state takes over
-      if (!dwelling && a.landing && a.mode === 'MANUAL' && a.state !== 'LANDING' && a.destIsAirport) {
-        // ground-point space: (a.x+12, a.y) vs airport ground (ap.x, ap.y) strip centre
-        const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y;
-        const d = Math.hypot(agx - gx, agy - gy);
-        const axisDir = RWY_HD(this.airport.code); // one-way: always the same final
-        const r = axisDir * Math.PI / 180;
-        // fix before threshold (long final: homing needs room to
-        // converge the lateral offset with 45°-quantized headings);
-        // clamped inside the scope — DEN's vertical final puts the
-        // raw fix off the top edge, and the seek overshoot past it
-        // despawned the aircraft before the carrot could take over
-        const fxRaw = agx - Math.sin(r) * 90, fyRaw = agy + Math.cos(r) * 90;
-        const fx = Math.max(20, Math.min(300, fxRaw));
-        const fy = Math.max(20, Math.min(172, fyRaw));
-        // fields whose raw fix falls off-scope (DEN vertical, FTW
-        // far-west) cannot loop out to the fix and return — the
-        // carrot window must accept the approach heading as-is
-        const hdWin = (fxRaw < 20 || fxRaw > 300 || fyRaw < 20 || fyRaw > 172) ? 135 : 90;
-        // Autoland steering: fly to the fix, then home on a
-        // carrot point on the centreline ahead of the aircraft
-        // (clamped at the touchdown aim).  Headings are quantized
-        // to 45° and turn lag is ~15 ticks/step, so a far carrot
-        // leaves a constant lateral offset (bearing rounds to the
-        // axis heading) while bang-bang step correction oscillates
-        // ±10 px; homing on a near carrot converges the offset
-        // through the touchdown aim point.
-        // Descent to zero is gated on centreline + exact runway
-        // heading + close to the field, so the aircraft touches
-        // down ON the strip; once committed (LANDING state) there
-        // is no go-around — missing the strip at ground level is
-        // a crash (verdict below).
-        const dirX = Math.sin(r), dirY = -Math.cos(r);
-        const alongC = (gx - agx) * dirX + (gy - agy) * dirY; // + past centre along rollout
-        const lat = (gx - agx) * (-dirY) + (gy - agy) * dirX;
-        const alongFix = alongC + 90;
-        const hdDiff = Math.abs(((a.hd - axisDir + 540) % 360) - 180);
-        // window = on final heading (carrot homing), OR at/past
-        // the fix on the centreline (go-around re-entry: after a
-        // missed touchdown the aircraft loops back to the fix
-        // heading the wrong way — homing on the carrot from there
-        // turns it around onto final instead of overshooting the
-        // fix off the scope edge, which is fatal at DEN/FTW where
-        // the fix sits near the border)
-        const atFix = alongFix < (hdWin > 90 ? 40 : 10) && Math.abs(lat) < 28;
-        const inWindow = (alongFix >= -6 && alongC <= 20 && Math.abs(lat) < 24 && hdDiff < hdWin) || atFix;
-        if (inWindow) {
-          // homing carrot on the centreline, 30 px ahead of the
-          // aircraft's projection, clamped at the touchdown aim
-          const ahead = Math.min(alongC + 16, 8);
-          const ax = agx + dirX * ahead, ay = agy + dirY * ahead;
-          a.cmdHd = (Math.atan2(ax - gx, -(ay - gy)) * 180 / Math.PI + 360) % 360;
-        } else {
-          a.cmdHd = (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
-        }
-        a.cmdTurnDir = 0;
-        // predicted touchdown along-track: descent from the
-        // current altitude travels ~alt/62.5 px along the heading
-        // (+1 px for tick rounding during heading transitions)
-        // predicted touchdown point must lie over the strip
-        // (both ends — without the lower bound the descent commits
-        // far short of a short strip, e.g. DEN half=12)
-        const predTd = alongC + a.alt / 62.5 + 1;
-        const halfStrip = (STRIP_HALF[this.airport.code] ?? 20) + 3;
-        a.cmdAlt = inWindow && Math.abs(lat) <= 4 && hdDiff < 23 && d < 26 &&
-          predTd <= halfStrip && predTd - 6 >= -halfStrip ? 0 : d <= 55 ? 500 : 1500;
-      }
       let topNow = a.y - 5;
       if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
         // ground movement: after touchdown a decelerating rollout
@@ -1326,8 +1252,8 @@ export class KennedyRadar {
           alongC + a.alt / 62.5 + 1 - 6 >= -((STRIP_HALF[this.airport.code] ?? 20) + 3)) {
         // on final geometry (centreline, runway heading): the
         // aircraft lands itself from here.  Descending out of the
-        // hold reaches this via guidance (maybeLandAtZero), which
-        // first steers it onto the centreline.
+        // hold reaches this via the manual descent on final
+        // geometry (centreline + runway heading).
         a.state = 'LANDING'; a.cmdAlt = 0;
         a.cmdHd = rwyHd; a.cmdTurnDir = 0;
       }
@@ -1774,39 +1700,24 @@ export class KennedyRadar {
     a.mode = 'MANUAL'; a.landing = false; a.holding = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
   }
-  // Joystick sequence: stick down = descend order (to 0 if held
-  // fully down).  Reaching altitude zero near the field on final
-  // captures the LANDING state automatically (stepTick); ordering
-  // 0 away from the field is a ground-impact order, as in the
-  // original.  Explicit clearance (LAND button / Enter / demo)
-  // still engages approach guidance via landSelected().
-  // altitude order of exactly 0 on an inbound aircraft = land it:
-  // approach guidance engages (explicit sequence end), for stick,
-  // wheel and buttons alike
-  private maybeLandAtZero(a: Aircraft): void {
-    if (a.cmdAlt === 0 && !a.landing &&
-        a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'DONE') {
-      // any aircraft ordered to zero engages approach guidance at
-      // the field — landing a departure (dest elsewhere) this way
-      // is the emergency landing counted as EL (6.PRG l998)
-      this.recOff(() => this.landSelected());
-    }
-  }
+  // Altitude orders are literal (W stick Y -> SV$20 at
+  // $3227; $2F67 readback; the altitude word steps toward
+  // the order).  Ordering 0 descends all the way to the
+  // ground verdict in stepTick — no approach profile and
+  // no 1500/500 floor (the removed autoland guidance was
+  // a port invention; user report: manual descent
+  // stopped at 1500 ft and could not land like on C64).
   altitudeSelected(deltaFt: number): void {
     this.record('alt', [deltaFt]);
     const a = this.selected(); if (!a) return;
-    a.landing = false; // altitude order cancels auto-landing guidance
     a.cmdAlt = snap500(snap500(a.cmdAlt ?? a.alt) + deltaFt);
     a.takeoffCleared = a.cmdAlt > 0;
-    this.maybeLandAtZero(a);
   }
   setAltitudeSelected(ft: number): void {
     this.record('setAlt', [ft]);
     const a = this.selected(); if (!a) return;
-    a.landing = false;
     a.cmdAlt = snap500(ft);
     a.takeoffCleared = a.cmdAlt > 0;
-    this.maybeLandAtZero(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the
   // selection cursor over an aircraft — T.PRG $83DB; pressing FIRE on
@@ -1911,33 +1822,17 @@ export class KennedyRadar {
   }
   landSelected(): void {
     this.record('land', []);
-    // steer to an approach fix on the runway axis, then along the axis,
-    // flying a stepped approach profile down (guidance recomputed
-    // every tick in stepTick while `landing` is set).  No dest gate:
-    // clearing a departure to land back is an emergency landing (EL).
+    // Clear-to-land is an altitude order of exactly 0
+    // (W $2F67: SV$20==0 -> phrase 39 CLEAR->LAND) — nothing
+    // more: no steering to a fix, no stepped profile.  The
+    // player flies the final with heading orders and the
+    // aircraft descends toward 0 like any altitude order;
+    // the touchdown verdict is stepTick's alt<=0 check
+    // (W $36E8 serve branch).
     const a = this.selected(); if (!a) return;
     if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
-    a.mode = 'MANUAL'; a.landing = true;
-    const ap = this.airport.airport;
-    const gx = a.x + 12, gy = a.y, agx = ap.x, agy = ap.y; // ground space
-    const d = Math.hypot(agx - gx, agy - gy);
-    const axisDir = RWY_HD(this.airport.code); // one-way runway direction
-    const r = axisDir * Math.PI / 180;
-    const fx = agx - Math.sin(r) * 90, fy = agy + Math.cos(r) * 90; // fix before threshold (see guidance)
-    const dirX = Math.sin(r), dirY = -Math.cos(r);
-    const alongC = (gx - agx) * dirX + (gy - agy) * dirY;
-    const lat = (gx - agx) * (-dirY) + (gy - agy) * dirX;
-    const hdDiff = Math.abs(((a.hd - axisDir + 540) % 360) - 180);
-    const inWindow = alongC + 90 >= -6 && alongC <= 20 && Math.abs(lat) < 24 && hdDiff < 90;
-    if (inWindow) {
-      const ahead = Math.min(alongC + 16, 8);
-      const ax = agx + dirX * ahead, ay = agy + dirY * ahead;
-      a.cmdHd = (Math.atan2(ax - gx, -(ay - gy)) * 180 / Math.PI + 360) % 360;
-    } else {
-      a.cmdHd = (Math.atan2(fx - gx, -(fy - gy)) * 180 / Math.PI + 360) % 360;
-    }
-    a.cmdTurnDir = 0;
-    a.cmdAlt = d < 26 ? 0 : d <= 55 ? 500 : 1500;
+    a.mode = 'MANUAL'; a.landing = false;
+    a.cmdAlt = 0;
     this.sayLand(a);
   }
   // HOLD: send an inbound aircraft to hold at the airport fix/VOR

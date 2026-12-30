@@ -980,3 +980,36 @@ from the video observation:
    conditions are not fully pinned — so whether an outbound
    departure may emergency-land back is an OPEN decode item,
    not a verified "against the wind" rule.  No change made.
+
+## Manual descent restored: autoland guidance removed (user report)
+
+User report: cannot descend below 1500 ft, cannot land, game
+differs from C64.  Reproduced before the fix
+(/tmp/simtest/diag_land15.ts): 10x ArrowDown on an arrival
+ordered 5000->0 but the port answered cmdAlt=1500 with
+landing=true — maybeLandAtZero (called from altitudeSelected /
+setAltitudeSelected / integrateStick) engaged the invented
+autoland guidance, which overwrote every altitude-0 order with
+its 1500/500/0 stepped profile and steering to a fix 90 px out.
+In the original there is no guidance mode: W stick Y -> SV$20
+($3227), readback $2F67 (SV$20==0 -> phrase 39 CLEAR->LAND),
+the altitude word steps toward the order, and the alt<=0 serve
+branch ($36E8) renders the verdict by position at the gate.
+
+Fix (sim.ts): maybeLandAtZero deleted (all call sites);
+landSelected() is now a plain altitude-0 order (phrase 39
+readback, no steering, no profile); the stepTick guidance
+block is removed.  Manual orders — keyboard, wheel, stick
+drag — descend literally to 0; touchdown uses the existing
+alt<=0 verdict (onStrip -> ROLLOUT, else crash) and the
+on-final LANDING capture.  Verified
+(/tmp/simtest/check_manual_land.ts MANUAL-LAND-OK): order 0
+stays 0 from keyboard and from a full-down drag; manual final
+(1000 ft on 270, order 0 at x=168) touches down at x=152 and
+completes (landings=1); Enter sends phrase 39 with cmdAlt=0.
+Full regression PASS (speech, takeoff-clear, parked-drawn,
+altbar, altgrid, bar, visibility, detail-takeoff, userfix,
+gen, diag_original_generator, hold-circle, dbg sweeps);
+tsc + vite build PASS.  Supersedes the "landing-guidance
+geometry remains an analog" note above: there is no guidance
+left to be an analog of.
