@@ -588,3 +588,14 @@ rule — per-aircraft `stepT` accumulator; every 2 ticks step (U8[b3]·(2px,1px)
 and altitude ±125 ft toward cmdAlt. Turn accumulator and ground-roll analogs
 unchanged. Tests after change: diag 142 ALL PASS, mouse2 PASS, STRAIGHT-OK,
 CIRCLE-OK, SPEECH-OK, AUDIO-OK, build OK.
+
+## 2026-12-28 (later): VOR glyph data fix (CURSOR_GLYPH was a wrong transcription)
+
+User report: VOR icon rendered as a crooked blob. Verified all icon tables in
+`assets.ts` byte-exact against `org_prg/M.PRG` (load $6000, 42 B/entry):
+ICON_TABLE (entries 0-23), ARROW_TABLE (24-31) and ICON_MTAIL (body[1008:1386])
+are exact; only CURSOR_GLYPH differed from entry 32 — it held arrow-like bytes
+(hand transcription) rendering a lopsided blob. Real entry 32 (body offset 1344)
+is a symmetric diamond ring (data==mask rows 63,252 / 240,15 / 192,3 / ...).
+CURSOR_GLYPH replaced with the M.PRG bytes; CURSOR_WHITE remap (pair 3->2) then
+renders it white as intended. Aircraft/arrow glyphs unaffected.

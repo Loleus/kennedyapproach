@@ -108,11 +108,15 @@ export const ICON_TRAIL = [20,60,40,60,0,0]; // $9011 sled period
 // pattern area at $5DF2..$5EFC), verified byte-exact against demo RAM $5992.
 export const ICON_MTAIL = [3, 0, 0, 3, 0, 0, 15, 0, 0, 15, 0, 0, 63, 254, 0, 63, 255, 0, 255, 248, 0, 255, 252, 0, 63, 254, 0, 63, 255, 0, 15, 0, 0, 15, 0, 0, 3, 0, 0, 3, 0, 0, 0, 48, 0, 0, 48, 0, 12, 240, 0, 12, 240, 0, 15, 255, 0, 15, 255, 0, 15, 252, 0, 15, 252, 0, 15, 240, 0, 15, 240, 0, 15, 240, 0, 15, 240, 0, 15, 252, 0, 15, 252, 0, 3, 224, 0, 3, 240, 0, 3, 224, 0, 3, 240, 0, 3, 224, 0, 3, 240, 0, 63, 255, 0, 63, 255, 0, 15, 252, 0, 15, 252, 0, 3, 240, 0, 3, 240, 0, 0, 192, 0, 0, 192, 0, 3, 0, 0, 3, 0, 0, 3, 140, 0, 3, 204, 0, 63, 252, 0, 63, 252, 0, 15, 252, 0, 15, 252, 0, 3, 252, 0, 3, 252, 0, 3, 252, 0, 3, 252, 0, 15, 252, 0, 15, 252, 0, 0, 192, 0, 0, 192, 0, 0, 240, 0, 0, 240, 0, 255, 252, 0, 255, 252, 0, 63, 255, 0, 63, 255, 0, 255, 252, 0, 255, 252, 0, 0, 240, 0, 0, 240, 0, 0, 192, 0, 0, 192, 0, 15, 252, 0, 15, 252, 0, 3, 252, 0, 3, 252, 0, 3, 252, 0, 3, 252, 0, 15, 252, 0, 15, 252, 0, 63, 252, 0, 63, 252, 0, 3, 204, 0, 3, 204, 0, 3, 0, 0, 3, 0, 0, 0, 192, 0, 0, 192, 0, 3, 240, 0, 3, 240, 0, 15, 252, 0, 15, 252, 0, 63, 255, 0, 63, 255, 0, 3, 240, 0, 3, 240, 0, 3, 240, 0, 3, 240, 0, 3, 48, 0, 3, 48, 0, 63, 240, 0, 63, 240, 0, 63, 192, 0, 63, 192, 0, 63, 192, 0, 63, 192, 0, 63, 240, 0, 63, 240, 0, 63, 252, 0, 63, 252, 0, 51, 192, 0, 51, 192, 0, 0, 192, 0, 0, 192, 0, 0, 0, 0, 0, 0, 0, 63, 252, 0, 63, 252, 0, 240, 15, 0, 240, 15, 0, 192, 3, 0, 192, 3, 0, 240, 15, 0, 240, 15, 0, 63, 252, 0, 63, 252, 0, 0, 0, 0, 0, 0, 0];
 
-// Engine cursor record (slot 0) glyph: M.PRG entry 32, stamped by
-// the blit at $90E4 instead of an aircraft icon while the user is
-// operating on the selected aircraft (see sim.ts prepareFrame).
+// Engine cursor record (slot 0) glyph: M.PRG entry 32 (body offset
+// 1344, 42 bytes), stamped by the blit at $90E4 instead of an
+// aircraft icon while the user is operating on the selected
+// aircraft, and as the VOR/holding marker (see sim.ts
+// prepareFrame).  Byte-exact vs org_prg/M.PRG (verified against
+// ICON_TABLE/ARROW_TABLE/ICON_MTAIL, which are also exact) — an
+// earlier hand transcription rendered as a lopsided blob.
 export const CURSOR_GLYPH = [
-  0,0,0,0,0,0,3,240,0,3,240,0,63,255,0,63,255,0,255,248,0,255,252,0,63,254,0,63,255,0,15,0,0,15,0,0,3,0,0,3,0,0,
+  0,0,0,0,0,0,63,252,0,63,252,0,240,15,0,240,15,0,192,3,0,192,3,0,240,15,0,240,15,0,63,252,0,63,252,0,0,0,0,0,0,0,
 ];
 
 // Command-entry arrow glyphs: M.PRG entries 24-31 (same $8F84 format as
