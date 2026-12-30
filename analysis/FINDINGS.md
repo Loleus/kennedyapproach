@@ -1302,27 +1302,11 @@ probe_sid4.py, player mode).  Findings:
   $33BC $11 = triangle+gate (13.5 kHz, ~inaudible); $448A/$394D
   $41 = pulse+gate with pulse width 0 (silent). Removals stand.
 
-## Audio correction 6 — deepsid WebSIDPlay engine renders phrases (true 6581)
+## Audio correction 6 — RETRACTED same day (user: freezes everything)
 
-- User supplied the full RSID (hvsc MUSICIANS/E/Electronic_Speech_Systems/
-  Kennedy_Approach.sid): RSID v2, load $9800, init $C580, play 0,
-  40 subsongs. J.PRG verbatim at $9800; driver = game N.PRG logic at
-  the same addresses with the sample buffer relocated to $C060.
-  Demo init(song): dispatch(song) then busy-wait on $FF query —
-  subsong N speaks phrase N at the $82 pilot pitch ($C56F=$64/$C571=$FD).
-- Engine: deepsid's WebSIDPlay backend (libsidplayfp 6510+CIA+SID
-  WASM, public/engine/). API verified in Node: emu_load_file
-  (allocates + filename; file must also exist in the emscripten FS —
-  ScriptNodePlayer shim + FS_createDataFile), emu_set_subsong(idx),
-  emu_compute_audio_samples -> _emu_get_audio_buffer/_length
-  (int16 mono @48k, 512/frame, L=R pairs are duplicated mono).
-  Subsong<->phrase mapping confirmed by voice-duration ratios
-  (arg19 v0/v1 = 1.098 vs essData ph19 1.103). Tower voice = same
-  bytes patched at $C56F=$00/$C571=$FF (file offsets 11757/11759),
-  separate FS name.
-- Port: sid.ts phrase buffers now rendered through the engine
-  (audio/engine.ts), time-aligned to essData tick streams
-  (active-span stretch + pads; scale guard 0.4..2.5). Nibble
-  playback kept as fallback until engine ready / on failure.
-  $FF hiss mixing (correction 5) layered on top unchanged.
-  org_prg/Kennedy_Approach.sid added. Suite 27/27.
+The deepsid-engine integration (one commit) was reverted entirely
+at user demand: it froze the game. public/engine/ and
+audio/engine.ts removed; sid.ts back to nibble playback (with the
+correction-5 $FF hiss layer). org_prg/Kennedy_Approach.sid kept
+(user's own commit f032bcf). Do not re-integrate a synchronous
+WASM renderer on the game thread.
