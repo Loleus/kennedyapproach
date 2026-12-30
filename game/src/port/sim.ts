@@ -716,7 +716,14 @@ export class KennedyRadar {
       const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 8);
       rollHd = RWY_HD(this.airport.code);
       const rrad = rollHd * Math.PI / 180;
-      startPt = [fx - Math.sin(rrad) * off, fy + Math.cos(rrad) * off];
+      // departures already parked at the threshold queue BEHIND
+      // this one (upwind): stacking every parked record on the
+      // identical point made several aircraft read as one plane
+      // on the scope while the bar counted them all (user report)
+      const queued = this.aircraft.filter(q => !q.destIsAirport && q.state === 'TAKEOFF').length;
+      const qoff = off + queued * 14;
+      startPt = [Math.max(2, Math.min(318, fx - Math.sin(rrad) * qoff)),
+                 Math.max(45, Math.min(198, fy + Math.cos(rrad) * qoff))];
     }
     // No gate-distance gating: in the trace slot 8 appears at
     // (320,124) exactly 64 s after slot 7 at the same gate, with
