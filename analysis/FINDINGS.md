@@ -699,3 +699,28 @@ Still open: the delayed $4174 column write for non-burst slots
 spawn dwell — port writes columns at creation (creation-lag
 discrepancy documented at the status-bar round); message/text
 ($8Dxx/$8Exx ESS enqueue) decode.
+
+## Serve rotation, timed-activation entry, dwell (probes act10/act11)
+
+Timed creations enter $3E9C via $3DE0 (return $3DA3 from the
+$3DA1 JSR) — NOT through the $265F burst loop — so the $4174
+column write at $2672 is skipped; the column first appears from a
+serve-path $4174 ($33E8/$3408). Serve rotation (probe_act11,
+$335A entries): SV$32 descends 25,24,...,1,0,25,... one slot per
+~38k steps (~0.07 clock-s; slot0 serve is long, ~227k gap after).
+But the serve-path $4174 is conditional: seed0 slot4 is served
+from @299881 yet its column is written only @4217066 (near its
+b10/SV$74 transition 133->132). Condition unread — port still
+writes timed columns at creation (documented lag discrepancy).
+
+Dwell (record b9 = SV$72), creation rule corrected: the $409C
+test (SV$01 vs 9 via $8B2A, Y=1) correlates 10/10 with SV68==10:
+SV68==10 -> dwell 60, b5 (SV$6A) 0; else dwell 240, b5 64
+(seed $FF: slot4 SV68=10 -> 60; AIR slots0/3 SV68=3/1 -> 240 —
+gate rule refuted). Decrement site $37FB: per serve of the slot
+when (SV$0C & 14)!=0 and dwell>0 (helpers $89EE dec, $8B40/$8B45
+signum tests, $8B65 AND), in a state-gated serve branch — empirics:
+AIR 60->59 once in 11 clock-s, GRD 240 never while parked. Dwell
+is clamped [60,240] at $37A3 ($8934) and spoken >>2 at $426A.
+Port: Aircraft.dwell stores the creation value; decrement not
+implemented (branch unread).

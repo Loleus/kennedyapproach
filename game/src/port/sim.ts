@@ -89,7 +89,8 @@ const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-
 
 // ---------------- radar ----------------
 export interface Aircraft {
-  id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean; origIdx: number; destIdx: number; gateTbl: number; sv68: number; // activation draw (gate / dest index) // $9614 letter indexes (SV7A/SV7C) for the bar ORIG/DEST columns
+  id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean; origIdx: number; destIdx: number; gateTbl: number; sv68: number; // activation draw (gate / dest index)
+  dwell: number; // SV$72 record byte: 60 if SV68==10 else 240 at creation ($40A1 test); state-gated decrement ($37FB) not yet decoded // $9614 letter indexes (SV7A/SV7C) for the bar ORIG/DEST columns
   // x = icon-left px (original (b0-6)*2), y = record b1 px.  The drawn
   // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/62.5.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
@@ -751,7 +752,7 @@ export class KennedyRadar {
       // airport — inbound: gate -> airport; outbound: airport -> gate
       orig: destIsAirport ? gate.label : this.airport.code,
       dest: act.sv68 === 10 ? this.airport.code : (destGate?.label ?? gate.label),
-      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, x, y, hd: hdInit,
+      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, dwell: act.sv68 === 10 ? 60 : 240, x, y, hd: hdInit,
       alt: spawnAlt,
       // parked departures await clearance (cmdAlt stays null until
       // the player/demo orders a climb — then the TAKEOFF roll runs)
