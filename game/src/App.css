@@ -1,38 +1,55 @@
-/* Kennedy Approach — native web menu (React/DOM buttons) over
-   the C64 canvas.  Panels are static and centered: no draggable
-   windows, no OS chrome, nothing to move around. */
+/* Kennedy Approach — one plain native menu panel (React/DOM),
+   in the spirit of the classic Tycoon/Locomotion options screens:
+   flat dark-grey panel, plain text rows, no frames, no boxes,
+   no decorative colours.  Audio/Graphics are views inside the
+   same panel — never extra windows, never draggable. */
 
 .app {
   position: relative;
   width: 100%;
   height: 100%;
-  background: #0b0e14;
+  background: #101010;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  font-family: ui-monospace, Consolas, monospace;
-  color: #dfe6f2;
+  gap: 8px;
+  font-family: Tahoma, Verdana, Arial, sans-serif;
+  color: #d8d8d8;
+}
+.app:fullscreen { background: #000; }
+
+.ka-screenwrap {
+  position: relative;
+  width: min(97vw, calc((100vh - 44px) * 1.6));
 }
 
 .game-screen {
-  width: min(97vw, calc((100vh - 64px) * 1.6));
+  display: block;
+  width: 100%;
   height: auto;
   aspect-ratio: 8 / 5;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   touch-action: none;
   background: #000;
-  /* C64-style grey border around the raster */
-  border: 10px solid #7b7b7b;
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px #000, 0 18px 60px rgba(0, 0, 0, 0.75);
   cursor: pointer;
 }
+.app.smooth .game-screen { image-rendering: auto; }
 
-/* ---------- native menu overlay panels ---------- */
+.ka-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0 2px,
+    rgba(0, 0, 0, 0.16) 2px 3px
+  );
+}
+
+/* ---------- the one menu panel ---------- */
 .ka-overlay {
   position: absolute;
   inset: 0;
@@ -45,209 +62,141 @@
 
 .ka-panel {
   pointer-events: auto;
-  width: min(540px, 94vw);
+  width: min(440px, 94vw);
   max-height: 92vh;
   overflow-y: auto;
-  background: rgba(13, 18, 32, 0.94);
-  border: 2px solid #7b7b7b;
-  border-radius: 8px;
-  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.7);
-  padding: 20px 22px;
-  text-align: center;
+  background: #262626;
+  padding: 20px 22px 14px;
 }
 
 .ka-panel h1 {
-  font-size: 30px;
-  letter-spacing: 0.06em;
-  color: #ffd75e;
-  margin-bottom: 4px;
-}
-.ka-panel h2 {
-  font-size: 22px;
-  letter-spacing: 0.08em;
-  color: #ffd75e;
-  margin-bottom: 6px;
-}
-.ka-sub {
-  color: #9fb0cc;
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  margin-bottom: 14px;
-}
-.ka-blurb {
-  font-size: 13px;
-  line-height: 1.5;
-  color: #c8d4ea;
-  margin-top: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #f0f0f0;
+  margin-bottom: 16px;
 }
 
-.ka-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
-  text-align: left;
+.ka-label {
+  font-size: 11px;
+  color: #8f8f8f;
+  margin: 14px 0 5px;
 }
+.ka-label:first-of-type { margin-top: 0; }
 
-.ka-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
+/* plain text rows — the whole "button" look */
 .ka-btn {
   font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #dfe6f2;
-  background: #26314d;
-  border: 1px solid #5a6a8a;
-  border-radius: 6px;
-  padding: 9px 16px;
+  font-size: 13px;
+  color: #cfcfcf;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 6px 8px;
   cursor: pointer;
+  text-align: left;
 }
-.ka-btn:hover { filter: brightness(1.25); }
-.ka-btn:active { transform: translateY(1px); }
-.ka-btn.primary {
-  background: #5b3ea8;
-  border-color: #3c2a70;
-  color: #fff;
-}
-.ka-btn.big { font-size: 17px; padding: 12px 26px; }
+.ka-btn:hover { color: #fff; background: #333; }
+.ka-btn.on { color: #fff; background: #3a3a3a; }
 
 .ka-btn.choice {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
   width: 100%;
-  padding: 10px 14px;
-  text-align: left;
 }
-.ka-btn.choice.on {
-  background: #5b3ea8;
-  border-color: #ffd75e;
-  color: #fff;
-}
-.ka-code {
-  font-weight: 800;
-  font-size: 16px;
-  background: #0b0e14;
-  color: #ffd75e;
-  border: 1px solid #5a6a8a;
-  border-radius: 5px;
-  padding: 5px 9px;
-  min-width: 58px;
-  text-align: center;
-}
-.ka-main { display: flex; flex-direction: column; flex: 1; }
-.ka-pay { font-size: 12px; color: #9fb0cc; font-weight: 400; }
-.ka-btn.choice.on .ka-pay { color: #ddd2ff; }
-.ka-go { font-weight: 800; color: #ffd75e; }
+.ka-name { flex: 1; }
+.ka-meta { font-size: 12px; color: #8f8f8f; }
+.ka-btn.choice.on .ka-meta { color: #bdbdbd; }
 
-.ka-verdict {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  margin-bottom: 4px;
+.ka-list { display: flex; flex-direction: column; }
+
+/* skill level: one plain row of names */
+.ka-skillrow { display: flex; gap: 2px; flex-wrap: wrap; }
+.ka-btn.skill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 8px;
 }
-.ka-verdict.good { color: #7ee2a0; }
-.ka-verdict.bad { color: #ff8a80; }
+.ka-btn.skill small { font-size: 11px; color: #8f8f8f; }
+.ka-btn.skill.on small { color: #bdbdbd; }
+
+/* bottom links inside the panel (Demo / Replay / Audio / Graphics) */
+.ka-links {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.ka-link {
+  font: inherit;
+  font-size: 13px;
+  color: #a8a8a8;
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.ka-link:hover { color: #fff; background: #333; }
+
+/* settings rows (Audio / Graphics views) */
+.ka-settingrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: #cfcfcf;
+}
+.ka-settingrow input[type='range'] {
+  flex: 1;
+  accent-color: #8f8f8f;
+}
+.ka-valuetext { font-size: 12px; color: #8f8f8f; min-width: 34px; text-align: right; }
+
+/* evaluation */
+.ka-verdict {
+  font-size: 14px;
+  color: #f0f0f0;
+  margin-bottom: 3px;
+}
+.ka-verdict.sub { font-size: 12px; color: #a8a8a8; }
 
 .ka-stats {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin: 12px 0 16px;
-  text-align: left;
+  gap: 3px;
+  margin: 12px 0 14px;
 }
 .ka-stats > div {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px dashed #3d4c6e;
-  padding-bottom: 3px;
   font-size: 13px;
-  letter-spacing: 0.06em;
+  color: #b5b5b5;
 }
-.ka-stats b { color: #ffd75e; }
+.ka-stats b { font-weight: 600; color: #e8e8e8; }
 
-.ka-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #9fb0cc;
-  margin: 16px 0 8px;
-  text-align: left;
-}
-.ka-sub2 {
-  color: #9fb0cc;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-align: left;
-}
-.ka-skillrow {
-  display: flex;
-  gap: 6px;
-}
-.ka-btn.skill {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 4px;
-  line-height: 1.25;
-}
-.ka-btn.skill b { font-size: 16px; }
-.ka-btn.skill span { font-size: 11px; letter-spacing: 0.02em; }
-.ka-btn.skill small { font-size: 11px; font-weight: 400; color: #9fb0cc; }
-.ka-btn.skill.on {
-  background: #5b3ea8;
-  border-color: #ffd75e;
-  color: #fff;
-}
-.ka-btn.skill.on small { color: #ddd2ff; }
-
-/* ---------- footer caption strip ---------- */
+/* ---------- minimal footer (radar only) ---------- */
 .ka-footer {
-  width: min(97vw, calc((100vh - 64px) * 1.6));
+  width: min(97vw, calc((100vh - 44px) * 1.6));
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  color: #b8b8b8;
   font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: #8f8f8f;
   user-select: none;
   -webkit-user-select: none;
 }
-
-.ka-hint {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ka-state {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  color: #ffd75e;
-}
-
-.ka-sound, .ka-fbtn {
+.ka-state { display: flex; align-items: center; gap: 4px; }
+.ka-fbtn {
   font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  color: #b8b8b8;
-  background: #26314d;
-  border: 1px solid #5a6a8a;
-  border-radius: 4px;
-  padding: 3px 9px;
+  font-size: 12px;
+  color: #a8a8a8;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
   cursor: pointer;
 }
-.ka-sound:hover, .ka-fbtn:hover { color: #fff; filter: brightness(1.2); }
-.ka-fbtn.danger { background: #7d3a33; border-color: #a3544a; color: #ffe2de; }
+.ka-fbtn:hover { color: #fff; background: #333; }

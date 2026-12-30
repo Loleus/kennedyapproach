@@ -27,6 +27,7 @@ class SidVoice {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   muted = false;
+  volume = 1;
 
   ensure(): void {
     if (!this.ctx) {
@@ -34,7 +35,7 @@ class SidVoice {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.14;
+      this.master.gain.value = this.muted ? 0 : 0.14 * this.volume;
       this.master.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
@@ -43,7 +44,14 @@ class SidVoice {
   setMuted(m: boolean): void {
     this.muted = m;
     if (this.master && this.ctx) {
-      this.master.gain.setValueAtTime(m ? 0 : 0.14, this.ctx.currentTime);
+      this.master.gain.setValueAtTime(m ? 0 : 0.14 * this.volume, this.ctx.currentTime);
+    }
+  }
+
+  setVolume(v: number): void {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.master && this.ctx) {
+      this.master.gain.setValueAtTime(this.muted ? 0 : 0.14 * this.volume, this.ctx.currentTime);
     }
   }
 

@@ -1,12 +1,16 @@
-// Kennedy Approach — ONE native React menu panel before playing:
-// skill level + airport offers + DEMO / REPLAY FROM DISK as real
-// DOM buttons (the session's ground rule: everything chosen from
+// Kennedy Approach — ONE plain native React menu panel before
+// playing: skill level + airport offers + Demo flight / Replay
+// from disk, plus Audio and Graphics views inside the same
+// panel (sound on/off and volume; fullscreen, smooth scaling,
+// scanlines — persisted in localStorage).  Everything is a real
+// DOM button (the session's ground rule: everything chosen from
 // the native web menu in React/JavaScript).  No sequential
-// panels, no draggable windows, no raster-text menu screens.
+// panels, no draggable windows, no raster-text menu screens,
+// no frames or decorative colours — plain text rows on a flat
+// panel, like the classic Tycoon-era options screens.
 // The canvas shows the title picture behind the menu and the
-// radar during a shift; EVALUATION after the shift is one more
-// native panel with buttons.  Keyboard shortcuts mirror the
-// buttons.
+// radar during a shift; EVALUATION after the shift uses the
+// same plain panel.  Keyboard shortcuts mirror the buttons.
 //
 // Career logic is 6.PRG BASIC (l20 RK=1 per run; l100-160 options;
 // l500-549 offers; l599-622 evaluation/pay; l700-751 eval options):
@@ -29,6 +33,27 @@ import { sid } from './audio/sid';
 import './App.css';
 
 type Phase = 'menu' | 'radar' | 'eval';
+type MenuView = 'main' | 'audio' | 'graphics';
+
+interface Settings { muted: boolean; volume: number; smooth: boolean; scanlines: boolean }
+const SETTINGS_KEY = 'kennedy-approach-settings';
+const DEFAULT_SETTINGS: Settings = { muted: false, volume: 1, smooth: false, scanlines: false };
+
+function loadSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const j = JSON.parse(raw) as Partial<Settings>;
+    return {
+      muted: typeof j.muted === 'boolean' ? j.muted : DEFAULT_SETTINGS.muted,
+      volume: typeof j.volume === 'number' ? Math.max(0, Math.min(1, j.volume)) : DEFAULT_SETTINGS.volume,
+      smooth: typeof j.smooth === 'boolean' ? j.smooth : DEFAULT_SETTINGS.smooth,
+      scanlines: typeof j.scanlines === 'boolean' ? j.scanlines : DEFAULT_SETTINGS.scanlines,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
 
 interface HudSnap { paused: boolean; demo: boolean; turbo: boolean }
 
@@ -59,6 +84,7 @@ export default function App() {
   const planeDragRef = useRef<{ startX: number; startY: number } | null>(null);
   const wheelThrottleRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const appRef = useRef<HTMLDivElement>(null);
 
   const [phase, setPhase] = useState<Phase>('menu');
   const phaseRef = useRef<Phase>('menu');
@@ -75,7 +101,9 @@ export default function App() {
   const [hud, setHud] = useState<HudSnap | null>(null);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
-  const [muted, setMuted] = useState(false);
+  const [menuView, setMenuView] = useState<MenuView>('main');
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+  const [isFs, setIsFs] = useState(false);
 
   const shiftMetaRef = useRef<ShiftMeta>({ airportIdx: 0, skill: 1, rk: 1 });
   const lastShiftRef = useRef<SavedShift | null>(null);
@@ -95,8 +123,33 @@ export default function App() {
     return () => clearInterval(iv);
   }, [phase, pollHud]);
 
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((s) => ({ ...s, ...patch }));
+  }, []);
+
   const toggleMute = useCallback(() => {
-    setMuted((m) => { sid.setMuted(!m); return !m; });
+    setSettings((s) => ({ ...s, muted: !s.muted }));
+  }, []);
+
+  // apply + persist Audio/Graphics settings
+  useEffect(() => {
+    sid.setMuted(settings.muted);
+    sid.setVolume(settings.volume);
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ }
+  }, [settings]);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    } else {
+      void appRef.current?.requestFullscreen().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFs = () => setIsFs(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
 
   // ---- flow (6.PRG career in one menu panel) ----
@@ -111,6 +164,7 @@ export default function App() {
     }
     const { m1, m2 } = offerRange(mode === 'new' ? Math.min(rkRef.current, 5) : rkRef.current);
     setOfferSel((v) => Math.max(m1, Math.min(m2, v)));
+    setMenuView('main');
     setPhase('menu');
   }, []);
 
@@ -264,6 +318,14 @@ export default function App() {
       if (e.code === 'KeyM') { toggleMute(); return; }
       const ph = phaseRef.current;
       if (ph === 'menu') {
+        if (menuView !== 'main') {
+          if (e.code === 'Escape' || e.code === 'Backspace') {
+            e.preventDefault();
+            setMenuView('main');
+            sid.move();
+          }
+          return;
+        }
         const { m1, m2 } = offerRange(skillDigit);
         if (e.code.startsWith('Digit')) {
           const d = parseInt(e.code.slice(5), 10);
@@ -340,7 +402,7 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onBlur);
     };
-  }, [evalActivate, evalData, evalSel, offerSel, pollHud, skillDigit, startFromMenu, startShift, toggleMute]);
+  }, [evalActivate, evalData, evalSel, menuView, offerSel, pollHud, skillDigit, startFromMenu, startShift, toggleMute]);
 
   // ---- render loop: PAL 50 Hz fixed-step sim + VIC frame ----
   useEffect(() => {
@@ -479,39 +541,35 @@ export default function App() {
 
   const ev = evalData;
   const evNoErrors = !!ev && ev.crashes + ev.badExits + ev.emergExits + ev.conflictMinInt + ev.delayMinInt === 0;
-  const evVerdict = !ev ? '' : ev.fired ? "YOU'VE BEEN FIRED !" :
-    evNoErrors ? 'CONGRATULATIONS, NO ERRORS !' : 'GOOD WORK !';
-
-  const hint =
-    phase === 'menu' ? 'CHOOSE SKILL LEVEL, THEN CLICK AN AIRPORT TO FLY' :
-    phase === 'eval' ? 'EVALUATION — CHOOSE AN OPTION' :
-    hud?.demo ? 'DEMO FLIGHT · CLICK OR PRESS ANY KEY TO EXIT' :
-    'DRAG = STICK · WHEEL = ALTITUDE · TAB NEXT · ENTER LAND · H HOLD · SPACE TURBO · F1 PAUSE · ESC END SHIFT';
+  const evVerdictText = !ev ? '' : ev.fired ? "You've been fired" :
+    evNoErrors ? 'Congratulations — no errors' : 'Good work';
 
   return (
-    <div className="app">
-      <canvas
-        ref={canvasRef}
-        className="game-screen"
-        width={960}
-        height={600}
-        onPointerDown={onCanvasPointerDown}
-        onPointerMove={onCanvasPointerMove}
-        onPointerUp={onCanvasPointerUp}
-        onPointerCancel={onCanvasPointerUp}
-        onWheel={onCanvasWheel}
-        onContextMenu={(e) => e.preventDefault()}
-      />
+    <div className={`app${settings.smooth ? ' smooth' : ''}`} ref={appRef}>
+      <div className="ka-screenwrap">
+        <canvas
+          ref={canvasRef}
+          className="game-screen"
+          width={960}
+          height={600}
+          onPointerDown={onCanvasPointerDown}
+          onPointerMove={onCanvasPointerMove}
+          onPointerUp={onCanvasPointerUp}
+          onPointerCancel={onCanvasPointerUp}
+          onWheel={onCanvasWheel}
+          onContextMenu={(e) => e.preventDefault()}
+        />
+        {settings.scanlines && <div className="ka-scanlines" />}
+      </div>
       <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onReplayFile} />
 
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       <div className="ka-overlay">
-        {phase === 'menu' && (
+        {phase === 'menu' && menuView === 'main' && (
           <div className="ka-panel">
-            <h1>KENNEDY APPROACH</h1>
-            <p className="ka-sub">by Andy Hollis · MicroProse 1985</p>
+            <h1>Kennedy Approach</h1>
 
-            <p className="ka-label">SKILL LEVEL</p>
+            <p className="ka-label">Skill</p>
             <div className="ka-skillrow">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
@@ -520,15 +578,13 @@ export default function App() {
                   className={`ka-btn skill ${skillDigit === n ? 'on' : ''}`}
                   onClick={click(() => pickSkill(n))}
                 >
-                  <b>{n}</b>
                   <span>{SKILL_NAMES[n - 1]}</span>
                   <small>{SHIFT_HOURS[n - 1]}h</small>
                 </button>
               ))}
             </div>
-            <p className="ka-sub2">RATING GS {gsOfRk(skillDigit)} · SALARY ${salaryMoOfRk(skillDigit) * 12}/YR</p>
 
-            <p className="ka-label">JOB OFFERS — CLICK AN AIRPORT TO FLY</p>
+            <p className="ka-label">Airport</p>
             <div className="ka-list">
               {offers.map((o) => (
                 <button
@@ -538,93 +594,135 @@ export default function App() {
                   onMouseEnter={() => setOfferSel(o.ap1)}
                   onClick={click(() => startFromMenu(o.ap1))}
                 >
-                  <span className="ka-code">{o.code}</span>
-                  <span className="ka-main">
-                    <span>{o.ap1}) {o.name}</span>
-                    <span className="ka-pay">{SKILL_NAMES[o.skill - 1]} · {SHIFT_HOURS[o.skill - 1]}h shift</span>
-                  </span>
-                  <span className="ka-go">FLY →</span>
+                  <span className="ka-name">{o.name}</span>
+                  <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {SHIFT_HOURS[o.skill - 1]}h</span>
                 </button>
               ))}
             </div>
 
-            <div className="ka-row">
-              <button type="button" className="ka-btn" onClick={click(() => startShift(0, { demo: true }))}>DEMO FLIGHT</button>
-              <button type="button" className="ka-btn" onClick={click(() => fileRef.current?.click())}>REPLAY FROM DISK</button>
+            <div className="ka-links">
+              <button type="button" className="ka-link" onClick={click(() => startShift(0, { demo: true }))}>Demo flight</button>
+              <button type="button" className="ka-link" onClick={click(() => fileRef.current?.click())}>Replay from disk</button>
+              <button type="button" className="ka-link" onClick={click(() => setMenuView('audio'))}>Audio</button>
+              <button type="button" className="ka-link" onClick={click(() => setMenuView('graphics'))}>Graphics</button>
             </div>
-            <p className="ka-blurb">
-              In the radar: click a plane and drag like a joystick —
-              left/right turns, up/down climbs or descends; full down on final lands it.
-            </p>
+          </div>
+        )}
+
+        {phase === 'menu' && menuView === 'audio' && (
+          <div className="ka-panel">
+            <h1>Audio</h1>
+            <div className="ka-list">
+              <button type="button" className="ka-btn choice" onClick={click(() => updateSettings({ muted: !settings.muted }))}>
+                <span className="ka-name">Sound</span>
+                <span className="ka-meta">{settings.muted ? 'Off' : 'On'}</span>
+              </button>
+            </div>
+            <div className="ka-settingrow">
+              <span>Volume</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(settings.volume * 100)}
+                onChange={(e) => updateSettings({ volume: parseInt(e.target.value, 10) / 100 })}
+              />
+              <span className="ka-valuetext">{Math.round(settings.volume * 100)}%</span>
+            </div>
+            <div className="ka-links">
+              <button type="button" className="ka-link" onClick={click(() => setMenuView('main'))}>&lt; Back</button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'menu' && menuView === 'graphics' && (
+          <div className="ka-panel">
+            <h1>Graphics</h1>
+            <div className="ka-list">
+              <button type="button" className="ka-btn choice" onClick={click(toggleFullscreen)}>
+                <span className="ka-name">Fullscreen</span>
+                <span className="ka-meta">{isFs ? 'On' : 'Off'}</span>
+              </button>
+              <button type="button" className="ka-btn choice" onClick={click(() => updateSettings({ smooth: !settings.smooth }))}>
+                <span className="ka-name">Smooth scaling</span>
+                <span className="ka-meta">{settings.smooth ? 'On' : 'Off'}</span>
+              </button>
+              <button type="button" className="ka-btn choice" onClick={click(() => updateSettings({ scanlines: !settings.scanlines }))}>
+                <span className="ka-name">Scanlines</span>
+                <span className="ka-meta">{settings.scanlines ? 'On' : 'Off'}</span>
+              </button>
+            </div>
+            <div className="ka-links">
+              <button type="button" className="ka-link" onClick={click(() => setMenuView('main'))}>&lt; Back</button>
+            </div>
           </div>
         )}
 
         {phase === 'eval' && ev && (
           <div className="ka-panel">
-            <h2>EVALUATION</h2>
-            <div className={`ka-verdict ${ev.fired ? 'bad' : 'good'}`}>{evVerdict}</div>
+            <h1>Evaluation</h1>
+            <div className="ka-verdict">{evVerdictText}</div>
             {ev.promotedToRk !== null && (
-              <div className="ka-verdict good">YOU'VE BEEN PROMOTED TO GS{gsOfRk(ev.promotedToRk)}!</div>
+              <div className="ka-verdict sub">Promoted to GS{gsOfRk(ev.promotedToRk)}</div>
             )}
             <div className="ka-stats">
-              {ev.crashes > 0 && <div><span>CRASH(ES)</span><b>{ev.crashes}</b></div>}
-              {ev.badExits > 0 && <div><span>BAD EXIT(S)</span><b>{ev.badExits}</b></div>}
-              {ev.emergExits > 0 && <div><span>EXIT(S) WITH EMERGENCY</span><b>{ev.emergExits}</b></div>}
-              {ev.conflictMinInt > 0 && <div><span>MINUTE(S) CONFLICT</span><b>{ev.conflictMinInt}</b></div>}
-              {ev.delayMinInt > 0 && <div><span>MINUTES(S) FLIGHT DELAYS</span><b>{ev.delayMinInt}</b></div>}
-              {ev.completions > 0 && <div><span>FLIGHT COMPLETIONS</span><b>{ev.completions}</b></div>}
-              {ev.emergLandings > 0 && <div><span>EMERGENCY LANDINGS</span><b>{ev.emergLandings}</b></div>}
-              {!ev.fired && <div><span>SALARY</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
-              {!ev.fired && <div><span>BONUS</span><b>${ev.bonus.toLocaleString()}</b></div>}
-              <div><span>CAREER TOTAL</span><b>${ev.careerTotal.toLocaleString()}</b></div>
+              {ev.crashes > 0 && <div><span>Crashes</span><b>{ev.crashes}</b></div>}
+              {ev.badExits > 0 && <div><span>Bad exits</span><b>{ev.badExits}</b></div>}
+              {ev.emergExits > 0 && <div><span>Exits with emergency</span><b>{ev.emergExits}</b></div>}
+              {ev.conflictMinInt > 0 && <div><span>Conflict minutes</span><b>{ev.conflictMinInt}</b></div>}
+              {ev.delayMinInt > 0 && <div><span>Delay minutes</span><b>{ev.delayMinInt}</b></div>}
+              {ev.completions > 0 && <div><span>Completed flights</span><b>{ev.completions}</b></div>}
+              {ev.emergLandings > 0 && <div><span>Emergency landings</span><b>{ev.emergLandings}</b></div>}
+              {!ev.fired && <div><span>Salary</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
+              {!ev.fired && <div><span>Bonus</span><b>${ev.bonus.toLocaleString()}</b></div>}
+              <div><span>Career total</span><b>${ev.careerTotal.toLocaleString()}</b></div>
             </div>
             <div className="ka-list">
               <button type="button" className={`ka-btn choice ${evalSel === 1 ? 'on' : ''}`}
                 onMouseEnter={() => setEvalSel(1)} onClick={click(() => evalActivate(1))}>
-                1) {ev.continueCareer ? 'CONTINUE CAREER' : 'NEW GAME'}
+                <span className="ka-name">{ev.continueCareer ? 'Continue career' : 'New game'}</span>
               </button>
               <button type="button" className={`ka-btn choice ${evalSel === 2 ? 'on' : ''}`}
                 onMouseEnter={() => setEvalSel(2)} onClick={click(() => evalActivate(2))}>
-                2) INSTANT REPLAY
+                <span className="ka-name">Instant replay</span>
               </button>
               <button type="button" className={`ka-btn choice ${evalSel === 3 ? 'on' : ''}`}
                 onMouseEnter={() => setEvalSel(3)} onClick={click(() => evalActivate(3))}>
-                3) SAVE REPLAY
+                <span className="ka-name">Save replay</span>
               </button>
               {ev.continueCareer && (
                 <button type="button" className={`ka-btn choice ${evalSel === 4 ? 'on' : ''}`}
                   onMouseEnter={() => setEvalSel(4)} onClick={click(() => evalActivate(4))}>
-                  4) RESTART ENTIRE GAME
+                  <span className="ka-name">Restart entire game</span>
                 </button>
               )}
             </div>
           </div>
         )}
+
       </div>
 
       <div className="ka-footer">
-        <span className="ka-hint">{hint}</span>
+        <span>
+          {phase === 'radar' && hud?.paused && 'Paused'}
+          {phase === 'radar' && hud?.turbo && ' Turbo'}
+          {phase === 'radar' && isReplayRef.current && ' Replay'}
+        </span>
         <span className="ka-state">
           {phase === 'radar' && hud?.demo && (
-            <button type="button" className="ka-fbtn" onClick={click(exitDemo)}>EXIT DEMO</button>
+            <button type="button" className="ka-fbtn" onClick={click(exitDemo)}>Exit demo</button>
           )}
           {phase === 'radar' && hud && !hud.demo && (
             <>
               <button type="button" className="ka-fbtn"
                 onClick={click(() => { const r = radarRef.current; if (r) { r.paused = !r.paused; pollHud(); } })}>
-                {hud?.paused ? 'RESUME' : 'PAUSE'}
+                {hud?.paused ? 'Resume' : 'Pause'}
               </button>
-              <button type="button" className="ka-fbtn danger" onClick={click(() => endShiftRef.current())}>
-                END SHIFT
+              <button type="button" className="ka-fbtn" onClick={click(() => endShiftRef.current())}>
+                End shift
               </button>
             </>
           )}
-          {hud?.paused && <span>PAUSED&nbsp;&nbsp;</span>}
-          {hud?.turbo && <span>TURBO&nbsp;&nbsp;</span>}
-          {phase === 'radar' && isReplayRef.current && <span>REPLAY&nbsp;&nbsp;</span>}
-          <button type="button" className="ka-sound" onClick={click(toggleMute)}>
-            SOUND {muted ? 'OFF' : 'ON'} (M)
-          </button>
         </span>
       </div>
     </div>
