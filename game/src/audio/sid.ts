@@ -27,6 +27,9 @@
 // WebAudio implementation: one square oscillator per beep through
 // a master gain (the $D418 volume).  The context is created lazily
 // on the first user gesture (browser autoplay policy).
+// Phrase timbre comes from the author's WebSID core (wozzle-c64)
+// rendering Kennedy_Approach.sid (audio/sidEngine.ts); the nibble
+// streams remain as fallback and timing reference.
 //
 // Spoken messages are the original ESS recordings: tick-accurate
 // sample streams captured from the N.PRG driver + J.PRG data
@@ -41,6 +44,7 @@
 // like the original builders.
 
 import { ESS_VOICE0, ESS_VOICE1, ESS_RATE } from './essData';
+import { sidEngineInit, sidEngineRenderPhrase } from './sidEngine';
 
 // Pause fragment durations in driver ticks (9659 Hz), rig-measured
 // (tools/probe_essrig.py gen: frags 40-44 streams are pure idle
@@ -86,6 +90,7 @@ class SidVoice {
       this.master.connect(this.filter);
       this.filter.connect(this.trimGain);
       this.trimGain.connect(this.ctx.destination);
+      sidEngineInit(this.ctx.sampleRate); // author's WebSID core (wozzle-c64), async
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
@@ -142,6 +147,15 @@ class SidVoice {
     if (!this.ctx) return null;
     if (!this.phraseBufs) this.phraseBufs = [ESS_VOICE0.map(() => null), ESS_VOICE1.map(() => null)];
     if (this.phraseBufs[voice][idx]) return this.phraseBufs[voice][idx];
+    // Preferred: true 6581 render via the author's WebSID core
+    // (wozzle-c64), time-aligned to the essData tick stream.
+    const eng = sidEngineRenderPhrase(idx, voice, this.ctx.sampleRate);
+    if (eng) {
+      const eb = this.ctx.createBuffer(1, eng.length, this.ctx.sampleRate);
+      eb.getChannelData(0).set(eng);
+      this.phraseBufs[voice][idx] = eb;
+      return eb;
+    }
     const ph = (voice === 1 ? ESS_VOICE1 : ESS_VOICE0)[idx];
     if (!ph) return null;
     const bin = atob(ph.b64);

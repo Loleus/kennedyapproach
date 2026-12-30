@@ -1310,3 +1310,26 @@ audio/engine.ts removed; sid.ts back to nibble playback (with the
 correction-5 $FF hiss layer). org_prg/Kennedy_Approach.sid kept
 (user's own commit f032bcf). Do not re-integrate a synchronous
 WASM renderer on the game thread.
+
+## Audio correction 7 — author's WebSID core (wozzle-c64)
+
+Correction 6 (deepsid backend glue) remains RETRACTED — it froze
+the game.  The engine now is the author's own proven core from
+Loleus/wozzle-c64, copied verbatim (`game/src/audio/webSid6581Core.ts`
++ embedded WASM `webSidWasmBinary.ts`, inflated with `fflate`),
+playing `org_prg/Kennedy_Approach.sid` (base64 in
+`kennedySidBinary.ts`).  The RSID has 40 subtunes; subtune N is
+ESS phrase N (duration-verified for all 40).  Each subtune is
+rendered in both of the game's pitch sets — pilot `$82` native,
+tower `$81` (`$C56F=$00/$C571=$FF` patched bytes) — by
+`sidEngine.ts` as a background preload after the first gesture.
+
+Kennedy's driver does not restart through the core's
+`selectSubtune` (verified: emu stays silent after any render),
+so every phrase uses a fresh core instance.  Renders are aligned
+to the essData tick streams by envelope cross-correlation
+(offset+scale search, init-burst exclusion) and cached;
+`sid.ts` prefers them and falls back to the nibble buffers for
+anything not yet rendered.  The correction-5 V2-noise overlay
+for `$FF/$81/$82` fragments stays in `sid.ts` (those register
+writes are not part of any subtune phrase).
