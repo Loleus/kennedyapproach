@@ -226,18 +226,20 @@ const SPAWN_ALT_FT = 5000; // manual: incoming aircraft always enter at 5000 ft 
 // the strip end, clear of the touchdown zone).
 const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20, NYC: 20 };
 // One-way runway: landings and takeoffs use a single direction
-// per field, approach from the corridor side:
-//   ATL/FTW/DCA: roll EAST (hd 90), approach from the west — the
-//     printed corridor lane runs north-south west of the strip
-//     and turns onto the strip heading east (ATL approach side
-//     also reported from the original by the user).
+// per field:
+//   ATL: roll WEST (hd 270), approach from the east — traced:
+//     every timetable arrival finals westbound into the field
+//     (EAST/SOUTH/NORTHB corridors all turn onto 270), and the
+//     parked departure records sit at (144,124), east of strip
+//     centre (132) at the WESTBOUND threshold end.
 //   NYC: roll WEST (hd 270), approach from the east — demo RAM
 //     slot 13 rolls west from the ground stack east of centre
 //     on the NYC strip (altitude bytes 0->2->28, x 160->158->132).
+//   FTW/DCA: WEST (270) by analogy with the two traced
+//     horizontal fields (untraced).
 //   DEN: roll SOUTH (hd 180), approach from the north corridor
-//     band — by the same corridor-side analogy; no DEN dump
-//     exists, so this one is inferred, not measured.
-const RWY_HD = (code: string): number => code === 'NYC' ? 270 : code === 'DEN' ? 180 : 90;
+//     band — no DEN dump exists, so this one is inferred.
+const RWY_HD = (code: string): number => code === 'DEN' ? 180 : 270;
 // Commanded-arrow pattern rendered WHITE without touching board
 // colors: the dumped arrow data uses solid multicolor pairs 11,
 // which render the CELL color (purple 4 on the map, faithful to
@@ -468,7 +470,9 @@ export class KennedyRadar {
       // and ALWAYS roll in the field's one-way direction (RWY_HD),
       // spawning inside the upwind strip end (opposite the roll)
       const fx = apG.x, fy = apG.y; // field ground point (strip centre)
-      const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 2);
+      // traced ATL parked records sit 12 px east of strip centre
+      // (144 vs centre 132) at the westbound threshold
+      const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 8);
       rollHd = RWY_HD(this.airport.code);
       const rrad = rollHd * Math.PI / 180;
       startPt = [fx - Math.sin(rrad) * off, fy + Math.cos(rrad) * off];
@@ -515,9 +519,9 @@ export class KennedyRadar {
     // the autopilot's traffic never shares an altitude in the hold
     let arrCmdAlt: number | null = null;
     if (this.demo && destIsAirport) {
-      for (const L of [0, 1, 2, 3, -1, -2, 4, 5, -3, 6, 7, 8, 9]) {
+      for (const L of [0, 1, 2, -1, -2, 3]) {
         const layer = spawnAlt + 1000 * L;
-        if (layer < 2000 || layer > 12000) continue;
+        if (layer < 3000 || layer > 8000) continue;
         if (!this.aircraft.some(b => b.destIsAirport && Math.abs((b.cmdAlt ?? b.alt) - layer) < 500)) { arrCmdAlt = layer; break; }
       }
       if (arrCmdAlt === null) arrCmdAlt = spawnAlt;
@@ -761,11 +765,11 @@ export class KennedyRadar {
         }
         // demo autopilot clears parked departures (cruise climb)
         // so the attract scope stays alive — paced: one roll at a
-        // time, >=12 ticks apart, and never into an arrival on
+        // time, >=30 ticks apart, and never into an arrival on
         // final (the rotation point sits on the centreline the
         // arrivals fly down)
         if (this.demo && a.state === 'TAKEOFF' && a.alt <= 0 && (a.cmdAlt ?? 0) <= 0 &&
-            this.clockSec - this.lastDepReleaseClock >= 12 &&
+            this.clockSec - this.lastDepReleaseClock >= 30 &&
             !this.aircraft.some(b => b !== a && b.state === 'TAKEOFF' && (b.cmdAlt ?? 0) > 0) &&
             !this.aircraft.some(b => b !== a && b.destIsAirport && b.alt > 0 && Math.hypot(b.x + 12 - ap.x, b.y - ap.y) < 200)) {
           a.cmdAlt = CRUISE_ALT[a.type] ?? CRUISE_ALT.JET;
@@ -894,7 +898,7 @@ export class KennedyRadar {
           a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
           a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
           if (a.rollT >= 5) { a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360; }
-        } else {
+        } else if (a.state === 'TAXI' || a.state === 'TAXI_OUT') {
           const uG = a.speed * 2;
           a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
           a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
@@ -1207,12 +1211,10 @@ export class KennedyRadar {
         const rows = Math.max(2, trimTrail - 1);
         const off = (0x902D - 2 * rows) - SLED_BASE;
         if (off >= 0) {
-          // stamped twice 1 px apart: the sled pattern has empty
-          // rows (period ..0,0) making low-altitude columns nearly
-          // invisible; densifying keeps the same extent (glyph to
-          // ground point) readable at every altitude
+          // single stamp, exactly as the engine: the sled pattern
+          // is dotted (period ..0,0 rows stay empty), so the
+          // column reads as separate pixels under the glyph
           this.stampIcon(SLED, off, zB5 + 8, zB7g + 7, rows, 1);
-          this.stampIcon(SLED, off, zB5 + 8, zB7g + 8, rows, 1);
         }
       }
       if (a.slot * 10 + 10 <= DETAIL_PATS.length) {
