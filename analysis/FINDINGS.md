@@ -1280,3 +1280,24 @@ probe_sid4.py, player mode).  Findings:
   whole pilot answer in contact; emergency builder). $80 flush
   clears the carrier, like K $8EAC. Tower phrases untouched
   (direct to master). check_radio.ts added; suite 27/27.
+
+## Audio correction 5 (user report) — $81 is NOISE+gate (TEST is bit 3): V2 hiss bursts/underlay; correction 4 retracted
+
+- User: correction 4 (TEST clicks + 1.53x boost) was invented —
+  pilot sounded drunk. Root cause: wrong SID ctrl bit layout.
+  Real layout: bit7 noise, bit6 pulse, bit5 saw, bit4 triangle,
+  bit3 TEST, bit0 gate. K $FF writes ctrl $81 = noise+gate (NOT
+  test): V2 noise gated on, AD 0 / SR $F0 / freq hi $1C, frag 44
+  dispatched. $81/$82: SR $80 + freq hi $07. $FE/$80: ctrl 0.
+- Hardware sum during pilot transmissions:
+  vol(t) x (V3carrier + env x V2noise) — squelch hiss burst
+  (0.41 s, env 1, 13.5 kHz steps) over frag-44 pauses, then hiss
+  under pilot phrases (env 8/15, 3.4 kHz steps), scaled by the
+  instantaneous volume nibble. Tower phrases: noise off, clean.
+- Port: boost/clicks removed; playRadio mixes V2 noise into
+  pilot phrases (out = s + env*n*(s+1)/2) and schedules hiss
+  over pauses while noise is on. check_radio.ts updated;
+  suite 27/27.
+- Superseded readings: snippet ctrls under the real bit layout:
+  $33BC $11 = triangle+gate (13.5 kHz, ~inaudible); $448A/$394D
+  $41 = pulse+gate with pulse width 0 (silent). Removals stand.

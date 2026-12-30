@@ -11,14 +11,15 @@
 //     byte-identical re-capture verified).
 //   - Frags 40-44 (J.PRG entries) are silence pauses (rig-measured
 //     257/513/1025/2049/3969 ticks).  K $FF/$FE bracket a pilot
-//     transmission: $FF puts voice 2 in TEST mode (ctrl $81 = max
-//     DC output, SR $F0) and plays frag 44; a following $81/$82
-//     sets V2 sustain $80; $FE clears V2 ctrl.  While TEST is on,
-//     its constant output adds to the V3 carrier sum, so pilot
-//     phrases (e.g. the closing "roger") play louder/harsher and
-//     the on/off steps are audible squelch clicks — rendered in
-//     playRadio (gain 1+env; env 1.0 after $FF, 8/15 after voice
-//     select).  The $448A/$394D V1 snippet saws sit at idle volume
+//     transmission: $FF gates voice 2 noise on (ctrl $81 =
+//     noise+gate, AD 0, SR $F0, freq hi $1C) and plays frag 44 —
+//     the squelch hiss burst at idle volume 7; a following
+//     $81/$82 sets V2 SR $80 and freq hi $07, so hiss continues
+//     under the pilot phrases; $FE clears V2 ctrl.  Hardware sum
+//     = vol(t) x (V3 carrier + env x noise) — rendered mixed in
+//     playRadio.  (An earlier TEST-carrier/click/boost reading
+//     was wrong: TEST is ctrl bit 3, $81 is noise+gate.)
+//     The $448A/$394D V1 snippet pulses sit at idle volume
 //     and are not perceived as game sounds (user-verified); only
 //     the $33BC new-plane squelch is rendered.  Menus, evaluation
 //     and touchdown/crash remain silent.
@@ -33,9 +34,9 @@
 // K.PRG $8EA5/$8EE0 — codes 0-44 select a phrase, $81/$82 select
 // the pilot voice pitch ($C56F/$C571 = 00/$FF and $64/$FD; each
 // voice is stored as its own captured tick stream and played at
-// rate 1.0, no resampling), $FF keys the V2 TEST carrier (squelch
-// click + frag-44 pause; pilot phrases ride louder), $FE releases
-// it, and $80 stops the queue (and clears the carrier).
+// rate 1.0, no resampling), $FF gates V2 noise (squelch hiss over
+// the frag-44 pause and under pilot phrases), $FE releases it,
+// and $80 stops the queue (and clears the noise).
 // A new playRadio call flushes the previous message ($80 stop),
 // like the original builders.
 
@@ -132,8 +133,9 @@ class SidVoice {
   private phraseBufs: (AudioBuffer | null)[][] | null = null;
   private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
   private radioSrcs: AudioBufferSourceNode[] = [];
-  private testCarrier = false; // V2 TEST on (K $FF .. $FE bracket)
-  private testEnv = 1; // V2 sustain level: 1.0 after $FF, 8/15 after $81/$82
+  private noiseOn = false; // V2 noise on (K $FF .. $FE bracket)
+  private noiseEnv = 1; // V2 sustain: 15/15 after $FF, 8/15 after $81/$82
+  private noiseHz = 13477; // V2 noise step rate: freq hi $1C, then $07
   private radioEndAt = 0; // ctx time the queued speech drains at (K $8E65 ring)
 
   private phraseBuffer(idx: number, voice: number): AudioBuffer | null {
@@ -175,33 +177,57 @@ class SidVoice {
     this.radioEndAt = t;
   }
 
-  // Squelch keying click: the audible step when K switches the
-  // V2 TEST carrier (its constant output starts/stops scaling the
-  // idle volume 7).  Short band-limited tick, level ~ the step.
-  private squelchClick(at: number, level: number): void {
-    if (!this.ctx || !this.master) return;
+  // V2 noise underlay (K $FF: ctrl $81 = noise+gate, SR $F0,
+  // freq hi $1C; voice select: SR $80, freq hi $07; $FE/$80:
+  // ctrl 0).  Hardware output = vol(t) x (V3 carrier + env x
+  // noise): hiss fills pauses (idle vol 7) and sits under pilot
+  // phrases, scaled by the instantaneous volume nibble.
+  private fillNoise(out: Float32Array, sr: number, hz: number, amp: number): void {
+    const seg = Math.max(1, Math.round(sr / Math.max(1, hz)));
+    let v = 0;
+    for (let i = 0; i < out.length; i++) {
+      if (i % seg === 0) v = Math.random() * 2 - 1;
+      out[i] = amp * v;
+    }
+  }
+
+  private scheduleNoise(at: number, durSec: number, env: number, hz: number): void {
+    if (!this.ctx || !this.master || durSec <= 0) return;
     const sr = this.ctx.sampleRate;
-    const len = Math.max(1, Math.round(0.012 * sr));
+    const len = Math.max(1, Math.round(durSec * sr));
     const buf = this.ctx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) out[i] = Math.random() * 2 - 1;
+    this.fillNoise(out, sr, hz, env * (7 / 15)); // idle volume 7
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = 0.5;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(level, at);
-    g.gain.exponentialRampToValueAtTime(0.001, at + 0.012);
-    src.connect(lp); lp.connect(g); g.connect(this.master);
+    src.connect(this.master);
     src.start(at);
     this.radioSrcs.push(src);
     src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
   }
 
+  // Clean phrase buffer + V2 noise in the hardware ratio:
+  // out = s + env x noise x vol/15, with vol/15 = (s+1)/2.
+  private mixedBuffer(clean: AudioBuffer, env: number, hz: number): AudioBuffer {
+    if (!this.ctx) return clean;
+    const sr = this.ctx.sampleRate;
+    const srcData = clean.getChannelData(0);
+    const buf = this.ctx.createBuffer(1, clean.length, sr);
+    const out = buf.getChannelData(0);
+    const seg = Math.max(1, Math.round(sr / Math.max(1, hz)));
+    let nv = 0;
+    for (let i = 0; i < srcData.length; i++) {
+      if (i % seg === 0) nv = Math.random() * 2 - 1;
+      const sv = srcData[i];
+      out[i] = sv + env * nv * (sv + 1) / 2;
+    }
+    return buf;
+  }
+
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
-  // 129 ($81) / 130 ($82) voice pitch, 254 ($FE) carrier release,
-  // 255 ($FF) squelch = V2 TEST on + frag-44 pause.  Phrases are
-  // queued back-to-back like the
+  // 129 ($81) / 130 ($82) voice pitch, 254 ($FE) noise release,
+  // 255 ($FF) squelch = V2 noise on + frag-44 hiss pause.  Phrases
+  // are queued back-to-back like the
   // CIA2-timer-driven original (the game blocks while speaking).
   playRadio(codes: number[]): void {
     if (!this.radioEnabled || this.muted) return;
@@ -217,33 +243,30 @@ class SidVoice {
     const now = this.ctx.currentTime;
     if (this.radioEndAt - now > 10 && codes[0] !== 128) return;
     let t = Math.max(now + 0.02, this.radioEndAt + 0.02);
-    // V2 TEST-carrier state (K $FF: ctrl $81 + SR $F0; voice select:
-    // SR $80; $FE/$80: ctrl 0).  While on, pilot phrases ride on
-    // carrier + TEST sum = (1+env)x volume-nibble waveform.
-    let testOn = this.testCarrier;
-    let testEnv = this.testEnv;
-    const testLevel = () => (testOn ? testEnv : 0);
-    const setTest = (on: boolean, env: number) => {
-      const d = Math.abs((on ? env : 0) - testLevel());
-      if (d > 0.05) this.squelchClick(t, 0.47 * d);
-      testOn = on;
-      testEnv = env;
-    };
+    // V2 noise state (K $FF: ctrl $81 + SR $F0 + freq hi $1C;
+    // voice select: SR $80 + freq hi $07; $FE/$80: ctrl 0).
+    let noiseOn = this.noiseOn;
+    let noiseEnv = this.noiseEnv;
+    let noiseHz = this.noiseHz;
     for (const code of codes) {
-      if (code === 128) { this.stopRadioQueue(); testOn = false; testEnv = 1; t = this.ctx.currentTime + 0.02; continue; }
-      if (code === 129) { this.radioVoice = 0; if (testOn) setTest(true, 8 / 15); continue; }
-      if (code === 130) { this.radioVoice = 1; if (testOn) setTest(true, 8 / 15); continue; }
-      if (code === 254) { if (testOn) setTest(false, 1); t += 0.06; continue; }
+      if (code === 128) { this.stopRadioQueue(); noiseOn = false; noiseEnv = 1; noiseHz = 13477; t = this.ctx.currentTime + 0.02; continue; }
+      if (code === 129) { this.radioVoice = 0; if (noiseOn) { noiseEnv = 8 / 15; noiseHz = 3368; } continue; }
+      if (code === 130) { this.radioVoice = 1; if (noiseOn) { noiseEnv = 8 / 15; noiseHz = 3368; } continue; }
+      if (code === 254) { noiseOn = false; t += 0.06; continue; }
       if (code === 255) {
-        // $FF: K puts V2 into TEST mode (ctrl $81, SR $F0) and
-        // dispatches frag 44.  The TEST step is the squelch click;
-        // following pilot phrases ride on the TEST carrier sum.
-        setTest(true, 1);
+        // $FF: K gates V2 noise on (ctrl $81, SR $F0, freq hi $1C)
+        // and dispatches frag 44 — squelch hiss burst over the pause.
+        noiseOn = true; noiseEnv = 1; noiseHz = 13477;
+        this.scheduleNoise(t, PAUSE_TICKS[44] / ESS_RATE, noiseEnv, noiseHz);
         t += PAUSE_TICKS[44] / ESS_RATE;
         continue;
       }
       const pauseTicks = PAUSE_TICKS[code];
-      if (pauseTicks !== undefined) { t += pauseTicks / ESS_RATE; continue; }
+      if (pauseTicks !== undefined) {
+        if (noiseOn) this.scheduleNoise(t, pauseTicks / ESS_RATE, noiseEnv, noiseHz);
+        t += pauseTicks / ESS_RATE;
+        continue;
+      }
       if (code < 0 || code >= ESS_VOICE0.length) { t += 0.07; continue; }
       const buf = this.phraseBuffer(code, this.radioVoice);
       if (!buf) continue;
@@ -251,21 +274,16 @@ class SidVoice {
       // timing baked in at capture), so playbackRate stays 1.0:
       // consistent pitch/duration across all phrases and voices.
       const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      if (testOn) {
-        const g = this.ctx.createGain();
-        g.gain.value = 1 + testEnv; // V3 carrier + V2 TEST sum
-        src.connect(g); g.connect(this.master);
-      } else {
-        src.connect(this.master);
-      }
+      src.buffer = noiseOn ? this.mixedBuffer(buf, noiseEnv, noiseHz) : buf;
+      src.connect(this.master);
       src.start(t);
       this.radioSrcs.push(src);
       src.onended = () => { const i = this.radioSrcs.indexOf(src); if (i >= 0) this.radioSrcs.splice(i, 1); };
       t += buf.duration + 0.035;
     }
-    this.testCarrier = testOn;
-    this.testEnv = testEnv;
+    this.noiseOn = noiseOn;
+    this.noiseEnv = noiseEnv;
+    this.noiseHz = noiseHz;
     this.radioEndAt = t;
   }
 
