@@ -68,18 +68,21 @@ const AIRLINES = ['AA', 'DL', 'UA', 'WN', 'CO', 'NW', 'US', 'AS'];
 // board_data.json by tools/gen_routes.py): ORIG/DEST of an inbound
 // flight are the entry gate / this airport, never another board's
 // airport.  Planes fly the printed color-7 corridors between them.
-// Pace, measured per-subsystem on the genuine game (vc64core trace,
-// skill 1, native speed — no uniform scalar): the bar clock ($0400)
-// advances 1 game-second every 125-133 PAL frames (20 ms) =>
-// 2.50-2.66 real seconds per game second.  One clock second = one
-// engine tick in the port (CLOCK_PER_TICK=1), so TICK_S=2.6
-// reproduces the original clock rate (~0.385x real time).
+// Pace, measured on the genuine game (vc64core trace ka_clk,
+// skill 1, 596 clock-seconds sampled at native speed): the bar
+// clock ($0400) advances 1 game-second per 58 PAL frames while
+// <=2-3 aircraft are airborne, degrading to ~270 frames at ~5
+// airborne — the engine main loop slows under traffic and races
+// again as it thins (per-aircraft movement/render cost).  One
+// clock second = one engine tick in the port (CLOCK_PER_TICK=1),
+// so the tick period follows the airborne count:
+//   frames/clock-s = 58 * exp(0.68 * max(0, airborne-2.6)), cap 320
+// (fit to the 30-clock-second window medians of the trace).
 // TURBO (SPACE held) skips the $8121 gate and ticks every 5 CIA
-// IRQs (latch $852A = 34090 @ 985248 Hz => ~173 ms), as in the
-// original.  Aircraft speeds and station animation below are
-// derived separately (manual mi/min verified by trace; sprite
-// pointers cycle every 5-6 frames in the trace).
-const TICK_S = 2.6; // real seconds per game second (measured 2.50-2.66)
+// IRQs (latch $852A = 34090 @ 985248 Hz => ~173 ms) regardless of
+// load, as in the original.
+const clockPeriodS = (airborne: number) =>
+  Math.min(320, 58 * Math.exp(0.68 * Math.max(0, airborne - 2.6))) / 50;
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // climb: 1000 ft per grid dot (8 b-units)
@@ -114,7 +117,13 @@ export interface Aircraft {
 // Genuine trace (skill 1): JET records move 1 b-unit per ~233 frames
 // (~0.55 units/game-second) — matches the 0.533 derivation.
 // TYPE_KTS stays the manual's 120/240/480 for display.
-const AC_SPEEDS: Record<string, number> = { LIGHT: 0.267, JET: 0.533, CONCORDE: 1.067 };
+// Ground speeds in b-units per clock-second (px/clock-s = x2 on
+// E/W legs): traced straight legs ka_clk — b4=10 class (the
+// timetable JETs) 0.28 px/clock-s westbound / 0.15 southbound =>
+// param 0.14; b4=3 class (the timetable LIGHTs, slots 9/11)
+// 0.42 px/clock-s southbound => param 0.40.  CONCORDE never
+// appears in the traced timetable; kept at 2x JET (port-only).
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.40, JET: 0.14, CONCORDE: 0.28 };
 // manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
 export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
 
@@ -497,7 +506,10 @@ export class KennedyRadar {
     // cruise.
     // arrival entry lanes by type (separated flows, dump evidence);
     // LIGHT enters at the manual's 5000 ft
-    const ENTRY_ALT: Record<string, number> = { LIGHT: alt, JET: 6000, CONCORDE: 7000 };
+    // every traced arrival spawn record carries b2=80 (5000 ft at
+    // the 62.5 ft altitude unit; the just-airborne departure record
+    // is b2=2 = 125 ft) — all types enter at 5000 ft
+    const ENTRY_ALT: Record<string, number> = { LIGHT: 5000, JET: 5000, CONCORDE: 5000 };
     const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 0;
     // demo attract only: stack arrivals on free 1000 ft layers so
     // the autopilot's traffic never shares an altitude in the hold
@@ -584,7 +596,8 @@ export class KennedyRadar {
     this.tickAcc += dt;
     // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
     // at normal game pace in the port)
-    const period = this.turbo ? TURBO_TICK_S : TICK_S;
+    const airb = this.aircraft.reduce((n, a) => n + (a.alt > 0 && a.state !== 'DONE' ? 1 : 0), 0);
+    const period = this.turbo ? TURBO_TICK_S : clockPeriodS(airb);
     while (this.tickAcc >= period) {
       this.tickAcc -= period;
       this.stepTick();
