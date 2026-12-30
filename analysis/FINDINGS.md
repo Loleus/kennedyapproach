@@ -545,3 +545,13 @@ No code change this round.
 - **Movement hypothesis refined**: no explicit b0/b1 step exists in W for the player path (exhaustive pattern search). Consistent with the code shape, per-record movement parameters are **dynamically allocated on the K stack** (ptrs computed per record per pass) and written via $8909/$8A09 indirect stores into the pool/$0400 arrays at main-loop pace, while the raster blit ($902D/$8F84) displays the previous shadow state — parameters genuinely change mid-frame. Confirming the exact step still requires literal K-stack simulation of the $2B89-$2F54 block; port dynamics remain dump-validated meanwhile.
 
 No code change this round.
+
+## 2026-12-28 (later still): K-stack provenance at $8909 stores is dynamic (stale slots)
+
+Hand-traced the serve block $2B89-$2F54 for the $8909 indirect stores ($2EE2 prime movement suspect):
+
+- The $2C0D-$2DE5 stretch is entirely the HOLD/heading speech builder (speak fragments, $42E8 callsign, $8C93 number prints, $4794 tail, $902D blit, $4695 flush) — no position writes. $4794 itself: reads mirror byte $00D3, emits tag $27 if nonzero, stores a byte to $04A0[SVAR0] (shadow page array).
+- The $2EE2 $8909 stores pop their pointer pairs from whatever K-stack entries lie below — and the block regularly operates with **stale/underflowed slots by design**: e.g. $2E13 pushes $8127 then $8B40 compares against the entry below top, which after the $2B5F LDX #$FE stack reset is a leftover slot from the previous record's pass. $4407 also leaves its idx copy on the stack ($8783 does not pop), feeding later pairs.
+- So per-record movement parameters really are **dynamically stack-allocated** (values/pointers are leftovers composed per pass), updated at main-loop pace while the raster shows the previous shadow — matching the user's "different clock" hint. Pinning the exact b0/b1 step requires a literal K-stack/CPU-stack emulator run over the loop (including stale-slot initial state), not hand tracing.
+
+Port movement stays the dump-validated model. This closes the hand-trace phase; remaining decode items need emulator-grade tooling (literal W-loop simulation), unavailable in this environment.
