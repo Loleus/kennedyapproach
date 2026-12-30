@@ -921,11 +921,62 @@ W.asm / BASIC / emulator (tools/probe_blit.py, probe_blit2.py):
    threshold rect differs from template-only expansion.  The
    previous "hide parked sprites" change (from a user report,
    not code) is REVERTED: parked departures draw stacked at the
-   threshold again.  (Stacked identical XOR stamps partially
-   cancel in the engine too — same stampIcon semantics.)
+   threshold again.  (Correction: the $8F84 stamp
+   `dst = ((dst ^ data) & mask) ^ dst` (K $8FDC-$8FE3) is a masked
+   COPY, not a toggle — identical stacked stamps do NOT cancel;
+   the last detail-letter stamp wins where masks overlap.  Port
+   stampIcon implements the same formula.)
 3. Bar ALT digit is ACTUAL altitude.  W $4174 $41C0-$41ED reads
    SV$64 (record altitude word): negative sentinel -> $AA,
    else ((v+1)>>4)+$B0.  The ORDERED altitude is SV$20, shown
    in row 4 ($46B2 $4789) and speech.  The dispAlt (ordered)
    bar change is REVERTED to actual; row 4 still shows the
    ordered value live while commanding.
+
+## YouTube ATL claims verified in code/emulator (no sim change)
+
+Checked literally (W.asm / A.PRG tables / emulator probes), not
+from the video observation:
+
+1. "No planes at the airport, only bar columns with x" — false as
+   a code statement.  probe_blit2 rerun (ATL S1 seed $FF):
+   GRD slots 1/2 receive $902D blits at steps 1069507/1107768,
+   return $2F00, b2=0, b10=$80; threshold rect diff vs template
+   = 102 px @300k and @end.  Parked departures ARE drawn stacked
+   at (66,124) record = icon centre (144,124).  The bar ALT '*'
+   ($AA, $4174 ground digit) is the actual-altitude ground
+   marker, not a missing-plane marker.  If a frame shows an
+   empty strip, that moment simply has no parked records left
+   (already released) — the code never hides parked GRD.
+2. "Only from the east do planes land at ATL" — the FINAL is
+   westbound (hd 270, approach from the east; sim RWY_HD), but
+   the ORIGINS are not east-only.  ATL generator pairs
+   (port drawActivation == emulator law; A.PRG $96C1/$96DF,
+   D = 10,12,16,17,17 for S1..S5): arrivals to ATL (SV68=10)
+   enter only at gate2 LON (308,124), gate3 MIA (244,196) and
+   gate1 BST (244,44).  Port diagnostic (diag_youtube2):
+   LON->ATL, MIA->ATL and BST->ATL all reach ROLLOUT on hd270
+   via landing guidance (turn onto the westbound final).
+   North/south arrivals fly up/down the corridors and continue
+   past unless vectored onto 270 — that matches the video
+   transcript orders ("head two seven zero ... cleared for
+   landing" for United 504/401).  Caveat, unchanged: the
+   landing-guidance GEOMETRY remains a port analog (see the
+   tick-abstraction note above); no W line was found that
+   hard-gates finals to 270.
+3. "A plane from DAL cannot land in ATL (POD PRAD)" — there is
+   no wind/current mechanic in W, and no DAL->ATL flight:
+   gate6 (DAL, (4,124)) never appears in ATL $96C1 at any skill
+   (gates list: 10,10,10,10,10,2,3,1,3,1,0,4,10,10,7,5,4,0);
+   DAL appears only as SV68=6, i.e. ATL->DAL departures.
+   A DAL-labelled bar column is therefore DEST=DAL (outbound
+   westbound), not an arrival.  Port diagnostic: pressing LAND
+   on an airborne ATL->DAL departure does not land it
+   (stepTick guidance + onStrip are gated on destIsAirport =
+   gate<9 spawn kind).  W's altitude<=0 serve branch ($36E8)
+   is generic per record and distinguishes CP ($3749, SV$06++)
+   / EL ($3781, SV$08++) / crash ($37C5, SV$1C++) by
+   SV68/SV6A/dwell state, but the exact $4424/$3735 stack
+   conditions are not fully pinned — so whether an outbound
+   departure may emergency-land back is an OPEN decode item,
+   not a verified "against the wind" rule.  No change made.
