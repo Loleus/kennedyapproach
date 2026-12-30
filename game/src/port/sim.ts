@@ -424,7 +424,7 @@ export class KennedyRadar {
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
   // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
-  onBlip: ((kind: 'newplane' | 'event') => void) | null = null;
+  onBlip: ((kind: 'event') => void) | null = null;
   // Keyboard order changed since last transmit (W $2B01 adjust
   // loop: centre detection at $2B59 speaks phrase 25 + readback).
   private keyDirty = false;
@@ -1102,7 +1102,13 @@ export class KennedyRadar {
         if (a.stageT >= 15) {
           a.stageT -= 15;
           a.stage--;
-          if (a.stage === 4) this.onBlip?.('newplane');
+          if (a.stage === 4) {
+            // W serve-gate==4 -> $33BC (writes inaudible in the
+            // game, correction 12) -> $4174 -> $4179 $460B column
+            // paint: timed speak of ESS phrase 3 — the sound of
+            // the new-aircraft strip appearing.
+            this.onRadio?.([3, 254]);
+          }
         }
       }
       const dwelling = a.stage > 0;
@@ -1733,7 +1739,14 @@ export class KennedyRadar {
     this.record('select', [a ? a.id : -1]);
     const prevId = this.selectedId;
     this.selectedId = a ? a.id : null;
-    if (a && a.id !== prevId) this.flashBar = true;
+    if (a && a.id !== prevId) {
+      this.flashBar = true;
+      // W $456D tap -> $4579 $460B column paint: the painter
+      // timed-queues ESS phrase 3 in the current voice — the
+      // selection sound (the painter speaks it at every paint:
+      // spawn, selection, speaking class).
+      this.onRadio?.([3, 254]);
+    }
     // a fresh selection starts a fresh stick entry: the SVAR$18
     // accumulator and any latched hold belong to the old session
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;

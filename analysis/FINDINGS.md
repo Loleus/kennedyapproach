@@ -1487,3 +1487,29 @@ registers was wrong a second time (cf. correction 9); the user's
 ear on the original wins.  `blip('newplane')` is now a no-op;
 $448A/$394D clicks and the readback paths are unchanged.
 `check_blips` asserts newplane creates no source.
+
+## Audio correction 13 — phrase-3 paint sound: new-plane strip + selection
+
+User-directed (find the PLACES and TIMES of sounds; named the
+new-plane strip and plane selection).  Found in W: the `$460B`
+column painter timed-queues an ESS **phrase 3** speak at EVERY
+paint (`$87A5` stack hygiene, `#$03` `$8863`, `#$54` `$8AAF` tag
+$54/Y=$2A; painter then waits the tag while painting rows).
+Paint callsites (11): `$30CC,$39A5,$39AD,$39F3,$39FB,$3A67,$4179,
+$4508,$4543,$4579,$465A`.  The user's two moments:
+- new-aircraft strip: serve-gate==4 -> `$33BC` (inaudible writes)
+  -> `$4174` -> `$4179 JSR $460B` — phrase 3 speaks as the strip
+  column paints;
+- selection: fire tap ($8127=1) -> `$456D` -> `$4579 JSR $460B` —
+  phrase 3 speaks in the CURRENT voice (plain $C080 speak, no
+  squelch bracket).  Phrase 3 = 0.44 s ESS word (both voices).
+T `$849A` fire beep fully decoded: press edge `$8463` + hold
+threshold `$848A` write `$D401=$3B` (28.4 kHz), `$D404=0`,
+`$D406=0`, `$D405=$01` (S=1), `$D404=$41` — ultrasonic fundamental,
+NOT rendered (same audibility class as `$33BC`; the audible
+selection sound is the phrase-3 paint speak).
+Port: `select()` new id -> `onRadio [3,254]`; stage 5->4 ->
+`onRadio [3,254]` (onBlip 'newplane' removed; 'event' clicks stay).
+`radioVoice` persists across messages (default tower = hardware
+init `$C56F=$00`).  New `check_phrase3`; `check_stage` updated;
+suite 31/31, tsc+vite pass.
