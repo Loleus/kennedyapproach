@@ -1,15 +1,13 @@
-// Fullscreen C64 text-menu screens, built from the original
-// screen dumps in assets.ts (TITLE / OPTIONS / OFFERS / EVAL —
-// Y.PRG menu screen $4C00 + V.PRG menu charset + Z color RAM,
-// rendered pixel-perfect against VC64 per FINDINGS.md).
+// Career/menu data of the original (6.PRG BASIC), used by the
+// NATIVE React menu panels in App.tsx (DOM buttons — the
+// session's ground rule: everything chosen from the native web
+// menu in React/JavaScript; no raster menu screens, and no
+// draggable OS-style windows either).
 //
-// Dynamic fields are patched into the screen codes exactly where
-// 6.PRG BASIC prints them (line refs below), using the menu
-// charset GLYPH mapping.  One fullscreen raster screen at a
-// time, keyboard driven, like the original — and like the C64
-// menu games of the era.  (An earlier port iteration used
-// OS-style draggable HTML windows; that was never part of the
-// game, was never agreed, and has been removed entirely.)
+// The build*Frame builders below render the original text
+// screens (TITLE / OPTIONS / OFFERS / EVAL dumps) into VIC
+// frames; they are kept as reference tooling (rendered and
+// verified against the dumps) but are NOT used by the game UI.
 //
 // Flow (6.PRG):
 //   TITLE --any key--> OPTIONS --1-5/ENTER--> OFFERS --select-->

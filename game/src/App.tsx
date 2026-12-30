@@ -1,10 +1,11 @@
-// Kennedy Approach — fullscreen C64 presentation, one raster
-// screen at a time (no OS-style windows):
-//   TITLE (text screen) -> OPTIONS -> OFFERS -> radar -> EVALUATION
-// exactly the 6.PRG flow, rendered from the original menu screen
-// dumps (menus.ts).  Keyboard-first menus with cursor arrows,
-// like the C64 menu games of the era; the radar itself is
-// joystick/mouse driven on the aircraft, as in the original.
+// Kennedy Approach — menus are NATIVE React/DOM controls
+// (buttons and lists in the page, per the session's ground rule:
+// everything selectable from the native web menu in
+// React/JavaScript).  No draggable OS-style windows, and no
+// raster-text menu screens: the canvas shows the title picture
+// or the radar, and every choice (START / skill level / airport
+// offers / demo / replay / evaluation options) is a clickable
+// DOM button.  Keyboard shortcuts mirror the same actions.
 //
 // Career logic is 6.PRG BASIC (l20 RK=1 per run; l100-160 options;
 // l500-549 offers; l599-622 evaluation/pay; l700-751 eval options):
@@ -13,17 +14,16 @@
 //   GS = RK+6, SL = (RK+1)*6000/yr.  MN (career total) starts at 0
 //   when a skill is picked on OPTIONS (l160) and accumulates
 //   SL/12 + bonus per shift.  Nothing persists between runs —
-//   the original keeps the career in memory only (the port's
-//   former localStorage RK was invented and has been removed).
+//   the original keeps the career in memory only.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RADARS } from './port/assets';
-import { KennedyRadar, type ReplayEvent } from './port/sim';
+import { TITLE_PIC, RADARS } from './port/assets';
+import { KennedyRadar, SHIFT_HOURS, type ReplayEvent } from './port/sim';
 import {
-  buildTitleFrame, buildOptionsFrame, buildOffersFrame, buildEvalFrame,
-  offerRange, offerSkill, salaryMoOfRk, type EvalScreenData, type ScreenFrame,
+  offerRange, offerSkill, salaryMoOfRk, gsOfRk,
+  SKILL_NAMES, AIRPORT_NAMES, type EvalScreenData,
 } from './port/menus';
-import { renderFrame, W, H } from './port/vic';
+import { renderFrame, W, H, type VicRegs } from './port/vic';
 import { sid } from './audio/sid';
 import './App.css';
 
@@ -33,6 +33,20 @@ interface HudSnap { paused: boolean; demo: boolean; turbo: boolean }
 
 interface ShiftMeta { airportIdx: number; skill: number; rk: number }
 interface SavedShift extends ShiftMeta { events: ReplayEvent[] }
+
+// title picture frame (bitmap screen dump, as before)
+function buildTitleFrame(): { mem: Uint8Array; color: Uint8Array; regs: VicRegs } {
+  const mem = new Uint8Array(65536);
+  mem.set(TITLE_PIC.mem, TITLE_PIC.bank);
+  return {
+    mem,
+    color: Uint8Array.from(TITLE_PIC.color),
+    regs: {
+      ctrl1: TITLE_PIC.ctrl1, ctrl2: TITLE_PIC.ctrl2, bg: TITLE_PIC.bg,
+      bankBase: TITLE_PIC.bank, screenRel: TITLE_PIC.screenRel, charsetRel: TITLE_PIC.charsetRel,
+    },
+  };
+}
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -53,11 +67,9 @@ export default function App() {
   const [rk, setRk] = useState(1);
   const rkRef = useRef(1);
   const careerRef = useRef(0);
-  const [careerTotal, setCareerTotal] = useState(0);
-  void careerTotal;
+  const [, setCareerTotal] = useState(0);
   const [optionsDigit, setOptionsDigit] = useState(1);
   const [offerSel, setOfferSel] = useState(1); // 1-based airport index (MP)
-  const airportIdxRef = useRef(0);
   const [hud, setHud] = useState<HudSnap | null>(null);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
@@ -67,20 +79,7 @@ export default function App() {
   const lastShiftRef = useRef<SavedShift | null>(null);
   const isReplayRef = useRef(false);
 
-  // ---- menu frames (original text screens, dynamically patched) ----
   const titleFrame = useMemo(() => buildTitleFrame(), []);
-  const optionsFrame = useMemo(() => buildOptionsFrame(optionsDigit), [optionsDigit]);
-  const offersBuilt = useMemo(() => buildOffersFrame(rk, offerSel), [rk, offerSel]);
-  const evalBuilt = useMemo(
-    () => (evalData ? buildEvalFrame({ ...evalData, selected: evalSel }) : null),
-    [evalData, evalSel],
-  );
-  const frameRef = useRef<ScreenFrame>(titleFrame);
-  frameRef.current =
-    phase === 'options' ? optionsFrame :
-    phase === 'offers' ? offersBuilt.frame :
-    phase === 'eval' && evalBuilt ? evalBuilt.frame :
-    titleFrame;
 
   const pollHud = useCallback(() => {
     const r = radarRef.current;
@@ -127,8 +126,7 @@ export default function App() {
     }
     shiftMetaRef.current = { airportIdx: idx, skill: sk, rk: rkRef.current };
     radarRef.current = r;
-    airportIdxRef.current = idx;
-    // a replay returns to the same EVALUATION screen afterwards
+    // a replay returns to the same EVALUATION panel afterwards
     // (l800 -> GOTO 700), so keep its data; a fresh shift clears it
     if (!opts?.replayEvents) setEvalData(null);
     setPhase('radar');
@@ -255,7 +253,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, [phase, startShift]);
 
-  // ---- keyboard: menus (6.PRG GET loops) + radar joystick keys ----
+  // ---- keyboard shortcuts mirroring the native menu buttons ----
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       sid.ensure();
@@ -392,8 +390,6 @@ export default function App() {
             }
             if (palAcc >= 0.02) palAcc = 0;
           }
-          // shift end: the clock runs T%(skill) hours from 01:50
-          // (demo film ends into OPTIONS, a live shift into eval)
           if (r.clockSec >= r.shiftEndSec) {
             if (r.demo) exitDemoRef.current();
             else endShiftRef.current();
@@ -401,8 +397,7 @@ export default function App() {
           r.prepareFrame();
           renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
         } else {
-          const f = frameRef.current;
-          renderFrame(f.mem, f.color, f.regs, [], img.data);
+          renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
         }
       } catch (err) {
         if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
@@ -414,9 +409,9 @@ export default function App() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [titleFrame]);
 
-  // ---- pointer: menu rows / joystick-on-aircraft ----
+  // ---- pointer on the radar canvas: joystick-on-aircraft ----
   const canvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
     return { x: (e.clientX - rect.left) * W / rect.width, y: (e.clientY - rect.top) * H / rect.height };
@@ -424,22 +419,7 @@ export default function App() {
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     sid.ensure();
     if (phase === 'title') { enterOptions(); return; }
-    if (phase === 'options') { confirmSkill(optionsDigit); return; }
-    if (phase === 'offers') {
-      const { y } = canvasPos(e);
-      const row = Math.floor(y / 8);
-      const hit = offersBuilt.offers.find((o) => o.row === row);
-      startShift(hit ? hit.ap1 - 1 : offerSel - 1);
-      return;
-    }
-    if (phase === 'eval') {
-      const { y } = canvasPos(e);
-      const row = Math.floor(y / 8);
-      const rows = evalBuilt?.itemRows ?? [];
-      const idx = rows.findIndex((rw) => rw === row);
-      evalActivate(idx >= 0 ? idx + 1 : evalSel);
-      return;
-    }
+    if (phase !== 'radar') return; // menus are DOM buttons, not canvas clicks
     const r = radarRef.current;
     if (!r) return;
     if (r.demo) { exitDemo(); return; }
@@ -495,12 +475,27 @@ export default function App() {
     });
   };
 
+  const click = (fn: () => void) => () => { sid.ensure(); fn(); };
+
+  // offers for the current rank (6.PRG l500-515)
+  const { m1, m2 } = offerRange(rk);
+  const offers = [];
+  for (let ap1 = m1; ap1 <= m2; ap1++) {
+    const sk = offerSkill(rk, ap1) ?? 1;
+    offers.push({ ap1, code: RADARS[ap1 - 1].code, name: AIRPORT_NAMES[ap1 - 1], skill: sk });
+  }
+
+  const ev = evalData;
+  const evNoErrors = !!ev && ev.crashes + ev.badExits + ev.emergExits + ev.conflictMinInt + ev.delayMinInt === 0;
+  const evVerdict = !ev ? '' : ev.fired ? "YOU'VE BEEN FIRED !" :
+    evNoErrors ? 'CONGRATULATIONS, NO ERRORS !' : 'GOOD WORK !';
+
   const hint =
-    phase === 'title' ? 'PRESS ANY KEY' :
-    phase === 'options' ? '1-5 SKILL · ↑↓ ADJUST · ENTER CONFIRM · D DEMO · R REPLAY DISK' :
-    phase === 'offers' ? '↑↓ SELECT · ENTER / 1-5 FLY · ESC BACK' :
-    phase === 'eval' ? '↑↓ SELECT · ENTER CONFIRM' :
-    hud?.demo ? 'DEMO FLIGHT · PRESS ANY KEY TO EXIT' :
+    phase === 'title' ? 'CLICK START — OR PRESS ANY KEY' :
+    phase === 'options' ? 'CHOOSE SKILL LEVEL · DEMO · REPLAY FROM DISK' :
+    phase === 'offers' ? 'CHOOSE A JOB OFFER' :
+    phase === 'eval' ? 'EVALUATION — CHOOSE AN OPTION' :
+    hud?.demo ? 'DEMO FLIGHT · CLICK OR PRESS ANY KEY TO EXIT' :
     'DRAG = STICK · WHEEL = ALTITUDE · TAB NEXT · ENTER LAND · H HOLD · SPACE TURBO · F1 PAUSE · ESC END SHIFT';
 
   return (
@@ -518,13 +513,142 @@ export default function App() {
         onContextMenu={(e) => e.preventDefault()}
       />
       <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onReplayFile} />
+
+      {/* ---------- native web menu panels (React/DOM) ---------- */}
+      <div className="ka-overlay">
+        {phase === 'title' && (
+          <div className="ka-panel">
+            <h1>KENNEDY APPROACH</h1>
+            <p className="ka-sub">by Andy Hollis · MicroProse 1985</p>
+            <p className="ka-blurb">
+              Click a plane, hold and drag like a joystick: left/right turns,
+              up/down climbs or descends. Full down on final lands it.
+            </p>
+            <div className="ka-row">
+              <button type="button" className="ka-btn primary big" onClick={click(enterOptions)}>START</button>
+              <button type="button" className="ka-btn" onClick={click(() => startShift(0, { demo: true }))}>DEMO FLIGHT</button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'options' && (
+          <div className="ka-panel">
+            <h2>OPTIONS</h2>
+            <p className="ka-sub">SKILL LEVEL</p>
+            <div className="ka-list">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`ka-btn choice ${optionsDigit === n ? 'on' : ''}`}
+                  onClick={click(() => { setOptionsDigit(n); sid.move(); })}
+                >
+                  <span>{n} — {SKILL_NAMES[n - 1]} · {SHIFT_HOURS[n - 1]}h shift</span>
+                  <span className="ka-pay">GS {gsOfRk(n)} · ${salaryMoOfRk(n).toLocaleString()}/mo</span>
+                </button>
+              ))}
+            </div>
+            <div className="ka-row">
+              <button type="button" className="ka-btn primary" onClick={click(() => confirmSkill(optionsDigit))}>JOB OFFERS</button>
+              <button type="button" className="ka-btn" onClick={click(() => startShift(0, { demo: true }))}>DEMO</button>
+              <button type="button" className="ka-btn" onClick={click(() => fileRef.current?.click())}>REPLAY FROM DISK</button>
+              <button type="button" className="ka-btn" onClick={click(() => setPhase('title'))}>BACK</button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'offers' && (
+          <div className="ka-panel">
+            <h2>JOB OFFERS</h2>
+            <p className="ka-sub">RATING GS {gsOfRk(rk)} · SALARY ${salaryMoOfRk(rk) * 12}</p>
+            <div className="ka-list">
+              {offers.map((o) => (
+                <button
+                  key={o.ap1}
+                  type="button"
+                  className={`ka-btn choice ${offerSel === o.ap1 ? 'on' : ''}`}
+                  onMouseEnter={() => setOfferSel(o.ap1)}
+                  onClick={click(() => startShift(o.ap1 - 1))}
+                >
+                  <span className="ka-code">{o.code}</span>
+                  <span className="ka-main">
+                    <span>{o.ap1}) {o.name}</span>
+                    <span className="ka-pay">{SKILL_NAMES[o.skill - 1]} · {SHIFT_HOURS[o.skill - 1]}h shift</span>
+                  </span>
+                  <span className="ka-go">FLY →</span>
+                </button>
+              ))}
+            </div>
+            <div className="ka-row">
+              <button type="button" className="ka-btn" onClick={click(enterOptions)}>← BACK</button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'eval' && ev && (
+          <div className="ka-panel">
+            <h2>EVALUATION</h2>
+            <div className={`ka-verdict ${ev.fired ? 'bad' : 'good'}`}>{evVerdict}</div>
+            {ev.promotedToRk !== null && (
+              <div className="ka-verdict good">YOU'VE BEEN PROMOTED TO GS{gsOfRk(ev.promotedToRk)}!</div>
+            )}
+            <div className="ka-stats">
+              {ev.crashes > 0 && <div><span>CRASH(ES)</span><b>{ev.crashes}</b></div>}
+              {ev.badExits > 0 && <div><span>BAD EXIT(S)</span><b>{ev.badExits}</b></div>}
+              {ev.emergExits > 0 && <div><span>EXIT(S) WITH EMERGENCY</span><b>{ev.emergExits}</b></div>}
+              {ev.conflictMinInt > 0 && <div><span>MINUTE(S) CONFLICT</span><b>{ev.conflictMinInt}</b></div>}
+              {ev.delayMinInt > 0 && <div><span>MINUTES(S) FLIGHT DELAYS</span><b>{ev.delayMinInt}</b></div>}
+              {ev.completions > 0 && <div><span>FLIGHT COMPLETIONS</span><b>{ev.completions}</b></div>}
+              {ev.emergLandings > 0 && <div><span>EMERGENCY LANDINGS</span><b>{ev.emergLandings}</b></div>}
+              {!ev.fired && <div><span>SALARY</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
+              {!ev.fired && <div><span>BONUS</span><b>${ev.bonus.toLocaleString()}</b></div>}
+              <div><span>CAREER TOTAL</span><b>${ev.careerTotal.toLocaleString()}</b></div>
+            </div>
+            <div className="ka-list">
+              <button type="button" className={`ka-btn choice ${evalSel === 1 ? 'on' : ''}`}
+                onMouseEnter={() => setEvalSel(1)} onClick={click(() => evalActivate(1))}>
+                1) {ev.continueCareer ? 'CONTINUE CAREER' : 'NEW GAME'}
+              </button>
+              <button type="button" className={`ka-btn choice ${evalSel === 2 ? 'on' : ''}`}
+                onMouseEnter={() => setEvalSel(2)} onClick={click(() => evalActivate(2))}>
+                2) INSTANT REPLAY
+              </button>
+              <button type="button" className={`ka-btn choice ${evalSel === 3 ? 'on' : ''}`}
+                onMouseEnter={() => setEvalSel(3)} onClick={click(() => evalActivate(3))}>
+                3) SAVE REPLAY
+              </button>
+              {ev.continueCareer && (
+                <button type="button" className={`ka-btn choice ${evalSel === 4 ? 'on' : ''}`}
+                  onMouseEnter={() => setEvalSel(4)} onClick={click(() => evalActivate(4))}>
+                  4) RESTART ENTIRE GAME
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
       <div className="ka-footer">
         <span className="ka-hint">{hint}</span>
         <span className="ka-state">
+          {phase === 'radar' && hud?.demo && (
+            <button type="button" className="ka-fbtn" onClick={click(exitDemo)}>EXIT DEMO</button>
+          )}
+          {phase === 'radar' && hud && !hud.demo && (
+            <>
+              <button type="button" className="ka-fbtn"
+                onClick={click(() => { const r = radarRef.current; if (r) { r.paused = !r.paused; pollHud(); } })}>
+                {hud?.paused ? 'RESUME' : 'PAUSE'}
+              </button>
+              <button type="button" className="ka-fbtn danger" onClick={click(() => endShiftRef.current())}>
+                END SHIFT
+              </button>
+            </>
+          )}
           {hud?.paused && <span>PAUSED&nbsp;&nbsp;</span>}
           {hud?.turbo && <span>TURBO&nbsp;&nbsp;</span>}
           {phase === 'radar' && isReplayRef.current && <span>REPLAY&nbsp;&nbsp;</span>}
-          <button type="button" className="ka-sound" onClick={() => { sid.ensure(); toggleMute(); }}>
+          <button type="button" className="ka-sound" onClick={click(toggleMute)}>
             SOUND {muted ? 'OFF' : 'ON'} (M)
           </button>
         </span>

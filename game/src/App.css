@@ -1,7 +1,6 @@
-/* Kennedy Approach — fullscreen C64 screen, no OS chrome.
-   The canvas is the whole presentation (title/options/offers/
-   radar/evaluation raster screens); a single C64-style caption
-   strip below it carries key hints and the sound toggle. */
+/* Kennedy Approach — native web menu (React/DOM buttons) over
+   the C64 canvas.  Panels are static and centered: no draggable
+   windows, no OS chrome, nothing to move around. */
 
 .app {
   position: relative;
@@ -14,7 +13,8 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-family: ui-monospace, "C64 Pro Mono", Consolas, monospace;
+  font-family: ui-monospace, Consolas, monospace;
+  color: #dfe6f2;
 }
 
 .game-screen {
@@ -32,6 +32,147 @@
   cursor: pointer;
 }
 
+/* ---------- native menu overlay panels ---------- */
+.ka-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.ka-panel {
+  pointer-events: auto;
+  width: min(540px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: rgba(13, 18, 32, 0.94);
+  border: 2px solid #7b7b7b;
+  border-radius: 8px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.7);
+  padding: 20px 22px;
+  text-align: center;
+}
+
+.ka-panel h1 {
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  color: #ffd75e;
+  margin-bottom: 4px;
+}
+.ka-panel h2 {
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  color: #ffd75e;
+  margin-bottom: 6px;
+}
+.ka-sub {
+  color: #9fb0cc;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+}
+.ka-blurb {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c8d4ea;
+  margin-bottom: 16px;
+}
+
+.ka-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.ka-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ka-btn {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #dfe6f2;
+  background: #26314d;
+  border: 1px solid #5a6a8a;
+  border-radius: 6px;
+  padding: 9px 16px;
+  cursor: pointer;
+}
+.ka-btn:hover { filter: brightness(1.25); }
+.ka-btn:active { transform: translateY(1px); }
+.ka-btn.primary {
+  background: #5b3ea8;
+  border-color: #3c2a70;
+  color: #fff;
+}
+.ka-btn.big { font-size: 17px; padding: 12px 26px; }
+
+.ka-btn.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+}
+.ka-btn.choice.on {
+  background: #5b3ea8;
+  border-color: #ffd75e;
+  color: #fff;
+}
+.ka-code {
+  font-weight: 800;
+  font-size: 16px;
+  background: #0b0e14;
+  color: #ffd75e;
+  border: 1px solid #5a6a8a;
+  border-radius: 5px;
+  padding: 5px 9px;
+  min-width: 58px;
+  text-align: center;
+}
+.ka-main { display: flex; flex-direction: column; flex: 1; }
+.ka-pay { font-size: 12px; color: #9fb0cc; font-weight: 400; }
+.ka-btn.choice.on .ka-pay { color: #ddd2ff; }
+.ka-go { font-weight: 800; color: #ffd75e; }
+
+.ka-verdict {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.ka-verdict.good { color: #7ee2a0; }
+.ka-verdict.bad { color: #ff8a80; }
+
+.ka-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 16px;
+  text-align: left;
+}
+.ka-stats > div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px dashed #3d4c6e;
+  padding-bottom: 3px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+.ka-stats b { color: #ffd75e; }
+
+/* ---------- footer caption strip ---------- */
 .ka-footer {
   width: min(97vw, calc((100vh - 64px) * 1.6));
   display: flex;
@@ -60,7 +201,7 @@
   color: #ffd75e;
 }
 
-.ka-sound {
+.ka-sound, .ka-fbtn {
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -71,4 +212,5 @@
   padding: 3px 9px;
   cursor: pointer;
 }
-.ka-sound:hover { color: #fff; filter: brightness(1.15); }
+.ka-sound:hover, .ka-fbtn:hover { color: #fff; filter: brightness(1.2); }
+.ka-fbtn.danger { background: #7d3a33; border-color: #a3544a; color: #ffe2de; }
