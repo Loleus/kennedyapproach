@@ -39,10 +39,24 @@ export { RADARS };
 // how the entry rule below generalises to the other boards.  The
 // tape boot path has no skill/airport menus (loader starts the
 // $C580 template config: ATL skill 1), so only this one schedule
-// could be traced; it is applied to every airport/skill, and the
-// port replays the same list each hour (the original hour-2 list
-// was not traced).
-const GEN_TICK_S = 64; // clock seconds between timetable flights
+// could be traced; the port replays the same list each hour
+// (the original hour-2 list was not traced).
+//
+// Interval per shift from 6.PRG BASIC l932-938 (the values the
+// loader template also produces): DN = 2*S+M+2 (S = skill at this
+// airport, M = airport 1..5; V38 = INT(160/DN) is passed to the
+// engine in SVAR 38/39).  The traced 64 s tick at ATL/S1 is
+// exactly 2*INT(160/5), so the generator interval generalizes as
+// 2*V38 clock seconds: denser shifts (higher S/M) tick faster.
+// (The l934 GM-variant DN rescaling needs the $C582 byte, not
+// modeled in this port — DN stays unscaled, as intended.)
+//
+// Hard bound from the record table: $9400-$959F holds 26 records
+// (BASIC l940 initializes slots 0..25); with slot 0 the cursor
+// record, at most 25 aircraft exist at once — the generator
+// waits for a free slot instead of piling up without limit.
+const GEN_TICK_S = 64; // traced ATL/S1 tick (DN=5 -> 2*INT(160/5))
+const MAX_AIRCRAFT = 25;
 type GenFlight = { kind: 'GRD' | 'AIR'; type: 'LIGHT' | 'JET'; entry?: 'EAST' | 'SOUTH' | 'NORTHB' };
 const GEN_INIT: GenFlight[] = [
   { kind: 'GRD', type: 'JET' },
@@ -308,6 +322,7 @@ export class KennedyRadar {
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
   genIdx = 0; // next GEN_LIST index (timetable cursor)
+  genTickS = GEN_TICK_S; // this shift's generator interval: 2*INT(160/DN) clock-s
   nextGenClock = 6600 + GEN_TICK_S; // clockSec of the next timetable flight
   skill: number;
   demo: boolean;
@@ -432,7 +447,12 @@ export class KennedyRadar {
     // the gameplay screen), timetable ticks add one flight every
     // 64 clock seconds after that.
     this.genIdx = 0;
-    this.nextGenClock = this.clockSec + GEN_TICK_S;
+    // BASIC l932/l938: DN = 2*S+M+2, interval = 2*INT(160/DN) clock-s
+    // (S = this shift's skill at this airport, M = airport index 1..5)
+    const mIdx = Math.max(1, RADARS.indexOf(airport) + 1);
+    const dn = 2 * Math.max(1, Math.min(5, skill)) + mIdx + 2;
+    this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
+    this.nextGenClock = this.clockSec + this.genTickS;
     for (const f of GEN_INIT) this.spawn(f);
   }
 
@@ -441,6 +461,10 @@ export class KennedyRadar {
   spawn(spec?: GenFlight): boolean {
     const board = BOARD_ROUTES[this.airport.code];
     if (!board || !board.gates.length) return false;
+    // record-table bound ($9400, 26 records incl. cursor slot 0):
+    // no free slot, no new flight — the timetable tick is retried
+    // on the next tick until the player clears a slot
+    if (!this.demo && this.aircraft.length >= MAX_AIRCRAFT) return false;
     if (this.demo && this.aircraft.length >= 24) {
       const old = this.aircraft.find(b => b.state === 'TAKEOFF' && b.alt <= 0);
       if (old) this.aircraft = this.aircraft.filter(b => b !== old);
@@ -572,11 +596,13 @@ export class KennedyRadar {
       const rrad = rollHd * Math.PI / 180;
       startPt = [fx - Math.sin(rrad) * off, fy + Math.cos(rrad) * off];
     }
-    // No spawn gating: the traced timetable spawns unconditionally
-    // every 64 clock seconds — slot 8 appears at (320,124) exactly
-    // 64 s after slot 7 at the same gate, with slot 7 only ~18 px
-    // inside.  (A port-invented 30 px gate-clear check delayed
-    // slots 8-12 by minutes and bunched them at the hour tail.)
+    // No gate-distance gating: in the trace slot 8 appears at
+    // (320,124) exactly 64 s after slot 7 at the same gate, with
+    // slot 7 only ~18 px inside — spawn is never delayed by
+    // traffic near the gate.  (A port-invented 30 px gate-clear
+    // check delayed slots 8-12 by minutes and bunched them at
+    // the hour tail.)  The only bound is the record table: at
+    // most MAX_AIRCRAFT aircraft exist at once.
     const x = startPt[0] - 12, y = startPt[1]; // record ground point (b0*2, b1)
     // initial heading toward a point 24px along the route (the first
     // waypoints can be a 1px jog — aiming at it swings slow types
@@ -760,7 +786,7 @@ export class KennedyRadar {
     this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
-    if (this.clockSec >= this.nextGenClock && this.spawn()) this.nextGenClock += GEN_TICK_S;
+    if (this.clockSec >= this.nextGenClock && this.spawn()) this.nextGenClock += this.genTickS;
     const ap = this.airport.airport;
     this.integrateStick();
 
