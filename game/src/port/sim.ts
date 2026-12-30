@@ -701,7 +701,11 @@ export class KennedyRadar {
       // start made aircraft exist on the status bar (and be
       // cursor-selectable) for ~30 s before their icon entered
       // the visible scope — user report.  Spawn on the gate.
-      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(40, Math.min(198, route[0][1]))];
+      // clamp so the ICON (top = y-trim-5) clears the bar rows:
+      // top gates (y=44) at 5000 ft (trim 15) would otherwise put
+      // the whole icon behind the purple bar - counted but
+      // invisible, and column A missing (user report: BCDE not ABCD)
+      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(45 + trimOfAlt(SPAWN_ALT_FT), Math.min(198, route[0][1]))];
     } else {
       // departures begin the takeoff roll at the runway threshold
       // and ALWAYS roll in the field's one-way direction (RWY_HD),
@@ -1466,7 +1470,6 @@ export class KennedyRadar {
       // pre-printed, and the count starts at 0.
       for (let r = 0; r < 4; r++) for (let cx = 14; cx < 40; cx++) codes[r * 40 + cx] = 0xA0;
       for (const a of this.aircraft) {
-        if (!iconVisible(a)) continue; // counted only where visible
         const cx = 14 + a.letterIdx;
         if (cx > 39) continue;
         codes[cx] = 0x81 + a.letterIdx;
