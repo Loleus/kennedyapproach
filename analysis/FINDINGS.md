@@ -1759,3 +1759,30 @@ N=1/3/6/10, parked fillers):
   from 6.PRG (analysis/6.asm, tokenized BASIC at $0801);
   re-measure step interval vs airborne; derive
   period(airborne) = step/2.  Sounds untouched.
+
+## Pace mechanism found: speech-throttle-gated serve; addressing corrections
+
+- SVAR addressing corrected: $86EE/$8708 use $8660+Y (Y = byte
+  offset; W writes the index in hex).  True SVAR = $8660-$86DF.
+  Retracted wrong-cell conclusions: probe_clock3 "SV$26=$8694"
+  (real SV$26 = $8686, never written in serve); probe5
+  "SV$5A=$CACA garbage" (real SV$5A = $86BA, sane values);
+  probe10 SV44/SV42 watches (SV$44=$86A4, SV$42=$86A2 never
+  written in player serve; $3418 block unreachable there).
+  The SV$30 poke in probes 4-10 hit the wrong cell ($869C;
+  W reads $8690) — all probes ran the same serve path;
+  step-interval data unaffected.
+- Mechanism (probe_clock13): serve visits are gated by the
+  $8121 speech throttle at $30F0-$3106: a pass serves iff
+  2*SV$0A >= $8121 (SV$0A max 29 observed); $8121 reloads to
+  60 on speech enqueue and decays 1 per CIA IRQ (34090 cyc).
+  Pinning $8121=60 every IRQ: serve entries 481 -> 1, movement
+  steps stop entirely.  Natural (system speech only): step
+  0.750s @3 airborne.  More airborne -> more speech events ->
+  more throttle reloads -> slower pace (probe9 shape) —
+  matches the user's load-dependence report mechanistically.
+- No clock-counter cell exists in serve; game time IS the
+  gated serve cadence.  Port fix = throttle-gated sub-tick
+  movement (staged work; needs SV$0A semantics pinned first,
+  then suite-gated refactor).  Period constant untouched.
+  Sounds untouched.
