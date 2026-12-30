@@ -28,7 +28,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TITLE_PIC, RADARS } from './port/assets';
-import { KennedyRadar, SHIFT_HOURS, type ReplayEvent } from './port/sim';
+import { KennedyRadar, SHIFT_LEN_SEC, type ReplayEvent } from './port/sim';
 import {
   offerRange, offerSkill, salaryMoOfRk, gsOfRk,
   SKILL_NAMES, AIRPORT_NAMES, type EvalScreenData,
@@ -119,6 +119,12 @@ function buildTitleFrame(): { mem: Uint8Array; color: Uint8Array; regs: VicRegs 
       bankBase: TITLE_PIC.bank, screenRel: TITLE_PIC.screenRel, charsetRel: TITLE_PIC.charsetRel,
     },
   };
+}
+
+// shift length on the game clock (T% x 600 s): 10m, 40m, 2h10m, 1h20m, 50m
+function fmtShiftLen(sec: number): string {
+  const m = Math.round(sec / 60);
+  return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m` : `${m}m`;
 }
 
 // Language switcher copied from Locomotion (components/
@@ -766,7 +772,7 @@ export default function App() {
                   className={`wbtn ka-skillbtn ${skillDigit === n ? 'on' : ''}`}
                   onClick={click(() => pickSkill(n))}
                 >
-                  <span>{SKILL_NAMES[n - 1]} <small>&middot; {SHIFT_HOURS[n - 1]}h</small></span>
+                  <span>{SKILL_NAMES[n - 1]} <small>&middot; {fmtShiftLen(SHIFT_LEN_SEC[n - 1])}</small></span>
                 </button>
               ))}
             </div>
@@ -782,7 +788,7 @@ export default function App() {
                   onClick={click(() => startFromMenu(o.ap1))}
                 >
                   <span className="ka-name">{o.name}</span>
-                  <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {SHIFT_HOURS[o.skill - 1]}h</span>
+                  <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {fmtShiftLen(SHIFT_LEN_SEC[o.skill - 1])}</span>
                 </button>
               ))}
             </div>

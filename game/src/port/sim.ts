@@ -125,9 +125,16 @@ export interface Aircraft {
 }
 
 // Shift length per skill (6.PRG DATA l31 T%(1..5); BASIC line 939
-// passes V23=T%(S) to the engine): TRAINEE 1h, GRAVEYARD 4h,
-// AFTERNOON 13h, MORNING 8h, PRIME TIME 5h on the game clock.
-export const SHIFT_HOURS = [1, 4, 13, 8, 5];
+// passes V23=T%(S) to the engine).  VC64 trace of the S=1 template
+// config: the engine clock runs 01:50:00 -> 02:00:00 and pauses on
+// the end-of-shift screen — 600 clock seconds for T%=1, so one
+// T% unit is 600 clock seconds (10 game-clock minutes), NOT one
+// hour.  TRAINEE therefore has exactly nine 64 s timetable ticks
+// (slots 4..12) inside its whole shift, as traced.
+export const SHIFT_T = [1, 4, 13, 8, 5];
+export const SHIFT_LEN_SEC = SHIFT_T.map((t) => t * 600); // game-clock seconds per skill
+/** Back-compat alias (T% raw values). */
+export const SHIFT_HOURS = SHIFT_T;
 
 // Small deterministic PRNG (mulberry32).  The traced generator is
 // fixed (same timetable every shift), so callsigns and departure
@@ -355,7 +362,7 @@ export class KennedyRadar {
     conflictSec: 0, delaySec: 0, badExits: 0, emergExits: 0,
     emergLandings: 0, completions: 0,
   };
-  shiftEndSec: number; // clockSec at which the shift ends (T%(skill) hours)
+  shiftEndSec: number; // clockSec at which the shift ends (clockSec + T%(skill)*600)
   rng: () => number;   // seeded stream (see mulberry32 above)
   replaying = false;
   onEvent: ((e: string) => void) | null = null; // 'radio'|'land'|'crash'|'conflict' -> SID
@@ -409,7 +416,7 @@ export class KennedyRadar {
 
   constructor(airport: RadarAirport, skill: number, demo: boolean) {
     this.airport = airport; this.skill = skill; this.demo = demo;
-    this.shiftEndSec = this.clockSec + (SHIFT_HOURS[Math.max(1, Math.min(5, skill)) - 1] ?? 1) * 3600;
+    this.shiftEndSec = this.clockSec + (SHIFT_LEN_SEC[Math.max(1, Math.min(5, skill)) - 1] ?? 600);
     // per-shift seed: same airport+skill replays the same callsign /
     // departure-gate draws (deterministic generator, as traced)
     let seed = 0x4B41454F; // 'KAEO'
