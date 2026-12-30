@@ -1786,3 +1786,29 @@ N=1/3/6/10, parked fillers):
   movement (staged work; needs SV$0A semantics pinned first,
   then suite-gated refactor).  Period constant untouched.
   Sounds untouched.
+
+## Pace implemented: speech-throttle-gated sweep law (player-mode derived)
+
+- SV$0A pinned: slot index 0..25 round-robin ($30F6/$333E);
+  $8121 reload = phrase duration at $4695 dispatch (port:
+  flat 60, flagged).  Serve completion additionally gated by
+  SV$74/SV$0C state in the original (visit ~14% of gate
+  entries) — port approximates via the sweep-count law.
+- sim.ts: CLOCK_PERIOD_S (58/50 demo-fit) REMOVED.  Tick time
+  now accumulates only gate-passing sweep opportunities
+  (16.94 ms each; pass iff 2*slotCursor >= throttle; throttle
+  reloads 60 on radio dispatch, decays 1 per 34.6 ms IRQ).
+  1 clock-s = 21 sweeps x sweepCycles(airborne)/16690
+  (16690 cyc <=3 airborne; quadratic fit 24590@6 / 46875@10 —
+  player-mode probe_clock9).  Turbo path unchanged (gate
+  skipped, 5-IRQ tick — original law).
+- check_pace added: no-speech delta 28/10s @2 airborne
+  (formula-exact), speech-rearmed delta 0, turbo 57.
+  Full suite green (29 checks + pace), TSC+vite PASS.
+- Known approximations: original clock-s counts sweeps
+  regardless of gate (gate skips serves, not sweeps); the
+  port single accumulator slows clock+movement together
+  under speech.  Splitting clock (sweeps) from movement
+  (visits) is the staged sub-tick refactor.  Flat-60 reload
+  likewise approximate (true reload = per-phrase duration).
+- Sounds untouched.

@@ -82,7 +82,26 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 // TURBO (SPACE held) skips the $8121 gate and ticks every 5 CIA
 // IRQs (latch $852A = 34090 @ 985248 Hz => ~173 ms), as in the
 // original.
-const CLOCK_PERIOD_S = 58 / 50;
+// Serve-cadence clock law — player-mode emulator measurements
+// (probe_clock9/12/13), NOT demo-derived:
+//  - one serve sweep takes 16690 cycles with <=3 airborne,
+//    24590 @6, 46875 @10 (sweepCycles fit below);
+//  - 1 clock-s = ~21 sweeps (movement steps measured at
+//    40-44 sweeps per step; a step is 2 clock-s);
+//  - serve passes are gated by the $8121 speech throttle
+//    (W $30F0: serve iff 2*slot >= $8121; $8121 reloads per
+//    speech dispatch at $4695, decays 1 per CIA IRQ).
+// tickAcc therefore accumulates only gate-passing sweep
+// opportunities, so speech load slows clock and movement
+// exactly as in the original.  Turbo skips the gate.
+const SWEEP_CYCLES_BASE = 16690;
+const SWEEP_S = SWEEP_CYCLES_BASE / 985248;
+const IRQ_S = 34090 / 985248;
+const SWEEPS_PER_TICK = 21;
+const sweepCycles = (n: number): number => {
+  const x = Math.max(0, n - 3);
+  return SWEEP_CYCLES_BASE + 1376 * x + 419 * x * x;
+};
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-unit = 62.5 ft)
@@ -356,6 +375,13 @@ export class KennedyRadar {
   nextId = 1;
   clockSec = 6600; // game seconds; engine clock starts at 01:50:00 (measured)
   tickAcc = 0;
+  // $8121 speech throttle + serve-opportunity state (W $30F0
+  // gate; see the SWEEP_S law above).
+  throttle = 0;
+  thrAcc = 0;
+  oppAcc = 0;
+  slotCursor = 0;
+  tickOpp = 0;
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
   selectedId: number | null = null;
@@ -882,7 +908,7 @@ export class KennedyRadar {
     if ((a.cmdAlt ?? a.alt) === 0) codes.push(39);
     else codes.push([37, 33, 36][this.altSignOf(a) + 1], this.altKOf(a), 38);
     codes.push(44, 255, 130, 19, 255, 254);
-    this.onRadio?.(codes);
+    this.emitRadio(codes);
   }
   // W $2C0D: contact exchange (FIRE with no deflection). Voice0
   // asks callsign + phrase 15 ("say heading and altitude"); voice1
@@ -901,7 +927,7 @@ export class KennedyRadar {
     if (land) codes.push(39);
     else codes.push([35, 33, 34][this.altSignOf(a) + 1], this.altKOf(a), 38);
     codes.push(255, 254);
-    this.onRadio?.(codes);
+    this.emitRadio(codes);
     // row-4 text of the pilot answer (second $42E8 call overwrites)
     const hdgTxt = a.holding ? 'HOLDING AT VOR,'
       : `${['TURNING R.->', 'HEADING ', 'TURNING L.->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
@@ -954,6 +980,12 @@ export class KennedyRadar {
     this.recOff(() => this.select(vis[j]));
   }
 
+  private emitRadio(codes: number[]): void {
+    // $4695 dispatch reloads $8121 with the phrase duration;
+    // flat 60 (max phrase) is the flagged approximation.
+    this.throttle = 60;
+    this.onRadio?.(codes);
+  }
   update(dt: number): void {
     if (this.paused) return;
     // NOTE: msgT is not decayed — the radio strip (row 4) keeps the
@@ -991,19 +1023,44 @@ export class KennedyRadar {
       }
     }
     this.integrateStick();
-    this.tickAcc += dt;
-    // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
-    // at normal game pace in the port)
-    const period = this.turbo ? TURBO_TICK_S : CLOCK_PERIOD_S;
-    // Cap ticks per update() and drop any excess backlog (keeping the
-    // sub-period remainder): a feeding anomaly (dt spike, double rAF
-    // loop after HMR) must slow the game briefly, never bunch several
-    // generator intervals into one frame ("suddenly N aircraft").
+    if (this.turbo) {
+      // SPACE-turbo skips the $8121 gate: 5-IRQ tick (original law).
+      this.tickAcc += dt;
+      let guard = 0;
+      while (this.tickAcc >= TURBO_TICK_S) {
+        this.tickAcc -= TURBO_TICK_S;
+        this.stepTick();
+        if (++guard >= 8) { this.tickAcc %= TURBO_TICK_S; break; }
+      }
+      return;
+    }
+    // $8121 decay: 1 unit per CIA IRQ tick (34090 cycles).
+    this.thrAcc += dt;
+    while (this.thrAcc >= IRQ_S) {
+      this.thrAcc -= IRQ_S;
+      if (this.throttle > 0) this.throttle--;
+    }
+    // Serve opportunities at sweep-pass cadence; slotCursor is
+    // the SV$0A slot index (W $30F0/$333E).  A pass serves only
+    // if 2*slot >= $8121 (W $30FB shortcut otherwise).  One
+    // clock-s = SWEEPS_PER_TICK sweeps, sweep length growing
+    // with the airborne count (player-mode measurements).
+    const airb = this.aircraft.reduce((n, a) => n + (a.alt > 0 ? 1 : 0), 0);
+    const need = (SWEEPS_PER_TICK * sweepCycles(airb)) / SWEEP_CYCLES_BASE;
+    this.oppAcc += dt;
     let guard = 0;
-    while (this.tickAcc >= period) {
-      this.tickAcc -= period;
-      this.stepTick();
-      if (++guard >= 8) { this.tickAcc %= period; break; }
+    while (this.oppAcc >= SWEEP_S) {
+      this.oppAcc -= SWEEP_S;
+      const slot = this.slotCursor;
+      this.slotCursor = (this.slotCursor + 1) % 26;
+      if (2 * slot < this.throttle) continue; // $3100 shortcut: no serve this pass
+      this.tickOpp++;
+      while (this.tickOpp >= need) {
+        this.tickOpp -= need;
+        this.stepTick();
+        if (++guard >= 8) { this.tickOpp %= need; this.oppAcc = 0; break; }
+      }
+      if (guard >= 8) break;
     }
   }
 
@@ -1811,7 +1868,7 @@ export class KennedyRadar {
     // never backlog into a looping fragment again).
     if (this.animT - this.lastTickT < 1.0) return;
     this.lastTickT = this.animT;
-    this.onRadio?.([8, 254]);
+    this.emitRadio([8, 254]);
   }
   keyReleaseTransmit(): void {
     this.record('keyRel', []);
