@@ -1453,3 +1453,22 @@ Tests: `check_blips` (whistle/click osc + freq), `check_audio`
 `check_keyrel` (tick rate limit, bare-release silence, phrase-25 +
 readback on release, dirty consumed, Space=readback); full suite
 green, tsc+vite build pass.
+
+## Audio correction 11 — hiss/voice balance (user audition: "radio louder than messages")
+
+Measured (fake-AC capture of `playRadio([129,19,255,130,19,255,254])`):
+voice phrase RMS 0.168 (tower) / 0.139 (pilot), noise underlay RMS
+**0.181 — louder than both voices**, peak 0.52.  The raw
+`env x vol/15` hiss masked the speech energy (broadband, continuous
+through word gaps) and buried the correction-10 snippet clicks.
+Fix: `NOISE_GAIN = 0.3` on the continuous noise buffer (hiss RMS
+~0.054, ~9 dB under the quietest voice; continuous squelch presence
+kept).  Voice path untouched (peaks 1.0).  Snippet click level
+0.3 -> 0.45, `$33BC` whistle 0.16 -> 0.22 (presentation gain only;
+envelopes/frequencies unchanged).  New `check_levels` asserts noise
+RMS < 0.5 x quietest voice RMS; `check_radio` burst expectation
+updated (mx 0.5 -> 0.15).  Wiring audit: `onBlip`/`onEvent`/`onRadio`
+assigned on the same per-shift radar instance; keyup/keydown paths
+verified (lines in App.tsx) — correction-10 sounds fire, they were
+masked/inaudible (13.5 kHz whistle is at the edge of laptop-speaker
+response, as on the original TV speaker).

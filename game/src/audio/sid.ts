@@ -330,6 +330,12 @@ class SidVoice {
       const buf = this.ctx.createBuffer(1, len, sr);
       const out = buf.getChannelData(0);
       const RAMP = 640; // ~13 ms env steps: no clicks at $FF/$FE
+      // Hiss underlay gain vs the capture-based voice path: raw
+      // env x vol/15 measured RMS 0.181 — LOUDER than the voices
+      // (0.139-0.168) and masking the $448A/$394D clicks (user
+      // audition).  0.3 puts hiss ~9 dB under voice RMS while
+      // keeping the continuous squelch presence.
+      const NOISE_GAIN = 0.3;
       let pos = 0;
       let prevEnvAmp = 0;
       for (const sp of spans) {
@@ -348,7 +354,7 @@ class SidVoice {
             vol = 7.5 / 15; // idle volume during pauses/gaps
           }
           const envAmp = i < RAMP ? prevEnvAmp + (target - prevEnvAmp) * (i / RAMP) : target;
-          out[pos] = nv * envAmp * vol;
+          out[pos] = nv * envAmp * vol * NOISE_GAIN;
         }
         prevEnvAmp = target;
       }
@@ -380,7 +386,7 @@ class SidVoice {
   conflict(): void {
     // W $394D (fallthrough after the conflict text print): same
     // register setup as $448A — pulse $41 at $D401=$04, A0 D0 S0.
-    this.blipTone(1927, 'square', 0.3, 0.004, 0.012);
+    this.blipTone(1927, 'square', 0.45, 0.004, 0.012);
   }
   fanfare(_fired: boolean): void { /* silent evaluation screen */ }
   demoStart(): void { /* silent */ }
@@ -422,10 +428,10 @@ class SidVoice {
     if (kind === 'newplane') {
       // $33BC: triangle 13.5 kHz held at sustain 10/15 until the
       // periodic $3B34 mute (~0.55 s in the frozen-clock trace).
-      this.blipTone(13472, 'triangle', 0.16, 0.50, 0.05);
+      this.blipTone(13472, 'triangle', 0.22, 0.50, 0.05);
     } else {
       // $448A: pulse 1.9 kHz, A0 D0 S0 — decays instantly (~15 ms).
-      this.blipTone(1927, 'square', 0.3, 0.004, 0.012);
+      this.blipTone(1927, 'square', 0.45, 0.004, 0.012);
     }
   }
   // Audio-options test: the original emergency call opening
