@@ -1147,43 +1147,43 @@ export class KennedyRadar {
         // aiming the arrow during a drag must not start the roll
         // (user report: departures rolling away immediately).
         const parked = a.state === 'TAKEOFF' && !(a.takeoffCleared && (a.cmdAlt ?? 0) > 0);
-        if (!parked) a.rollT++;
-        if (a.state === 'TAKEOFF' && !parked) {
-          const uG = a.speed * (3 + a.rollT);
-          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
-          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
-          // rotate near the far strip end: traced departures roll
-          // most of the strip (e.g. NYC x 160->132) before lifting
-          // off at 125 ft — a 2-tick rotation just past the
-          // threshold read as planes streaming off immediately.
-          const dirX = Math.sin(a.hd * Math.PI / 180), dirY = -Math.cos(a.hd * Math.PI / 180);
-          const alongRoll = ((a.x + 12) - ap.x) * dirX + (a.y - ap.y) * dirY;
-          const stripEnd = (STRIP_HALF[this.airport.code] ?? 20) - 6;
-          if (alongRoll >= stripEnd || a.rollT >= 14) {
-            a.state = 'OUTBOUND'; a.alt = 125;
-            // head for the first route point well ahead of the
-            // liftoff position (route[1] is the airport-end anchor,
-            // BEHIND a departure that rolled to the strip end —
-            // aiming at it would turn the plane back east)
-            let r1 = a.route[a.route.length - 1];
-            for (let i = 1; i < a.route.length; i++) {
-              const pt = a.route[i];
-              if (Math.hypot(pt[0] - (a.x + 12), pt[1] - a.y) > 24) { r1 = pt; break; }
+        if (!parked) {
+          // Literal engine step on the ground too: every 2 ticks the
+          // record steps 1 b-unit along U8[b3], exactly like airborne
+          // movement below \u2014 W has no accelerating ground-speed model.
+          // (The old per-tick accelerating roll rotated departures in
+          // ~5 ticks; user report: departures take off far too fast.)
+          a.rollT++;
+          a.stepT += 1;
+          if (a.stepT >= 2) {
+            a.stepT -= 2;
+            const h45g = (((Math.round(a.hd / 45)) % 8) + 8) % 8;
+            const b3g = (((6 - h45g) % 8) + 8) % 8;
+            a.x += U8[b3g][0] * 2;
+            a.y += U8[b3g][1];
+            if (a.state === 'TAKEOFF') {
+              // rotate near the far strip end (board-measured strip
+              // half-length), lifting off at 125 ft
+              const dirX = Math.sin(a.hd * Math.PI / 180), dirY = -Math.cos(a.hd * Math.PI / 180);
+              const alongRoll = ((a.x + 12) - ap.x) * dirX + (a.y - ap.y) * dirY;
+              const stripEnd = (STRIP_HALF[this.airport.code] ?? 20) - 6;
+              if (alongRoll >= stripEnd) {
+                a.state = 'OUTBOUND'; a.alt = 125;
+                let r1 = a.route[a.route.length - 1];
+                for (let i = 1; i < a.route.length; i++) {
+                  const pt = a.route[i];
+                  if (Math.hypot(pt[0] - (a.x + 12), pt[1] - a.y) > 24) { r1 = pt; break; }
+                }
+                const ang1 = (Math.atan2(r1[0] - (a.x + 12), -(r1[1] - a.y)) * 180 / Math.PI + 360) % 360;
+                a.hd = ((Math.round(ang1 / 45)) % 8) * 45;
+                a.turnAcc = 0;
+              }
+            } else if (a.state === 'ROLLOUT') {
+              if (a.rollT >= 10) { a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360; }
+            } else if (a.state === 'TAXI' || a.state === 'TAXI_OUT') {
+              if (a.rollT >= 12) { a.state = 'DONE'; this.creditLanding(a); }
             }
-            const ang1 = (Math.atan2(r1[0] - (a.x + 12), -(r1[1] - a.y)) * 180 / Math.PI + 360) % 360;
-            a.hd = ((Math.round(ang1 / 45)) % 8) * 45;
-            a.turnAcc = 0;
           }
-        } else if (a.state === 'ROLLOUT') {
-          const uG = a.speed * Math.max(2, 6 - a.rollT);
-          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
-          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
-          if (a.rollT >= 5) { a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360; }
-        } else if (a.state === 'TAXI' || a.state === 'TAXI_OUT') {
-          const uG = a.speed * 2;
-          a.x += Math.sin(a.hd * Math.PI / 180) * uG * 2;
-          a.y -= Math.cos(a.hd * Math.PI / 180) * uG;
-          if (a.rollT >= 6) { a.state = 'DONE'; this.stats.landings++; }
         }
         a.entered = true;
         topNow = a.y - 5;
@@ -1267,16 +1267,21 @@ export class KennedyRadar {
           a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
           this.onEvent?.('land');
         }
-        else { this.stats.crashes++; this.onEvent?.('crash'); a.state = 'DONE'; }
+        else {
+          // missed the strip rectangle at alt 0: W falls through to
+          // the $37E9 serve and the record keeps flying at ground
+          // level (it can still enter the strip rectangle, climb
+          // away, or exit with emergency) \u2014 no instant crash.
+          a.state = 'INBOUND';
+        }
       } else if (a.alt <= 0 && a.state !== 'LANDING' && a.state !== 'ROLLOUT' && a.state !== 'TAXI' && a.state !== 'TAXI_OUT' && a.state !== 'TAKEOFF' && a.state !== 'DONE') {
-        // descended into ground away from airport (only if player commanded 0)
-        if (a.cmdAlt === 0) {
-          if (onStrip) {
-            // reached zero over the field aligned (end of the
-            // deflection-down sequence): touchdown, as from LANDING
-            a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
-            this.onEvent?.('land');
-          } else { this.stats.crashes++; this.onEvent?.('crash'); a.state = 'DONE'; }
+        // reached zero (only if the player commanded 0): touchdown
+        // only on the strip rectangle; anywhere else the record
+        // continues at ground level (W $36F8 gate test -> $37E9),
+        // it does not crash into the ground short of the field.
+        if (a.cmdAlt === 0 && onStrip) {
+          a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.landing = false;
+          this.onEvent?.('land');
         }
       }
       // leaving the sector: only after the icon has been on screen,
@@ -1287,10 +1292,20 @@ export class KennedyRadar {
       // outbound leaving the scope completes its flight (CP); one
       // leaving on the deck counts as an exit with emergency (EE).
       if (a.entered && (a.x < -28 || a.x > 348 || topNow > 204 || topNow + 7 < 0)) {
-        if (a.state === 'INBOUND') this.stats.badExits++;
-        else if (!a.destIsAirport) {
-          if (a.alt < 1000) this.stats.emergExits++;
-          else this.stats.completions++;
+        // Classification by SCHEDULED DEST (SV68), not by spawn kind:
+        // bound for THIS field (sv68===10) and not landed -> EX
+        // (EE at ground level); transit/departure traffic leaving
+        // the sector is a completion (CP), or EE when low.  The old
+        // state-based rule counted every transit flight (spawned
+        // INBOUND) as a bad exit and never credited landed arrivals
+        // as completions (user report: phantom bad exits, 13 flights
+        // but only ~6 credited).
+        if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT') {
+          this.creditLanding(a);
+        } else if (a.sv68 === 10) {
+          if (a.alt <= 0) this.stats.emergExits++; else this.stats.badExits++;
+        } else {
+          if (a.alt < 1000) this.stats.emergExits++; else this.stats.completions++;
         }
         a.state = 'DONE';
       }
@@ -1323,7 +1338,7 @@ export class KennedyRadar {
         const gdx = Math.abs((a.x + 12) - (b.x + 12));
         const gdy = Math.abs(a.y - b.y);
         const dAlt = Math.abs(a.alt - b.alt);
-        if (gdx <= 46 && gdy <= 23 && dAlt <= 937.5) { conflict = true; this.stats.conflictSec += CLOCK_PER_TICK; }
+        if (gdx <= 46 && gdy <= 23 && dAlt <= 937.5) conflict = true;
         const dDots = Math.hypot((ca.x - cb.x) / 16, (ca.y - cb.y) / 8);
         if (dDots < 0.4 && dAlt < 500) {
           a.state = 'DONE'; b.state = 'DONE';
@@ -1333,6 +1348,10 @@ export class KennedyRadar {
     }
     // the original shows CONFLICT in the bar's left box (row 2), not in
     // the radio strip — see prepareFrame()
+    // W $3924: C2++ once per serve visit of the subject record
+    // while $8E03 hits \u2014 presence-seconds here, NOT per pair per
+    // tick (the old per-pair counting inflated CF several-fold).
+    if (conflict) this.stats.conflictSec += CLOCK_PER_TICK;
     if (conflict && !this.conflictNow) this.onEvent?.('conflict');
     this.conflictNow = conflict;
     this.stats.conflictMin = this.stats.conflictSec / 60;
@@ -1819,6 +1838,15 @@ export class KennedyRadar {
     this.stickHAcc = 0;
     if (this.transmitStickHold()) { this.holdArmed = true; return true; }
     return false;
+  }
+  // Touchdown completion credit (W $3749 CP++ when the record's
+  // dest is this field; EL at $3781 SV$08++ otherwise \u2014 BASIC
+  // l997/l998): a landed scheduled arrival is a flight completion,
+  // a landed transit/departure is an emergency landing.
+  private creditLanding(a: Aircraft): void {
+    this.stats.landings++;
+    if (a.sv68 === 10) this.stats.completions++;
+    else this.stats.emergLandings++;
   }
   landSelected(): void {
     this.record('land', []);

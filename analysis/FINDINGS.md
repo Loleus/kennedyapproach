@@ -1013,3 +1013,78 @@ gen, diag_original_generator, hold-circle, dbg sweeps);
 tsc + vite build PASS.  Supersedes the "landing-guidance
 geometry remains an analog" note above: there is no guidance
 left to be an analog of.
+
+## Player-mode stats/conflict/roll fixes (user report: fast takeoffs, phantom
+## conflicts/crashes/exits, autoland into water, 13 handled vs 6 credited)
+Diagnosed in PLAYER mode only (`demo=false`), per standing instruction — the
+demo is a hard-coded sequence and was not used. Unattended diag
+(/tmp/simtest/diag_stats.ts): ATL S1 900 ticks gave conflictSec=129,
+crashes=6, badExits=5, completions=0; departure rotation at tick 5;
+landed LON->ATL incremented only internal `landings`. Root causes, all
+port-invented (pre-literal era), fixed in sim.ts:
+
+1. **Departure roll too fast.** Ground movement used a per-tick
+   accelerating model (`uG = speed*(3+rollT)` px/tick, rotation at
+   `alongRoll>=stripEnd-6 || rollT>=14`) -> rotation in ~5 ticks.
+   W has no ground-speed model: the record steps 1 b-unit every 2
+   clock-s on the ground exactly as airborne. Ground block now uses
+   the literal step (U8[b3], stepT cadence); rotation at the far
+   strip end (STRIP_HALF-6). Measured: rotation tick 26 at x-center
+   118 (ATL, threshold 132), liftoff alt 125 ft.
+2. **Phantom bad exits / missing credits.** Exit classification keyed
+   on spawn state (`INBOUND` -> EX), so every transit flight
+   (spawned INBOUND, e.g. BST->MIA with sv68=3) leaving the sector
+   counted as a bad exit; landed scheduled arrivals incremented only
+   the internal `landings` counter, never CP (`emergLandings` was
+   never incremented anywhere). Fixed by scheduled dest (SV68) per
+   the W increment sites: EX $3682/$36A4, EE $36C5, CP $36DA (sector
+   exit) and $3749 (touchdown pass), EL $3781/$3786:
+   - touchdown (ROLLOUT->TAXI->DONE or exit while on ground) calls
+     `creditLanding()`: landings++, CP++ iff sv68==10 else EL++;
+   - sector exit with sv68==10 (bound for this field, not landed):
+     EX++ (EE++ at alt 0);
+   - sector exit otherwise: EE++ if alt<1000 else CP++.
+   Verified: transit BST->MIA exit = CP+1, EX+0; landed LON->ATL =
+   landings=1, completions=1, emergLandings=0.
+3. **"Autoland" crashing before the field / into the water.** At
+   alt<=0 off-strip the port instantly counted a crash. W $36F8:
+   gate (SV68) != 10 -> JMP $37E9 (serve continues; the record
+   keeps flying), and the touchdown tests failing likewise fall
+   through to $37E9 — no instant crash verdict at ground level.
+   Port now: alt<=0 off-strip = the record continues at ground
+   level (LANDING-state miss returns to INBOUND and can re-enter
+   the strip rectangle or climb away; a scheduled arrival leaving
+   the sector at alt 0 counts EE). Verified: marginal final
+   (order 0 reaching ground 1-2 px east of the strip rectangle)
+   touches down at x=154 with crashes+0.
+4. **Phantom conflict accumulation.** Port added
+   `conflictSec += CLOCK_PER_TICK` per pair per tick. W $3924
+   increments C2 (SV$1A) once per serve visit of the subject record
+   while K $8E03 hits (the $38B0 search; frags 1/4 "CONFLICT" speech
+   args at $393E-$3945). Port now adds presence-seconds: +1 s/tick
+   while any conflict exists. The $8E03 search itself (raw K.PRG
+   bytes, load $86E0): skips records with b10!=0, then per byte
+   b1/b2/b0 an unsigned half-open window test `CMP #lo(BCC next);
+   CMP #hi(BCS next)` with bounds patched into the code by the
+   $8D97 helper (subject +/- extent from the $8D8F table
+   23,24,23,24,...; altitude bound alt-15..alt+16). The port box
+   (|dx|<=46px, |dy|<=23px, |dalt|<=937.5ft on ground points) is
+   within one unit of those literal windows. Collision remains
+   CR+2, matching the double increment at W $38F7/$38FA.
+   Unattended 900-tick runs still show residual conflictSec
+   (~110-125 s) and mid-air crashes: those are real proximities of
+   traffic nobody is separating (pair tally in diag_stats), not
+   phantom counting.
+
+Regression (player mode, demo never used): check_speech,
+check_speech2, check_takeoff_clear, check_parked_drawn,
+check_altbar, check_altgrid, check_bar, check_visibility,
+check_detail_takeoff, check_userfix, check_gen,
+check_hold_circle, check_manual_land, diag_original_generator,
+check_mouse2, dbg_init3 (SWEEP-CLEAN), dbg_pixels all PASS;
+new check_player_stats.ts PLAYER-STATS-OK (roll cadence, marginal
+final touchdown + CP credit, transit CP credit, conflict presence
+counting). tsc --noEmit PASS.
+Open micro-item: the exact EE predicate at $36AC-$36C5 compares
+SV$72 against 40 before EE++ ($36C5); the port's alt<1000 rule is
+retained pending a full $3604 decode.
