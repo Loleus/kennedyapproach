@@ -1402,3 +1402,54 @@ beep and the W snippets ($33BC/$394D/$448A, PW=0) are silent in
 emulation.  No other SID writes exist on UI paths in T/W/K.
 Original UI = ESS speech + $33BC new-plane squelch only.  The
 port reproduces that; no invented UI sounds added.
+
+## Audio correction 10 — W SID snippets decoded; readback-on-centre (2026-12-28)
+
+**Correction 9's UI-silence paragraph is RETRACTED.** Its mechanism
+read was wrong (and the user rejected it): the snippets do NOT pop
+the caller's stack. Each snippet calls `$87A5` (pushes word0=$0000),
+reads that just-pushed word into `$D404` (=0 by construction), pops
+it, writes `$D405/$D406` immediates, then `$D404=on`. Verified live:
+isolated `$3309` runs (zero stack and `[0x11,0x81,0,0]` stack) both
+write `$D404=00,$D405=02,$D406=00,$D401=$1E,$D404=$41`; live `$33BC`
+(step 4283815) writes `$D401=$1C,$D404=00,$D405=$0A,$D406=00,$D404=$11`.
+The sounds ARE in the game (user was right); the earlier
+"PW never written / gate off" argument was also wrong ($26AB writes
+`$D403=$08`, PW=`$800`, and snippets set `$D401` immediates).
+
+Decoded snippet finals (freq reg = `$D401<<8`, Hz = reg x1.8795):
+- `$33BC` (serve-gate==4, new aircraft): triangle `$11`, `$D401=$1C`
+  (13.5 kHz), `$D405=$0A` (S=10), `$D406=$00` — instant attack held
+  at sustain 10/15 until the periodic `$3B34` mute (~0.55 s in the
+  frozen-clock trace).  Port was rendering noise squelch (wrong
+  timbre) — now a held triangle whistle (13472 Hz, 0.5 s).
+- `$448A` (8 callsites: EX exit `$367A`, EE exit `$369C`, touchdown
+  `$3799`, conflict-class `$37E0/$3874/$3CF9/$3D84`, low-fuel tail
+  `$42BD`) and `$394D` (fallthrough after the conflict text print,
+  C2++ context `$3924`): pulse `$41`, `$D401=$04` (1.9 kHz),
+  `$D405=$00`, `$D406=$80` — A0 D0 S0, instant decay to sustain 0:
+  a ~15 ms click.  Port renders the click, wired to touchdown credit
+  (`creditLanding`), EX/EE exit verdicts, and the conflict rising
+  edge (`onEvent('conflict')` -> `sid.conflict()`).
+- `$3309`: pulse `$41`, `$D401=$1E` (14.4 kHz), `$D405=$02` (S=2),
+  `$D406=$00`, speaks phrase 3 + status.  Trigger is the serve-entry
+  test at `$3301/$3304` (`$8B40` = compare SV$5E vs SVAR$01); SV$01
+  semantics unpinned — NOT rendered yet.
+- `$3B34`: periodic `$D404=0` mute + `$8A2F` queue housekeeping.
+
+Parameter-change sound in the original is SPEECH, not a waveform:
+the `$2B01` adjust loop speaks ESS phrase 8 per iteration while the
+stick is deflected (SV$12!=0); on centre (`$2B59`) it speaks phrase
+25 then falls into the `$2F67` readback.  Port (keyboard adaptation):
+held arrow/WASD repeats tick phrase 8 (0.32 s rate limit, `stickTick`);
+arrow RELEASE transmits phrase 25 + readback iff the order changed
+since the last transmit (`keyDirty`, consumed by any readback/contact);
+Space/fire airborne now speaks readback (was contact), ground keeps
+contact; pointer path unchanged.  T `$849A` fire beep (`$D401=$3B`,
+28.4 kHz) still not rendered (ultrasonic).
+
+Tests: `check_blips` (whistle/click osc + freq), `check_audio`
+(conflict = exactly 1 osc, other UI entries silent), new
+`check_keyrel` (tick rate limit, bare-release silence, phrase-25 +
+readback on release, dirty consumed, Space=readback); full suite
+green, tsc+vite build pass.

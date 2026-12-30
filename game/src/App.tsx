@@ -331,7 +331,7 @@ export default function App() {
     };
     // original ESS spoken messages (K queue codes from the sim)
     r.onRadio = (codes) => sid.playRadio(codes);
-    r.onBlip = (k) => sid.blip(k); // W SID snippet blips (fire/newplane/keyup)
+    r.onBlip = (k) => sid.blip(k); // W SID snippet blips ($33BC newplane whistle, $448A event click)
     if (opts?.replayEvents) {
       r.replayEvents = opts.replayEvents;
       r.replaying = true;
@@ -552,10 +552,14 @@ export default function App() {
         case 'KeyH': if (!e.repeat) r.holdSelected(); break;
         case 'Backspace': if (!e.repeat) r.exitSelected(); break;
       }
+      // held deflection ticks phrase 8 (W $2B01 adjust loop)
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) r.stickTick();
       pollHud();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space' && radarRef.current) radarRef.current.turbo = false;
+      // stick centre (W $2B59): release transmits phrase 25 + readback
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) radarRef.current?.keyReleaseTransmit();
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
     };
     const onBlur = () => { if (radarRef.current) radarRef.current.turbo = false; };

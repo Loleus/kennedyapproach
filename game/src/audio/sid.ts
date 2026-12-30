@@ -368,65 +368,65 @@ class SidVoice {
   }
 
   // Menu/UI moves, landings, crashes, conflicts and the evaluation
-  // fanfare produce no audible sound in the game (the $394D/$448A
-  // snippet writes sit at DAC-idle volume and are not perceived as
-  // game sounds — user-verified) — kept as no-op methods so call
-  // sites stay unchanged.
+  // fanfare produce no sound: no original mechanism maps to them
+  // (kept as no-op methods so call sites stay unchanged).  The
+  // $394D/$448A snippet clicks and the $33BC whistle ARE rendered
+  // below (blipTone) — they are real W.PRG SID writes.
   move(): void { /* silent */ }
   confirm(): void { /* silent */ }
   deny(): void { /* silent */ }
   land(): void { /* CLEAR->LAND speech only */ }
   crash(): void { /* silent */ }
-  conflict(): void { /* silent (see above) */ }
+  conflict(): void {
+    // W $394D (fallthrough after the conflict text print): same
+    // register setup as $448A — pulse $41 at $D401=$04, A0 D0 S0.
+    this.blipTone(1927, 'square', 0.3, 0.004, 0.012);
+  }
   fanfare(_fired: boolean): void { /* silent evaluation screen */ }
   demoStart(): void { /* silent */ }
 
   // ----- W.PRG SID snippet blips (register-faithful renders) -----
-  // $D401 is the freq HI byte ($D400 lo = 0): reg16 = $D401<<8,
-  // Hz = reg16 * 985248 / 2^19 (x1.8795).
-  //  fire     T $849A:  $D401=$3B (28.4 kHz) — NOT rendered (inaudible in game; user-verified)
-  //  newplane W $33BC:  $D401=$1C (13.5 kHz), noise $11, AD=$0A SR=$00
-  //  keyup    W $448A / conflict W $394D: $D401=$04 (1.9 kHz) saws —
-  //           NOT rendered (inaudible at DAC-idle volume; user-verified)
+  // W SID snippets ($33BC/$394D/$448A) share one pattern: $87A5
+  // pushes word0, the snippet reads it into $D404 (=$00) and pops
+  // it, writes $D405/$D406 immediates, then gates $D404=on.  $D401
+  // is the freq HI byte ($D400 lo = 0): Hz = ($D401<<8) x1.8795.
+  //  newplane $33BC: triangle $11, $D401=$1C (13.5 kHz), ADSR
+  //    A0 D0 S10 R0 — instant attack, held at sustain 10/15 until
+  //    the periodic $3B34 mute (~0.55 s): a held whistle.
+  //  event $448A / conflict $394D: pulse $41, $D401=$04 (1.9 kHz),
+  //    ADSR A0 D0 S0 (SR=$80) — instant decay to sustain 0: a
+  //    ~15 ms click.
+  //  fire T $849A: $D401=$3B (28.4 kHz) pulse — NOT rendered
+  //    (ultrasonic; no evidence it is audible on real hardware).
   private blipGuards(): boolean {
     if (!this.radioEnabled || this.muted) return false;
     this.ensure();
     return !!this.ctx && !!this.master;
   }
-  private blipNoise(freqReg: number, dur = 0.6, level = 0.9): void {
+  private blipTone(freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
-    const sr = this.ctx.sampleRate;
-    const len = Math.max(1, Math.round(dur * sr));
-    const buf = this.ctx.createBuffer(1, len, sr);
-    const out = buf.getChannelData(0);
-    // SID noise at freq reg F steps at F*1.8795 Hz: sample-and-hold
-    // random levels (the $33BC squelch crackle).
-    const stepHz = Math.max(1, freqReg * 1.8795);
-    const seg = Math.max(1, Math.round(sr / stepHz));
-    let v = 0;
-    for (let i = 0; i < len; i++) {
-      if (i % seg === 0) v = Math.random() * 2 - 1;
-      out[i] = v;
-    }
     const t = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = freqHz;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.4;
-    src.connect(lp); lp.connect(g); g.connect(this.master);
-    src.start(t);
+    g.gain.linearRampToValueAtTime(level, t + 0.002);
+    g.gain.setValueAtTime(level, t + hold);
+    g.gain.exponentialRampToValueAtTime(0.001, t + hold + decay);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + hold + decay + 0.05);
   }
-  blip(kind: 'newplane'): void {
-    // $D401 is the freq HI byte (lo $D400 = 0): reg16 = hi<<8.
-    // Only the new-aircraft squelch is rendered, at snippet level
-    // (the $33BC gate sits on the DAC-idle volume ~3/15 — faint).
-    // No selection/key-up/conflict tones: inaudible in game
-    // (user-verified); do not re-add.
-    if (kind === 'newplane') this.blipNoise(0x1C00, 0.6, 0.3); // 13.5 kHz squelch
+  blip(kind: 'newplane' | 'event'): void {
+    if (kind === 'newplane') {
+      // $33BC: triangle 13.5 kHz held at sustain 10/15 until the
+      // periodic $3B34 mute (~0.55 s in the frozen-clock trace).
+      this.blipTone(13472, 'triangle', 0.16, 0.50, 0.05);
+    } else {
+      // $448A: pulse 1.9 kHz, A0 D0 S0 — decays instantly (~15 ms).
+      this.blipTone(1927, 'square', 0.3, 0.004, 0.012);
+    }
   }
   // Audio-options test: the original emergency call opening
   // ($4211 builder): squelch, voice $82, "this is" (16), callsign

@@ -424,7 +424,11 @@ export class KennedyRadar {
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
   // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
-  onBlip: ((kind: 'newplane') => void) | null = null;
+  onBlip: ((kind: 'newplane' | 'event') => void) | null = null;
+  // Keyboard order changed since last transmit (W $2B01 adjust
+  // loop: centre detection at $2B59 speaks phrase 25 + readback).
+  private keyDirty = false;
+  private lastTickT = -1;
 
   // ----- instant replay (6.PRG l800: engine records inputs) -----
   tickCount = 0; // engine ticks completed (replay event timestamps)
@@ -463,6 +467,7 @@ export class KennedyRadar {
       case 'fireDrag': this.fireDrag(a[0] as number, a[1] as number); break;
       case 'endFire': this.endFire(); break;
       case 'keyHold': this.keyHoldAccum(a[0] as number); break;
+      case 'keyRel': this.keyReleaseTransmit(); break;
     }
   }
   applyDueReplay(): void {
@@ -865,6 +870,7 @@ export class KennedyRadar {
   // (SV$20==0 -> phrase 39 CLEAR->LAND; else phrase $9632[sign],
   // alt code, 38 "at"), tail [44,255,130,19,255,254].
   readback(a: Aircraft): void {
+    this.keyDirty = false; // any transmit consumes the pending order
     const codes: number[] = [128, 129, ...this.csCodes(a)];
     if (a.holding) {
       codes.push(23, a.holdSign > 0 ? 31 : 30, 24); // SV$1E>0 (left) -> 30
@@ -885,6 +891,7 @@ export class KennedyRadar {
   // 22,25), then altitude (clear-land text 27 + phrase 39, or
   // phrase $96B8[signum] + alt code + 38), tail [255,254].
   contact(a: Aircraft): void {
+    this.keyDirty = false; // any transmit consumes the pending order
     const codes: number[] = [128, 129, ...this.csCodes(a), 15, 255, 130, 16, ...this.csCodes(a)];
     const ts = this.turnSignOf(a);
     const h = this.h45Of(a.cmdHd ?? a.hd);
@@ -923,7 +930,17 @@ export class KennedyRadar {
   // auto-hold announcement (route end): contact-style hold report
   sayHolding(a: Aircraft): void { this.contact(a); }
   // joystick fire button: transmit current commands
-  fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
+  fireSelected(): void {
+    this.record('fire', []);
+    const a = this.selected(); if (!a) return;
+    // FIRE press transmits the pending order: airborne aircraft
+    // get the pilot readback ($2F67 — the $2B59 centre path);
+    // ground aircraft get the contact exchange ($2C0D).  Pointer
+    // release keeps its own split (endFire: tap=contact,
+    // drag=readback).
+    if (a.state === 'ROLLOUT' || a.state === 'TAXI') this.contact(a);
+    else this.readback(a);
+  }
   cycleSelection(dir: number): void {
     this.record('cycle', [dir]);
     // cycle over VISIBLE aircraft only (same rule as cursor pick:
@@ -1298,8 +1315,10 @@ export class KennedyRadar {
           this.creditLanding(a);
         } else if (a.sv68 === 10) {
           if (a.alt <= 0) this.stats.emergExits++; else this.stats.badExits++;
+          this.onBlip?.('event'); // W $448A exit verdict ($367A EX / $369C EE)
         } else {
           if (a.alt < 1000) this.stats.emergExits++; else this.stats.completions++;
+          this.onBlip?.('event'); // W $448A exit verdict ($367A EX / $369C EE)
         }
         a.state = 'DONE';
       }
@@ -1733,12 +1752,14 @@ export class KennedyRadar {
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false; a.holding = false; // heading order: leave the corridor / the circle
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
+    this.keyDirty = true;
   }
   setHeadingSelected(deg: number): void {
     this.record('setHdg', [deg]);
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false; a.holding = false;
     a.cmdHd = ((deg % 360) + 360) % 360;
+    this.keyDirty = true;
   }
   // Altitude orders are literal (W stick Y -> SV$20 at
   // $3227; $2F67 readback; the altitude word steps toward
@@ -1751,6 +1772,7 @@ export class KennedyRadar {
     this.record('alt', [deltaFt]);
     const a = this.selected(); if (!a) return;
     a.cmdAlt = snap500(snap500(a.cmdAlt ?? a.alt) + deltaFt);
+    this.keyDirty = true;
     a.takeoffCleared = a.cmdAlt > 0;
   }
   setAltitudeSelected(ft: number): void {
@@ -1758,6 +1780,28 @@ export class KennedyRadar {
     const a = this.selected(); if (!a) return;
     a.cmdAlt = snap500(ft);
     a.takeoffCleared = a.cmdAlt > 0;
+    this.keyDirty = true;
+  }
+  // W $2B01 adjust loop: while the stick is deflected the serve
+  // loop speaks phrase 8 per iteration; on centre ($2B59) it
+  // speaks phrase 25, then jumps into the $2F67 readback.
+  // Keyboard adaptation: held-arrow repeats tick phrase 8
+  // (rate-limited to ~the phrase length); arrow RELEASE (stick
+  // centre) transmits phrase 25 + readback when the pending
+  // order changed since the last transmit.
+  stickTick(): void {
+    if (this.animT - this.lastTickT < 0.32) return;
+    this.lastTickT = this.animT;
+    this.onRadio?.([130, 8, 255, 254]);
+  }
+  keyReleaseTransmit(): void {
+    this.record('keyRel', []);
+    if (!this.keyDirty) return;
+    this.keyDirty = false;
+    const a = this.selected();
+    if (!a || a.state === 'ROLLOUT' || a.state === 'TAXI') return;
+    this.onRadio?.([130, 25, 255, 254]);
+    this.readback(a);
   }
   // Joystick FIRE semantics (original: the stick first moves the
   // selection cursor over an aircraft — T.PRG $83DB; pressing FIRE on
@@ -1866,6 +1910,7 @@ export class KennedyRadar {
   // a landed transit/departure is an emergency landing.
   private creditLanding(a: Aircraft): void {
     this.stats.landings++;
+    this.onBlip?.('event'); // W $448A blip at the touchdown verdict ($3799)
     if (a.sv68 === 10) this.stats.completions++;
     else this.stats.emergLandings++;
   }
