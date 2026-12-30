@@ -230,6 +230,15 @@ const SLED_BASE = 0x8FB0;
 // altitude byte b2: 16 units per 1000 ft (engine: +2 b2/tick at jet
 // speed = 1000 ft per grid dot) -> b2 = alt/62.5 (80 = 5000 ft entry).
 // altitude trim (original $6D): (b2>>3)+(b2>>4)
+// altitude ORDERS live on the 500 ft grid: snapping the base
+// (actual altitude can sit at any 125 ft step, e.g. 125 ft just
+// after rotation or mid-climb values like 4875) keeps every
+// ordered altitude an exact multiple of 500 — otherwise a
+// departure could only be ordered to 3625/4125..., never a
+// round 4000 (user report).
+function snap500(v: number): number {
+  return Math.max(0, Math.min(9500, Math.round(v / 500) * 500));
+}
 function trimOfAlt(alt: number): number {
   const b2 = Math.max(0, Math.min(255, Math.round(alt * 16 / 1000)));
   return (b2 >> 3) + (b2 >> 4);
@@ -1789,7 +1798,7 @@ export class KennedyRadar {
     this.record('alt', [deltaFt]);
     const a = this.selected(); if (!a) return;
     a.landing = false; // altitude order cancels auto-landing guidance
-    a.cmdAlt = Math.max(0, Math.min(9500, (a.cmdAlt ?? a.alt) + deltaFt));
+    a.cmdAlt = snap500(snap500(a.cmdAlt ?? a.alt) + deltaFt);
     a.takeoffCleared = a.cmdAlt > 0;
     this.maybeLandAtZero(a);
   }
@@ -1797,7 +1806,7 @@ export class KennedyRadar {
     this.record('setAlt', [ft]);
     const a = this.selected(); if (!a) return;
     a.landing = false;
-    a.cmdAlt = Math.max(0, Math.min(9500, ft));
+    a.cmdAlt = snap500(ft);
     a.takeoffCleared = a.cmdAlt > 0;
     this.maybeLandAtZero(a);
   }
@@ -1823,7 +1832,7 @@ export class KennedyRadar {
     this.record('beginFire', []);
     const a = this.selected(); if (!a) return;
     this.fireBaseHd = a.cmdHd ?? a.hd;
-    this.fireBaseAlt = a.cmdAlt ?? a.alt;
+    this.fireBaseAlt = snap500(a.cmdAlt ?? a.alt);
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;

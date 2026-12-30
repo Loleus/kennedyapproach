@@ -873,3 +873,14 @@ its verified airborne movement + documented approximations.
   e.code only, so Ctrl+Shift+R (hard reload) opened the replay
   JSON file picker.  Ctrl/Meta/Alt chords now return untouched
   at the top of the handler.
+
+## Altitude orders snap to the 500 ft grid
+
+Altitude orders were computed from the ACTUAL altitude, which
+sits on 125 ft movement steps (125 ft just after rotation,
+4875 ft mid-climb, ...), so pending orders drifted off-round
+(3625/4125/5375...) and a round 4000 was unreachable from a
+125 ft departure (user report).  Order bases now snap500():
+mouse drag anchor (beginFire), keyboard/wheel relative orders
+(altitudeSelected) and the absolute setter.  Actual altitude
+still moves in 125 ft steps toward the order.
