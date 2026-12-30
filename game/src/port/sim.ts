@@ -90,7 +90,9 @@ const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-
 // ---------------- radar ----------------
 export interface Aircraft {
   id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean; origIdx: number; destIdx: number; gateTbl: number; sv68: number; // activation draw (gate / dest index)
-  dwell: number; // SV$72 record byte: 60 if SV68==10 else 240 at creation ($40A1 test); state-gated decrement ($37FB) not yet decoded // $9614 letter indexes (SV7A/SV7C) for the bar ORIG/DEST columns
+  dwell: number; // SV$72 record byte: 60 if SV68==10 else 240 at creation ($40A1 test); state-gated decrement ($37FB) not yet decoded
+  csAir: number; csMid: number; // callsign fields ($964C/$9666 bytes; digits = slot/10, slot%10)
+  holdSign: number; // hold direction at enterHold: port stick sign (+1 right / -1 left) // $9614 letter indexes (SV7A/SV7C) for the bar ORIG/DEST columns
   // x = icon-left px (original (b0-6)*2), y = record b1 px.  The drawn
   // icon sits at (x, y-trim-5), trim=(b2>>3)+(b2>>4), b2=alt/62.5.
   x: number; y: number; hd: number; alt: number; type: string; speed: number;
@@ -199,6 +201,7 @@ function msgCode(ch: string): number {
   if (c >= 97 && c <= 122) return 1 + (c - 97);
   if (c >= 48 && c <= 57) return 0x30 + (c - 48);
   if (ch === ',') return 0x2C;
+  if (ch === '.') return 0x2E;
   if (ch === '-') return 0x2D;
   if (ch === '>') return 0x3E;
   return 0x20;
@@ -752,7 +755,7 @@ export class KennedyRadar {
       // airport — inbound: gate -> airport; outbound: airport -> gate
       orig: destIsAirport ? gate.label : this.airport.code,
       dest: act.sv68 === 10 ? this.airport.code : (destGate?.label ?? gate.label),
-      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, dwell: act.sv68 === 10 ? 60 : 240, x, y, hd: hdInit,
+      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, dwell: act.sv68 === 10 ? 60 : 240, csAir: act.airline, csMid: act.mid, holdSign: 0, x, y, hd: hdInit,
       alt: spawnAlt,
       // parked departures await clearance (cmdAlt stays null until
       // the player/demo orders a climb — then the TAKEOFF roll runs)
@@ -774,82 +777,99 @@ export class KennedyRadar {
   // Radio message in the original format (demo attract message, recovered
   // from the engine's staging codes): "AM 513,TURN RIGHT->315,CLIMB->2000"
   // — no spaces after commas, "->" glued to the text and the number.
-  ack(a: Aircraft): void {
-    // while landing guidance owns the aircraft, the CLEAR->LAND
-    // readback already went out at command time; a generic
-    // heading/altitude ack would only overwrite it
-    if (a.landing) return;
-    // Pilot readback built from the T.PRG fragment tables (pointer
-    // table $8128, printed by K.PRG $8C93): TURN RIGHT-> (idx 6) /
-    // TURN LEFT-> (idx 8) + 3-digit heading numeral ($8230 table:
-    // 000,045,...,360), CLIMB-> (idx 11) / DESCEND->AT (idx 9+10) +
-    // altitude.  FIRE with no order pending -> the pilot answers
-    // "SAY HEADING AND ALTITUDE" ($82E4 fragment).
-    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-    const parts: string[] = [];
-    if (a.cmdHd !== null) {
-      const q = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
-      const cw = ((q(a.cmdHd) - q(a.hd)) % 8 + 8) % 8; // clockwise 45° steps (180° -> right, as in movement)
-      if (cw !== 0) parts.push(`TURN ${cw <= 4 ? 'RIGHT' : 'LEFT'}->${String(q(a.cmdHd) * 45).padStart(3, '0')}`);
-    }
-    if (a.cmdAlt !== null && Math.abs(a.cmdAlt - a.alt) >= 250) {
-      const tgt = Math.round(a.cmdAlt);
-      parts.push(tgt > a.alt ? `CLIMB->${tgt}` : `DESCEND->AT ${tgt}`);
-    }
-    this.say(parts.length ? `${cs},${parts.join(',')}` : `${cs} SAY HEADING AND ALTITUDE`, 3);
-    // Spoken ESS readback, mirroring the W.PRG message builders that
-    // print the same text ($2C0D/$2F67): voice pitch $81, callsign
-    // (airline phrase + digit phrases, $42E8), then the order digits.
-    // With no order pending the pilot asks for heading/altitude
-    // (phrase 15, printed fragment 43 SAY HEADING AND ALTITUDE).
-    const codes: number[] = [129, ...this.csCodes(a)];
-    if (!parts.length) {
-      codes.push(15);
+  // ----- literal W message builders (ess queue codes via $8EA5) -----
+  // Callsign codes from the STORED FIELDS ($42E8): airline phrase
+  // $964C[slot]+10, mid digit $9666, tens $9680, ones $969A.
+  csCodes(a: Aircraft): number[] {
+    return [10 + a.csAir, a.csMid, (a.letterIdx / 10) | 0, a.letterIdx % 10];
+  }
+  csText(a: Aircraft): string {
+    return `${CS_NAMES[a.csAir]} ${a.csMid}${(a.letterIdx / 10) | 0}${a.letterIdx % 10}`;
+  }
+  private h45Of(deg: number): number { return (((Math.round(deg / 45)) % 8) + 8) % 8; }
+  // signum of the ordered turn, literal convention: -1 = right
+  // (text "turning r.->" / "turn right->"), +1 = left, 0 = straight.
+  private turnSignOf(a: Aircraft): number {
+    const cw = ((this.h45Of(a.cmdHd ?? a.hd) - this.h45Of(a.hd)) % 8 + 8) % 8;
+    if (cw === 0) return 0;
+    if (cw === 4) return a.cmdTurnDir < 0 ? 1 : -1; // exact 180: stick side
+    return cw <= 4 ? -1 : 1;
+  }
+  private static readonly HDG_DIGITS = [
+    [0, 0, 0, 1, 1, 2, 2, 3], [0, 4, 9, 3, 8, 2, 7, 1], [0, 5, 0, 5, 0, 5, 0, 5],
+  ]; // $9634/$963C/$9644 heading digit tables
+  private altSignOf(a: Aircraft): number {
+    const v = a.cmdAlt ?? a.alt;
+    return v > a.alt ? 1 : v < a.alt ? -1 : 0;
+  }
+  private altKOf(a: Aircraft): number {
+    return Math.floor((a.cmdAlt ?? a.alt) / 1000); // SV$20 = alt>>4 in b2 units
+  }
+  // W $2F67: order readback (speech only). Flush, voice0 ($81),
+  // callsign, then heading branch (phrase $962E[signum] + digit
+  // tables) or hold branch (23, 30/31, 24), then altitude branch
+  // (SV$20==0 -> phrase 39 CLEAR->LAND; else phrase $9632[sign],
+  // alt code, 38 "at"), tail [44,255,130,19,255,254].
+  readback(a: Aircraft): void {
+    const codes: number[] = [128, 129, ...this.csCodes(a)];
+    if (a.holding) {
+      codes.push(23, a.holdSign > 0 ? 31 : 30, 24); // SV$1E>0 (left) -> 30
     } else {
-      if (a.cmdHd !== null) {
-        const q = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
-        const cw = ((q(a.cmdHd) - q(a.hd)) % 8 + 8) % 8;
-        if (cw !== 0) codes.push(23, cw <= 4 ? 30 : 31); // turn right/left
-        const hdg = String(q(a.cmdHd) * 45).padStart(3, '0');
-        for (const ch of hdg) codes.push(ch.charCodeAt(0) - 48);
-      }
-      if (a.cmdAlt !== null && Math.abs(a.cmdAlt - a.alt) >= 250) {
-        const kft = String(Math.max(0, Math.round(a.cmdAlt / 1000)));
-        for (const ch of kft) codes.push(ch.charCodeAt(0) - 48);
-        codes.push(38); // "at" (altitude branch of $2D78)
-      }
-      // builder tail: squelch burst, second voice, closing phrase
-      codes.push(255, 130, 19, 254);
+      const h = this.h45Of(a.cmdHd ?? a.hd);
+      codes.push([29, 21, 28][this.turnSignOf(a) + 1]);
+      codes.push(KennedyRadar.HDG_DIGITS[0][h], KennedyRadar.HDG_DIGITS[1][h], KennedyRadar.HDG_DIGITS[2][h]);
     }
+    if ((a.cmdAlt ?? a.alt) === 0) codes.push(39);
+    else codes.push([37, 33, 36][this.altSignOf(a) + 1], this.altKOf(a), 38);
+    codes.push(44, 255, 130, 19, 255, 254);
     this.onRadio?.(codes);
   }
-  // ESS callsign codes: airline-name phrase (10 UN, 11 AM, 12 DL,
-  // 13 AF, 14 N-number) + one digit phrase (0-9) per numeral digit,
-  // exactly as $42E8 enqueues them.
-  csCodes(a: Aircraft): number[] {
-    const m = a.callsign.toUpperCase().match(/^([A-Z]+)(\d+)$/);
-    if (!m) return [];
-    const air: Record<string, number> = { UN: 10, UA: 10, AM: 11, AA: 11, DL: 12, AF: 13, N: 14 };
-    const codes: number[] = [];
-    const p = air[m[1]];
-    if (p !== undefined) codes.push(p);
-    for (const ch of m[2]) codes.push(ch.charCodeAt(0) - 48);
-    return codes;
+  // W $2C0D: contact exchange (FIRE with no deflection). Voice0
+  // asks callsign + phrase 15 ("say heading and altitude"); voice1
+  // ($82) answers callsign + phrase 16 + heading report (phrase
+  // $96B5[signum] + digits) or hold report (text 40 + phrases
+  // 22,25), then altitude (clear-land text 27 + phrase 39, or
+  // phrase $96B8[signum] + alt code + 38), tail [255,254].
+  contact(a: Aircraft): void {
+    const codes: number[] = [128, 129, ...this.csCodes(a), 15, 255, 130, 16, ...this.csCodes(a)];
+    const ts = this.turnSignOf(a);
+    const h = this.h45Of(a.cmdHd ?? a.hd);
+    if (a.holding) codes.push(22, 25);
+    else codes.push([27, 21, 26][ts + 1], KennedyRadar.HDG_DIGITS[0][h], KennedyRadar.HDG_DIGITS[1][h], KennedyRadar.HDG_DIGITS[2][h]);
+    const land = (a.cmdAlt ?? a.alt) === 0;
+    if (land) codes.push(39);
+    else codes.push([35, 33, 34][this.altSignOf(a) + 1], this.altKOf(a), 38);
+    codes.push(255, 254);
+    this.onRadio?.(codes);
+    // row-4 text of the pilot answer (second $42E8 call overwrites)
+    const hdgTxt = a.holding ? 'HOLDING AT VOR,'
+      : `${['TURNING R.->', 'HEADING ', 'TURNING L.->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
+    const altTxt = land ? 'CLEAR->LAND'
+      : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${this.altKOf(a)}0`;
+    this.say(`${this.csText(a)},${hdgTxt}${altTxt}`, 3);
   }
-  // CLEAR->LAND: printed fragment 27 with ESS phrase 39 enqueued
-  // right after it in both builders ($2D63, $305A).
-  sayLand(a: Aircraft): void {
-    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-    this.say(`${cs},CLEAR->LAND`, 3);
-    this.onRadio?.([129, ...this.csCodes(a), 39]);
+  ack(a: Aircraft, deflected = false): void {
+    // while landing guidance owns the aircraft, its readback
+    // (sayLand -> readback with cmdAlt 0) already went out
+    if (a.landing) return;
+    if (deflected) this.readback(a); else this.contact(a);
   }
-  // HOLDING AT VOR: printed fragment 40 with ESS phrases 22+25
-  // enqueued ($2D28 branch of the $2C0D builder).
-  sayHolding(a: Aircraft): void {
-    const cs = a.callsign.replace(/^([A-Za-z]+)(\d+)$/, '$1 $2').toUpperCase();
-    this.say(`${cs},HOLDING AT VOR`, 3);
-    this.onRadio?.([129, ...this.csCodes(a), 22, 25]);
+  // W $46B2: selected-aircraft status line for row 4 (serve
+  // refresh): callsign, ",", heading/hold text, altitude text.
+  statusLine(a: Aircraft): string {
+    const ts = this.turnSignOf(a);
+    const h = this.h45Of(a.cmdHd ?? a.hd);
+    const hdgTxt = a.holding
+      ? (a.holdSign > 0 ? 'HOLD R. AT VOR,' : 'HOLD L. AT VOR,')
+      : `${['TURN RIGHT->', 'HEAD ', 'TURN LEFT->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
+    const altTxt = a.cmdAlt === 0 ? 'CLEAR->LAND'
+      : `${['DESCENDING->', 'AT ', 'CLIMBING->'][this.altSignOf(a) + 1]}${this.altKOf(a)}0`;
+    return `${this.csText(a)},${hdgTxt}${altTxt}`;
   }
+  // landing guidance: cmdAlt==0 readback (phrase 39 branch of $2F67)
+  sayLand(a: Aircraft): void { this.readback(a); }
+  // auto-hold announcement (route end): contact-style hold report
+  sayHolding(a: Aircraft): void { this.contact(a); }
   // joystick fire button: transmit current commands
   fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
   cycleSelection(dir: number): void {
@@ -1442,11 +1462,14 @@ export class KennedyRadar {
         codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
       }
     }
-    // radio message strip, row 4: message-font codes, white (color 1)
-    if (this.msgT > 0 && this.msg) {
+    // radio message strip, row 4: message-font codes, white (color 1).
+    // Transient builder text while it lasts; else the selected
+    // aircraft's $46B2 status line (serve refresh in the original).
+    const row4 = this.msgT > 0 && this.msg ? this.msg : sel ? this.statusLine(sel) : null;
+    if (row4) {
       const base = 160;
       for (let cx = 0; cx < 40; cx++) { codes[base + cx] = 0x20; this.color[base + cx] = 1; }
-      const s = this.msg.toUpperCase();
+      const s = row4.toUpperCase();
       for (let i = 0; i < s.length && i < 40; i++) codes[base + i] = msgCode(s[i]);
     }
     // expand staging codes -> bitmap (T.PRG $858E)
@@ -1743,6 +1766,7 @@ export class KennedyRadar {
     this.record('endFire', []);
     const a = this.selected();
     const wasSent = this.holdSent;
+    const deflected = Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false;
@@ -1750,7 +1774,7 @@ export class KennedyRadar {
       // A hold armed by accumulated deflection was already
       // transmitted at the threshold crossing (transmitStickHold);
       // release must not speak an additional heading/altitude ack.
-      if (!wasSent) this.ack(a);
+      if (!wasSent) this.ack(a, deflected);
     }
   }
 
@@ -1767,7 +1791,7 @@ export class KennedyRadar {
     this.enterHold(a);
     a.landing = false; a.cmdHd = null; a.cmdAlt = null;
     if (a.destIsAirport) a.state = 'INBOUND';
-    this.sayHolding(a);
+    this.readback(a);
     this.holdSent = true;
     return true;
   }
@@ -1844,6 +1868,7 @@ export class KennedyRadar {
   // enter the holding oval (kołowanie) around the field fix; the
   // corridor route is saved for resumeRoute()
   private enterHold(a: Aircraft): void {
+    a.holdSign = this.holdDir; // stick side at entry (+1 right / -1 left)
     if (!a.routeBeforeHold) a.routeBeforeHold = a.route.map(p => [p[0], p[1]] as [number, number]);
     const ap = this.airport.airport;
     const C: [number, number] = [ap.x, ap.y];
@@ -1881,7 +1906,7 @@ export class KennedyRadar {
     if (a.holding) { this.resumeRoute(a); return; }
     this.enterHold(a);
     a.landing = false; a.cmdHd = null; a.cmdAlt = null; a.state = 'INBOUND';
-    this.sayHolding(a);
+    this.readback(a);
   }
   exitSelected(): void {
     this.record('exit', []);
@@ -1894,7 +1919,7 @@ export class KennedyRadar {
     a.cmdHd = a.hd;
     a.cmdAlt = 4000; // manual: aircraft exit the area at 4000 ft
     a.destIsAirport = false;
-    this.ack(a);
+    this.ack(a, true);
   }
   pickNearest(x: number, y: number): Aircraft | null {
     let best: Aircraft | null = null, bd = 26;

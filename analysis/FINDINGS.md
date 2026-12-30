@@ -724,3 +724,48 @@ AIR 60->59 once in 11 clock-s, GRD 240 never while parked. Dwell
 is clamped [60,240] at $37A3 ($8934) and spoken >>2 at $426A.
 Port: Aircraft.dwell stores the creation value; decrement not
 implemented (branch unread).
+
+## Message builders decoded ($41F3/$42E8/$2C0D/$2F67/$46B2) + T.PRG strings
+
+ESS queue ($8E65 ring): $8EA5 pops stack top -> append ($80 =
+flush+stop); $8EE0 player: $FF squelch, $FE stop voice, >=128
+phrase (code&7F)-1 via $8D8B/$8D8D ptr tables, <128 -> $C080
+(JMP $C4CF in N.PRG). Text: $8C93 writes string id (table $8128
+in T.PRG $8100) to screen row $D6 at col $D3 ($8C80 row bases
+$8BA9/$8BC2); $8BDB prints stack number as decimal text.
+
+T.PRG strings (ids): 0 " WRONG  ", 1 "EXIT FIX", 2 "EXIT ALT",
+3 "AIRPORT ", 4 "CONFLICT", 5 "MED|AIR ", 6 "turn right->",
+7 "head ", 8 "turn left->", 9 "descend->", 10 "at ", 11
+"climb->", 12 "hold r. at vor,", 13 "", 14 "hold l. at vor,",
+15 " CRASH  ", 16 "LANDING ", 17 "emergency ! ", 18-26
+"000,".."360,", 27 "clear->land", 28-32 "un/am/dl/af/n ",
+33 ",", 34 "turning r.->", 35 "heading ", 36 "turning l.->",
+37 "descending->", 38 "at ", 39 "climbing->", 40 "holding at
+vor", 41 "|PAUSED|", 42 "minutes fuel !", 43 "say heading and
+altitude", 44 "PRESS F1", 45 "| DEMO |", 46 "PRESS F7".
+
+$42E8 callsign (speech+text): airline phrase idx+10 / text
+idx+28, digits $9666/$9680/$969A spoken raw + printed.
+$2F67 order readback (speech): [128,129,cs, heading: phrase
+$962E[signum](29/21/28) + digits $9634/$963C/$9644[h] | hold:
+23,30(SV$1E>0)/31,24; alt: SV$20==0 -> 39 else phrase
+$9632[sign](37/33/36), SV$20, 38; tail 44,255,130,19,255,254].
+$2C0D contact (FIRE, no deflection): voice0 cs+15 ask; voice1
+cs+16 + report (phrase $96B5[signum] 27/21/26 + digits |
+hold text40 + 22,25) + alt (text27+39 | phrase $96B8[signum]
+35/33/34, alt>>4, 38) + [255,254]; row4 = answer line.
+$46B2 = row4 selected status (text ids 6/7/8 heading, 12/14
+hold by SV$1E sign, 27 clear-land, 37/38/39 alt + SV$20 + "0").
+$41F3 fuel emergency (serve $3834/$2E69): [128,255,130,16,cs,
+17, dwell>>2, 18, 255,254] + texts 33/17/13/42 — trigger is
+the state-gated dwell (fuel) branch $37FB; port dwell still
+static, builder decoded but unwired. $448A/$4794 = alert
+beeps (port silent, per standing decision).
+
+Port: csCodes now from stored fields (csAir/csMid/letterIdx);
+ack() -> readback ($2F67) on deflection, contact ($2C0D)
+otherwise; sayLand -> readback (cmdAlt 0); stick/keyboard
+hold -> readback hold branch; auto-hold -> contact; row4 =
+transient text else $46B2 statusLine. Verified literal
+sequences in /tmp/simtest/check_speech2.ts (SPEECH2-OK).
