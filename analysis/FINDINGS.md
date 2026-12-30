@@ -1562,3 +1562,23 @@ the render/queue chain:
   span model.  Dropped; release transmits the readback directly
   (the audible confirmation the user asked for).
 Tests: `check_keyrel` updated; suite green (see run log).
+
+## Audio correction 16 — ticks replaced by true-frequency tone pips
+
+User audition: HP'd ticks = very quiet DC, "clips not sounds".
+Re-read `$456D` in full: head + newly read tail ($45B6-$45E2:
+SVAR ops, `$8D6A`, timed wait #$58, `$46B2` status, RTS) — no
+speech pushes, no SID writes.  The ONLY sound-producing writes
+at selection/strip remain T `$849A` (press + hold edges) and W
+`$33BC` (serve-gate==4) gate-ons.  Rendered now as SHORT TONE
+PIPS at the true register frequencies (noise ticks deleted):
+- `$33BC`: triangle 13472 Hz, level 0.3 (S=10 class), 25 ms hold
+  + 12 ms decay.  Duration bounded by the user's verified fact
+  (no whistle in the original — the $3B31-path mute clears the
+  gate quickly; exact real-loop cadence unmeasured, probe clock
+  was frozen).
+- `$849A`: square 28388 Hz, level 0.12 (S=1 class), 12+8 ms.
+  Fundamental is ultrasonic; whatever alias the output chain
+  produces is the artifact (as on the original/emulator chain).
+`check_blips` updated (osc + freq for both pips); sim kinds
+unchanged ('fire'/'newplane'), suite green.

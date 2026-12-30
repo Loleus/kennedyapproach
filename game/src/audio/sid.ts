@@ -397,12 +397,14 @@ class SidVoice {
   // it, writes $D405/$D406 immediates, then gates $D404=on.  $D401
   // is the freq HI byte ($D400 lo = 0): Hz = ($D401<<8) x1.8795.
   //  newplane $33BC: triangle $11, $D401=$1C (13.5 kHz), ADSR
-  //    A0 D0 S10 R0 — NOT a sustained whistle in the game
-  //    (correction 12): the audible artifact is the envelope
-  //    attack transient, rendered as a short tick (correction 14).
+  //    A0 D0 S10 R0 — rendered as a SHORT tone pip at the true
+  //    frequency (correction 16): NOT a sustained whistle
+  //    (correction 12 — the gate is cleared by the $3B31-path
+  //    mute long before a whistle develops; duration bounded by
+  //    the user's ear on the original).
   //  fire T $849A (press edge + hold threshold): pulse $41,
-  //    $D401=$3B (28.4 kHz), $D405=$01 (S=1) — ultrasonic
-  //    fundamental; audible artifact = attack transient tick.
+  //    $D401=$3B (28.4 kHz), $D405=$01 (S=1) — rendered as a short
+  //    square pip at the true frequency, low level.
   //  event $448A / conflict $394D: pulse $41, $D401=$04 (1.9 kHz),
   //    ADSR A0 D0 S0 (SR=$80) — instant decay to sustain 0: a
   //    ~15 ms click.
@@ -429,35 +431,13 @@ class SidVoice {
     osc.start(t);
     osc.stop(t + hold + decay + 0.05);
   }
-  private blipTick(level: number, dur: number): void {
-    // Envelope-attack transient of a high/ultrasonic gate write
-    // ($849A S=1 / $33BC S=10): the tone itself does not sound in
-    // the game; the step does.  Rendered as a short decaying tick.
-    if (!this.blipGuards() || !this.ctx || !this.master) return;
-    const sr = this.ctx.sampleRate;
-    const len = Math.max(1, Math.round(dur * sr));
-    const buf = this.ctx.createBuffer(1, len, sr);
-    const out = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) out[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const t = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    // High-pass: the audible artifact is the step EDGE, not a DC
-    // thump (user audition: raw burst sounded like a DC shot).
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 900; hp.Q.value = 0.7;
-    const g = this.ctx.createGain();
-    g.gain.value = level;
-    src.connect(hp); hp.connect(g); g.connect(this.master);
-    src.start(t);
-  }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {
-      // $33BC attack transient (S=10 step).
-      this.blipTick(0.3, 0.006);
+      // $33BC: 13.5 kHz triangle pip, S=10 level, short gate.
+      this.blipTone(13472, 'triangle', 0.3, 0.025, 0.012);
     } else if (kind === 'fire') {
-      // T $849A attack transient (S=1 step, quieter).
-      this.blipTick(0.1, 0.004);
+      // T $849A: 28.4 kHz square pip, S=1 level (low).
+      this.blipTone(28388, 'square', 0.12, 0.012, 0.008);
     } else {
       // $448A: pulse 1.9 kHz, A0 D0 S0 — decays instantly (~15 ms).
       this.blipTone(1927, 'square', 0.45, 0.004, 0.012);
