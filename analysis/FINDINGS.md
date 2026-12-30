@@ -1,0 +1,239 @@
+# Kennedy Approach — ANALIZA WŁASCIWA (na zweryfikowanych ASM)
+
+Data: 2026-12-29. Wszystkie poniższe wnioski pochodzą WYŁĄCZNIE z plików
+`analysis/*.asm`, z których każdy jest zweryfikowany bajt-w-bajt z `org_prg/*.PRG`
+(`tools/verify_asm_coverage.py`: 47/47 OK, zero `???`).
+
+## Struktura dysku gry (potwierdzona z loaderów + dekodowanych BASIC)
+
+**F.PRG** (BASIC) — loader 1: L, R, H, G; $D018=30 (charset $3800 L, ekran $0400 H)
+**G.PRG** (BASIC) — loader 2 (`-SET UP MEMORY AND LOAD CODE-`):
+- SYS I.PRG helpers: SB=$8025, MVB=$8048 (move), BMVB=$806E, KERNEL=$809B (LOAD
+  wrapper), CALL=$80D4, M64K=$80EE (fill $D000-$D7FF)
+- RR=255 → LOAD pod adres z nagłówka pliku; RR=0 → LOAD pod adres BF
+- kolejność: I, K, T, X($5000), S(**$C800**), Q, M(**$5992**), P(**$FF40**),
+  P(**$7F40**), O(**$5EFC**), N, J(**$9800**), W, 6
+- potem: V($6000), Y($4C00), Z($5000 → MVB → **$D800 kolory menu**)
+- video: $D011=$AB (ECM), bank1 ($DD00 OR 2), $D018=56 (ekran $4C00, charset
+  $6000 = V block0)
+
+**6.PRG** (BASIC 6551B) — **GŁÓWNY PROGRAM GRY**:
+- SKILLS: TRAINEE/GRAVEYARD/AFTERNOON/MORNING/PRIME TIME
+- lotniska: ATLANTA, DALLAS-FT.WORTH, DENVER, WASHINGTON D.C., NEW YORK
+- MAIN=$2300 (W.PRG) przez USR(); SVAR=$8660 (tablica zmiennych BASIC↔silnik)
+- per lotnisko M: `F$=CHR$(M+48)` → **1-5.PRG → $E000 → M64K → $D800 = tablica
+  KOLORÓW radaru**; `F$=CHR$(M+64)` → A-E.PRG = tablice parametrów ($95A0)
+- gra: $D011=$3B (ECM ON), menu: $D016=$C8 (MCM), bg/border=$0C
+- ACCESS CODE weryfikowany z tekstu; REPLAY: U.PRG (demo na $C580)
+
+
+## Mapa plików (rola ustalona z kodu i danych)
+
+| Plik | Adres | Rola (dowód) |
+|------|-------|--------------|
+| F | $0801 | loader 1 (L,R,H,G) — tekst "LOADING KENNEDY APPROACH..." |
+| G | $0801 | loader 2 (reszta) — bank 3, ekran $CC00, charset $C000 |
+| ACCESS CODE | $0801 | kody dostępu: DME,VOR,ATC,FAR,IAP,GCA,FSS,HAT,VFR,STAR,SID... |
+| 8 | $0801 | narzędzie dyskowe "ACTUAL I.D. CHECKER" (nie gra) |
+| 6 | $0801 | BASIC: kod gry + tekst lotnisk **"ATLANTA,DALLAS-FT.WORTH,DENVER, WASHINGTON D.C., NEW YORK"** ($09F6) |
+| L | $3800 | **font tekstowy 2048B** (tytułowy + litery; $D018=30) |
+| 1-5 | $4800→$E000→$D800 | **tablice KOLORÓW radaru per lotnisko** (1000B użyte) |
+| Y | $4C00 | **ekran menu** (bank1, charset V0, kolory Z) |
+| P | $4000 | **sprite'y 2×64B** (ramka blipu 20×7), ładowany na $7F40 i $FF40 |
+| S | $C800 | **szablon ekranu radaru** (silnik kopiuje do $CC00) |
+| Z | $5000 | **kolory menu** (MVB $5000→$D800) |
+| M | $5992 | **animacja ping radaru: 22 klatki × 63B** |
+| O | $5EFC | **4 sprite'y × 63B** |
+| V | $6000 | **charset menu ($6000, idx4) + strony tekstowe** |
+| J | $9800 | silnik dodatkowy |
+| X | $5000 | init ekranu ($D011=$2B, bg $06/$0E/$04) — nadpisywany przez Z |
+| K | $86E0 | **driver sprite'ów** + double-buffer bank1↔bank3 ($DD00 EOR 2) |
+| N | $C000 | **charset radaru** (bank3, 208 znaków) |
+| A-E | $95A0 | **tablice parametrów lotnisk** (patchowane POKE z 6.PRG) |
+| U | $C580 | dane DEMO |
+| I | $8000 | helpery: SB/MVB/BMVB/KERNEL/CALL/M64K |
+| W | $2300 | **silnik gry**: init sprite'ów ($D015,$D010,$D017,$D01B,$D01C,$D01D,$D027 kolory, wskaźniki $CFF8,Y!), mini-interpreter tablic $97xx (G1) |
+| R | $D800 | **RAM kolorów 1024B** ($0C = szary — radar) |
+| H | $0400 | **ekran tytułowy** 1024B (screencodes $80-$F1 = wielki font tytułowy) |
+| Q | $02A7 | tablica 89B (dane) |
+| G1 | $973A | tablice interpretera W (75B) |
+| I | $8000 | loader stub (256B) |
+| STEALTH, TRACK & FIELD, COPY-Q II, AERGER, ATLANT FLIGHT, CHAOS, GREG, JIMBUG1, LYDIA*, U, YES, A-E, BOOT | różne | **NIE-KA** (cured disk full of other programs / tools) |
+
+## Renderowania (analysis/render/)
+
+- `H_screen.png` — **EKRAN TYTUŁOWY 1:1** ("KENNEDY APPROACH" by ANDY HOLLIS,
+  MicroProse 1985) przez font L — PIXEL PERFECT
+- `S_radar_screen.png` — ekran radaru (woda/pasy) przez charset N
+- `Y_screen.png`, `N_self_screen.png`, `V_*_screen.png` — ekrany tekstowe
+- `L_font_charset.png`, `airport_1..5_charset.png`, `N_charset...`,
+  `Z_a/b_charset.png`, `V_0..3_charset.png` — wszystkie zestawy znaków
+- `P_sprites.png` (blip), `M_ping_sprites.png` (22 klatki ping), `O_sprites.png`
+- `ka_assets.json` — indeks zasobów
+
+## Narzędzia (tools/, działają na ASM)
+
+- `disasm_prg.py` — deasembler 256/256 opcode'ów (fixed 0xF6 DEC, end-of-data .BYTE)
+- `verify_asm_coverage.py` — niezależna weryfikacja 1:1 ASM↔PRG
+- `scan_asm_graphics.py` — skan VIC/SID/sprite-rejestrów per plik
+- `scan_asm_xrefs.py` — mapa referencji międzyplikowych
+- `extract_asm_strings.py` — teksty PETSCII z adresami
+- `render_asm_data.py`, `render_ka_screens.py` — renderery PNG/ASCII
+
+## RUNTIME DIAGNOSTYCZNY (silnik uruchomiony!)
+
+`tools/ka_cpu.py` + `tools/run_engine_diag.py`: W.PRG MAIN=$2300 na obrazie
+`analysis/memory/ka_bank.bin` — **silnik działa** (30M kroków = nieskończona
+pętla gry, 5008 zapisów ekranu, pełny stan VIC).
+
+### Ostateczna mapa pamięci (potwierdzona URUCHOMIENIEM)
+
+| Obszar | Zawartość (dowód: runtime) |
+|--------|---------------------------|
+| $0400/$0500 | ekrany tytułu (F) |
+| $2300 | W.PRG = MAIN (USR z 6.PRG) |
+| $4C00 | ekran menu (bank1, bufor B) |
+| $5000 | X.PRG (init wideo $5901: $D011=$2B, $D016=$18, $D018=$38, $D021=$06, $D022=$0E, $D023=$04) — X wygrywa z Z (G przeładowuje) |
+| $5992 / $5EFC | M (ping) / O (paski) |
+| $6000 | V.PRG (menu charset + strony tekstowe) |
+| $8100/$86E0 | T (teksty) / K (driver sprite) |
+| $95A0 | A-E.PRG parametry lotnisk |
+| $9800 | J.PRG silnik dodatkowy |
+| $C000 | N.PRG znaki (168 znaków) |
+| $C580 | U.PRG demo |
+| **$C800-$CBFF** | **S.PRG = 16 DEFINICJI SPRITE'ÓW samolotów** (sloty $20-$2F) |
+| $CC00 | ekran radaru (bank3, bufor A) — **generowany przez silnik** (5008 zapisów) |
+| $CFF8/$4FF8 | wskaźniki sprite'ów (oba banki: `FD 2D 2C 20 24 24 28 28`) |
+| $D800 | kolory (menu: Z; gra: runtime silnika) |
+| $E000 | **1-5.PRG = charsety lotnisk** ($D018=$38 w bank3) |
+| $FF40/$7F40 | P.PRG = blip-zaznaczenie (ptr $FD) |
+
+### Stan VIC po 30M kroków (diag2.json)
+- SPENA=$F9 (sprite'y 0,3,4,5,6,7), SPXMSB=$F8, SPYEXP=$06, BSPRI=$F8
+- pozycje/kolory: spr0 blip FD (164,159) biały; spr3 $C800 (49,100); spr4/5 $C900
+  (249,193)/(105,153) żółte = SAMOLOTY; spr6/7 $CA00 (130,194)/(194,194)
+- MC0/MC1=$0B/$0C, kolory sprite'ów $D027-$D02E=$01/$07/$07/$03/$07/$07/$01/$01
+
+### Korekty dekodowania (run 2, po diagnozie artefaktów)
+
+1. **$D018 pola**: screen = bity 4-7, charset = bity 1-3. $D018=$38 → ekran
+   $CC00, **charset $E000 = charsets lotnisk 1-5** (a nie $C000!). Charset
+   menu (G, $D018=56) = **V blok 1 ($6800)**. Tytuł ($D018=30) = L ($3800) ✓.
+2. **Silnik nadpisuje $E000 w runtime** (4319 bajtów): generuje glify HUD
+   do charsetu — zegar "01:50:05", "HOU/HST" (Houston), "RUN", "FIX", "BST",
+   linie HUD. NIE wolno renderować klatek ze statycznym charsetem z PRG.
+3. **Sprite'y = LIVE RAM**: sloty samolotów ($C800/$C900/$CA00) silnik
+   wypełnia przy spawnie. Live dump: $24 ($C900) = **sprite SAMOLOTU**
+   (kadłub+skrzydła), $2C/$2D ($CB00/$CB40) = symbol VOR + **chmura burzowa**,
+   $FD = ramka blipu P ✓. S.PRG = 16 slotów + szablony ($CB00-$CBFF pełne).
+4. **MCM**: $D016=$18 (MCM ON). Kolor RAM bit3 = flaga MCM komórki;
+   pary pikseli: 00=bg, 01=$D026, 10=$D025, 11=kolor&7. Radar KA ma
+   charakterystyczne szerokie piksele — `game_frame_mcm.png` (render
+   `tools/render_ka_frame.py`) odpowiada prawdziwej grafice gry.
+5. **DEMО (DM=1, replay U.PRG)**: 40M kroków, sprite 1 ($CB40) aktywny
+   (VOR/chmura), ka_live_demo.bin + diag_demo.json.
+
+### Prawidłowe pary render
+- TYTUŁ: H($0400) + L($3800) + kolory R($D800) — standard text (pixel-perfect)
+- MENU: Y($4C00) + **V1**($6800) + kolory Z + ECM ($D011=$9B: glyph&$3F,
+  tło z bitów 6/7 → $D021=$0C/$D022/$D023/$D024)
+- GRA: live ekran $CC00 + **live** $E000 + live kolory + live sprite'y + MCM
+
+
+
+## Wersja taśmowa — KENNEDYtape.prg (commit 31f84ae)
+
+Plik istniał w historii repo (commit `31f84ae5b43ad61cefa786aece739cbe07d4afdf`,
+"fds") jako `org_prg/KENNEDYtape.prg`; wyekstrahowany do `tape_prg/KENNEDYtape.prg`
+(48713 B, md5 `f7282bb80702cea7efd1f26269bba271`). To **jednoplikowy rip z taśmy**
+(wydanie "BROKEN BY EAGLE SOFT!" — ten sam napis jest w menu wersji dyskowej).
+
+- Load addr $0801; BASIC stub: `10 SYS2061`. Loader pod $080D: SEI + maskowanie
+  przerwań CIA, mapa RAM ($34→$01), relokacja własnego kodu z końca pliku
+  ($C6xx) pod $0039 (skok do $008E/$0011), rozpakowanie nibbli kolorów
+  $0A00→$D800, init SID, timery CIA, dekompresor bloków (JSR $0060 = pobierz
+  bajt strumienia) kopiujący części gry pod docelowe adresy, start gry.
+- Części dyskowe w pliku taśmy: W prawie dosłownie (prefiks 9216/9428 B),
+  O w całości, J/K/6 prefiksty 2048/544/511 B (dalsze bajty poprawione przez
+  crackera); charsety 1-5/L/V zapisane w postaci przekształconej (brak
+  dosłownych trafień nawet 16 B).
+- **Boot zweryfikowany w VC64** (driver `tools/ka_boot_tape.cpp`: payload
+  w RAM pod $0801 + `SYS2061`, bez dysku): taśma sama dekompresuje się
+  i startuje rozgrywkę (Atlanta). Dumpy: `analysis/memory/ka_tape1/`
+  (ram_00 = mapa ATL w grze, ram_02 = EVALUATION/GAME OVER po crashach
+  bez sterowania). RAM taśmy vs run dyskowy Atlanty: 86,4% bajtów
+  identycznych (różnice = loader, tekst BASIC 6, patch'e kodu, stan ruchu).
+
+## Renderer live — finalna semantyka (tools/render_live_frame.py)
+
+Poprawki względem wcześniejszych hipotez (zweryfikowane piksel-w-piksel
+przeciw screenshotom VC64; źródło: `VICIIDraw.cpp`):
+
+1. **Nie ma sprzętowego reverse video** — indeks glifu to cały bajt ekranu
+   (256 glifów; ECM maskuje do 6 bitów). Dawne `&0x7F + XOR $FF` było błędem.
+2. Bank VIC: `((~$DD00)&3)<<14` (pole `bank` w vic.json jest błędne).
+3. MULTICOLOR_TEXT gated per-komórka bit3 koloru; pary 00=$D021, 01=$D022,
+   10=$D023, 11=color&7; komórki bez gate'a: fg=color&15.
+4. MULTICOLOR_BITMAP: 00=$D021, 01=screen>>4, 10=screen&15, **11=color&15**.
+5. Paleta: zebrana ze screenshotów VC64 (12 kolorów gry); 2/8/10/13 liczone
+   formułą `Monitor::getColor` (PAL_8565, jasność 50/kontrast 100/nas. 50).
+   Wynik walidacji (`analysis/render/live_check/v2/`): title/options/
+   joboffers/access/eval/tape-eval = **1.0000**; ekrany radarowe
+   0.9907–0.9994 (resztki = timing sprite'ów w chwili przechwycenia).
+
+## Taśma — pełny rozpakowywacz i obraz RAM (rozwiązane)
+
+Gramatyka strumienia (zweryfikowana bajt-w-bajt na sprzęcie):
+- Strumień = payload taśmy od offsetu $04FF, 47432 B konsumowane do końca.
+- 254 strony po 256 B ($0200-$FFFF), dekompresor w $0060/$008E (patrz wyżej).
+- Na stronę tryb RAW (256 B verbatim) albo LIT: pierwszy pobrany bajt strony
+  jest samomodyfikującym operandem `CMP` ($84) = bajt ucieczki (escape);
+  tokeny `[esc][cnt][val]` (run cnt×val, cnt=0→257 obcinane na końcu strony),
+  inaczej bajt dosłowny. Bajty $FF w danych są zwykłymi literałami.
+- Przed główną pętlą loader pobiera 47 bajtów cienia VIC ($D000,Y).
+- Reguła wyboru trybu strony w bloku PAGE ($008E) — rozwiązana: `ASL $DF`
+  (init $02); gdy bit7 wypadnie (co 8 stron, pierwszy raz strona 6):
+  `ROL $DF` + `DEC $97`. Ale zp $97 to ten sam bajt co operand instrukcji
+  `LSR $FF` pod $0096 — `DEC $97` dekrementuje operand, więc wskaźnik
+  kolejki trybów schodzi w dół strony zerowej: $FF,$FE,$FD,… (bajty kolejki
+  leżą w ogonie bloku dekompresora, zp $E0-$FF). Bit0 kolejkowego bajtu:
+  0=LIT, 1=RAW. Wierny symulator (`tools/tape_unpack.py`, naprawiony)
+  odtwarza wszystkie 254 strony i zużywa strumień co do bajta (47432);
+  empiryczne tryby: `analysis/memory/ka_tape1/tape_modes.bin`.
+  (Droga empiryczna — beam-search + DFS + stitching `tools/tape_stitch.py`
+  punktowany RAM-em bootu — dała ten sam obraz niezależnie.)
+  Wynik: `analysis/memory/ka_tape1/tape_image.bin`
+  (md5 `150cdf75e6e1fc7983205af68f25a1ef`) = RAM bootu taśmy poza 703 bajtami
+  modyfikowanymi w runtime (rysowanie radaru w szablonach $6000/$E000,
+  zmienne SVAR/rekordy, bufory głowy $0200).
+- Układ obrazu: głowa tekst+kód $0200-$07FF ("00, OK,00,00"…), 6 $0801,
+  W $2300, S $4800, wypełnienie $F4 $4C00-$4FFF, X $5000, M $5992, O $5EFC,
+  szablon bitmapy radarowej $6000-$7FFF (druga kopia $E000-$FFFF),
+  P $7F40, I $8000, T $8100, K $86E0, tabela rekordów $9400-$959F, A $95A0,
+  J $9800, N $C000, dane sprite'ów $C700-$CFFF, L $D000, charset 1 $D800.
+- Taśma NIE zawiera jako kopii dyskowych: V, charsetów 2-5, Y, Z, H, R,
+  F, G, G1, BOOT, Q, U ani programów-imion. Ogon dyskowego 6.PRG
+  (ładowanie z dysku) jest na taśmie zneutralizowany wypełnieniem $3A.
+- Różnice taśma vs pliki dyskowe (obraz vs org_prg): W, J, S, X, M, O, P,
+  L, 1 — bajt-w-bajt identyczne. I (8 B), T (8 B), K (11 B), N (4 B),
+  A (15 B) — wyłącznie bajty inicjowane/self-patchowane w runtime
+  (pliki dyskowe mają placeholdery $00; kod identyczny). 6.PRG: głowa
+  [0:$1780] identyczna, ogon 436/535 B inny (wypełnienie $3A zamiast kodu
+  ładowania z dysku). Części taśmowe można wyciąć z `tape_image.bin`
+  pod adresami powyżej (np. 6.PRG-taśma ≠ dyskowy od $1F81).
+
+## Ekran tytułowy z samolotem (bitmapa) + shell Locomotion (2026-12-28)
+
+- `org_prg/V.PRG` (8192 B) to **pełnoekranowa bitmapa tytułowa** (duży
+  odrzutowiec + wieża + tekst MICROPROSE PRESENTS / KENNEDY APPROACH /
+  by ANDY HOLLIS © 1985), NIE charset menu. Pokazuje się krótko podczas
+  ładowania pliku G z dysku (między tekstowym tytułowym a OPTIONS).
+- Dokładny RAM ekranu złapany driverem `ka_hunt3` (polling bitu BMM
+  w $D011, dump 99; `analysis/memory/ka_hunt3/`): bank1 ($4000),
+  screen rel $0C00 ($4C00), bitmap rel $2000 ($6000 == ciało V.PRG co do
+  bajta), ctrl1 $3B (BMM+MCM), ctrl2 $18, bg [0,1,2,3]. Render zgodny
+  z klatką VC64 i z TS rendererem (0 różnic pikseli).
+- Port przeglądarkowy przebudowany: **jeden ekran w stylu Locomotion** —
+  canvas C64 w tle (tytuł z samolotem / radar), menu i HUD jako
+  przeciągalne okna React; pełna obsługa myszą, **bez kodów dostępów
+  i bez pisania**. Kody dostępów 1-16 zostają tylko jako fakt historyczny.

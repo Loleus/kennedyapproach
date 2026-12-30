@@ -1,0 +1,178 @@
+{
+  "charsets": {
+    "L_font": {
+      "load": 14336,
+      "bytes": 2048,
+      "png": "analysis/render/L_font_charset.png",
+      "note": "main text font, $D018=30 by F.PRG loader"
+    },
+    "airport_1": {
+      "load": 18432,
+      "bytes": 2048,
+      "png": "analysis/render/airport_1_charset.png"
+    },
+    "airport_2": {
+      "load": 18432,
+      "bytes": 2048,
+      "png": "analysis/render/airport_2_charset.png"
+    },
+    "airport_3": {
+      "load": 18432,
+      "bytes": 2048,
+      "png": "analysis/render/airport_3_charset.png"
+    },
+    "airport_4": {
+      "load": 18432,
+      "bytes": 2048,
+      "png": "analysis/render/airport_4_charset.png"
+    },
+    "airport_5": {
+      "load": 18432,
+      "bytes": 2048,
+      "png": "analysis/render/airport_5_charset.png"
+    },
+    "V_0": {
+      "load": 24576,
+      "bytes": 2048,
+      "png": "analysis/render/V_0_charset.png"
+    },
+    "V_1": {
+      "load": 26624,
+      "bytes": 2048,
+      "png": "analysis/render/V_1_charset.png"
+    },
+    "V_2": {
+      "load": 28672,
+      "bytes": 2048,
+      "png": "analysis/render/V_2_charset.png"
+    },
+    "V_3": {
+      "load": 30720,
+      "bytes": 2048,
+      "png": "analysis/render/V_3_charset.png"
+    },
+    "Z_a": {
+      "load": 16384,
+      "bytes": 2048,
+      "png": "analysis/render/Z_a_charset.png"
+    },
+    "Z_b": {
+      "load": 18432,
+      "bytes": 2048,
+      "png": "analysis/render/Z_b_charset.png"
+    }
+  },
+  "screens": {
+    "H": {
+      "load": 1024,
+      "bytes": 1024,
+      "png": "analysis/render/H_screen.png"
+    },
+    "Y": {
+      "load": 19456,
+      "bytes": 1024,
+      "png": "analysis/render/Y_screen.png"
+    },
+    "S": {
+      "load": 16384,
+      "bytes": 1024,
+      "png": "analysis/render/S_screen.png"
+    },
+    "N": {
+      "load": 49152,
+      "bytes": 1664,
+      "png": "analysis/render/N_screen.png"
+    },
+    "as_screen_1": {
+      "load": 18432,
+      "png": "analysis/render/as_screen_1_screen.png"
+    },
+    "as_screen_2": {
+      "load": 18432,
+      "png": "analysis/render/as_screen_2_screen.png"
+    },
+    "as_screen_3": {
+      "load": 18432,
+      "png": "analysis/render/as_screen_3_screen.png"
+    },
+    "as_screen_4": {
+      "load": 18432,
+      "png": "analysis/render/as_screen_4_screen.png"
+    },
+    "as_screen_5": {
+      "load": 18432,
+      "png": "analysis/render/as_screen_5_screen.png"
+    },
+    "V_v2k": {
+      "load": 26624,
+      "png": "analysis/render/V_v2k_screen.png"
+    },
+    "V_v4k": {
+      "load": 28672,
+      "png": "analysis/render/V_v4k_screen.png"
+    },
+    "V_v6k": {
+      "load": 30720,
+      "png": "analysis/render/V_v6k_screen.png"
+    }
+  },
+  "sprites": {
+    "P": {
+      "load": 16384,
+      "count": 2,
+      "stride": 64,
+      "png": "analysis/render/P_sprites.png",
+      "note": "block0 = 20x7 box (radar blip frame), block1 empty"
+    },
+    "M_ping": {
+      "load": 24576,
+      "count": 22,
+      "stride": 63,
+      "png": "analysis/render/M_ping_sprites.png",
+      "note": "expanding diamond ping animation frames"
+    },
+    "O": {
+      "load": 24576,
+      "count": 4,
+      "stride": 63,
+      "png": "analysis/render/O_sprites.png",
+      "note": "diagonal stripe tiles"
+    }
+  },
+  "color_R": {
+    "load": 55296,
+    "bytes": 1024,
+    "first_40_rows_distinct": [
+      0,
+      2,
+      4,
+      5,
+      6,
+      9,
+      11,
+      12,
+      14,
+      16,
+      21,
+      22,
+      27,
+      28,
+      30,
+      44,
+      46,
+      128,
+      134,
+      139,
+      140,
+      142,
+      144,
+      148,
+      149,
+      150,
+      155,
+      156,
+      158,
+      220
+    ]
+  }
+}

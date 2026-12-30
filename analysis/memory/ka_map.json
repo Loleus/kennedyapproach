@@ -1,0 +1,200 @@
+[
+  {
+    "file": "L.PRG",
+    "header": 14336,
+    "target": 14336,
+    "bytes": 2048
+  },
+  {
+    "file": "R.PRG",
+    "header": 55296,
+    "target": 55296,
+    "bytes": 1024
+  },
+  {
+    "file": "H.PRG",
+    "header": 1024,
+    "target": 1024,
+    "bytes": 1024
+  },
+  {
+    "file": "I.PRG",
+    "header": 32768,
+    "target": 32768,
+    "bytes": 256
+  },
+  {
+    "file": "K.PRG",
+    "header": 34528,
+    "target": 34528,
+    "bytes": 3360
+  },
+  {
+    "file": "T.PRG",
+    "header": 33024,
+    "target": 33024,
+    "bytes": 1269
+  },
+  {
+    "file": "X.PRG",
+    "header": 20480,
+    "target": 20480,
+    "bytes": 2369
+  },
+  {
+    "file": "N.PRG",
+    "header": 49152,
+    "target": 49152,
+    "bytes": 1664
+  },
+  {
+    "file": "Q.PRG",
+    "header": 679,
+    "target": 679,
+    "bytes": 89
+  },
+  {
+    "file": "W.PRG",
+    "header": 8960,
+    "target": 8960,
+    "bytes": 9428
+  },
+  {
+    "file": "S.PRG",
+    "header": 16384,
+    "target": 51200,
+    "bytes": 1024
+  },
+  {
+    "file": "M.PRG",
+    "header": 24576,
+    "target": 22930,
+    "bytes": 1386
+  },
+  {
+    "file": "P.PRG",
+    "header": 16384,
+    "target": 65344,
+    "bytes": 128
+  },
+  {
+    "file": "P.PRG",
+    "header": 16384,
+    "target": 32576,
+    "bytes": 128
+  },
+  {
+    "file": "O.PRG",
+    "header": 24576,
+    "target": 24316,
+    "bytes": 260
+  },
+  {
+    "file": "J.PRG",
+    "header": 20480,
+    "target": 38912,
+    "bytes": 9920
+  },
+  {
+    "file": "V.PRG",
+    "header": 24576,
+    "target": 24576,
+    "bytes": 8192
+  },
+  {
+    "file": "Y.PRG",
+    "header": 19456,
+    "target": 19456,
+    "bytes": 1024
+  },
+  {
+    "file": "Z.PRG",
+    "header": 16384,
+    "target": 20480,
+    "bytes": 3072
+  },
+  {
+    "copy": true,
+    "src": 20480,
+    "dst": 55296,
+    "bytes": 1000
+  },
+  {
+    "file": "X.PRG",
+    "header": 20480,
+    "target": 20480,
+    "bytes": 2369
+  },
+  {
+    "file": "A.PRG",
+    "header": 38304,
+    "target": 38304,
+    "bytes": 469
+  },
+  {
+    "file": "B.PRG",
+    "header": 38304,
+    "target": 38304,
+    "bytes": 469
+  },
+  {
+    "file": "C.PRG",
+    "header": 38304,
+    "target": 38304,
+    "bytes": 469
+  },
+  {
+    "file": "D.PRG",
+    "header": 38304,
+    "target": 38304,
+    "bytes": 469
+  },
+  {
+    "file": "E.PRG",
+    "header": 38304,
+    "target": 38304,
+    "bytes": 469
+  },
+  {
+    "file": "1.PRG",
+    "header": 18432,
+    "target": 57344,
+    "bytes": 2048
+  },
+  {
+    "file": "2.PRG",
+    "header": 18432,
+    "target": 57344,
+    "bytes": 2048
+  },
+  {
+    "file": "3.PRG",
+    "header": 18432,
+    "target": 57344,
+    "bytes": 2048
+  },
+  {
+    "file": "4.PRG",
+    "header": 18432,
+    "target": 57344,
+    "bytes": 2048
+  },
+  {
+    "file": "5.PRG",
+    "header": 18432,
+    "target": 57344,
+    "bytes": 2048
+  },
+  {
+    "file": "U.PRG",
+    "header": 50560,
+    "target": 50560,
+    "bytes": 640
+  },
+  {
+    "file": "6.PRG",
+    "header": 2049,
+    "target": 2049,
+    "bytes": 6551
+  }
+]
