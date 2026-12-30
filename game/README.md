@@ -7,16 +7,18 @@ jest portem zwalidowanej semantyki z `tools/render_live_frame.py`
 (wszystkie ekrany i radary renderują się piksel-w-piksel jak w VC64 —
 zweryfikowane 0 różnic, także ekran tytułowy z odrzutowcem).
 
-## Interfejs (natywne menu React, jeden ekran, styl Wozzle)
+## Interfejs (natywne menu React, jeden ekran, system menu Locomotion)
 
 Canvas C64 w tle (tytuł z samolotem / radar); przed grą **jedno**
 statyczne okienko menu React z natywnymi przyciskami DOM: skill
 1–5, lista lotnisk (klik = start zmiany od razu), Demo flight,
 Replay from disk oraz widoki **Audio** i **Graphics** w tym samym
-panelu. Style przepisane 1:1 z `Loleus/wozzle-c64` (panel
-`border-[#706deb] bg-[#0b1021]`, sekcje `#060a14`, przyciski
-`#050811`/`#101e2a`, zaznaczenie `#edf171/#2e2c9b`, checkboxy
-`accent-[#706deb]`) — patrz `src/App.css` i FINDINGS.md.
+panelu. Style przepisane 1:1 z `Loleus/locomotionpwa` (`.wwrap/.wcard`
+`#23594fc7` radius 23px, `.wopt`, `.wbtn`, `.wsel` dropdown, `.toggle`
+On/Off, font Chelsea Market) — patrz `src/App.css` i FINDINGS.md.
+Opcje Audio/Graphics: pełne, działające (kategorie dźwięków SID,
+głośność + test, fullscreen, skala ekranu, smooth, scanline’y),
+zapisywane w localStorage.
 Bez przeciąganych okien, bez ekranów rastrowych jako menu.
 
 ## Sterowanie (radar)

@@ -269,3 +269,14 @@ w `game/src/App.css`; tokeny Locomotion PWA zostają odnotowane
 powyżej jako źródło alternatywne. Jedno okienko menu przed grą
 (skill + lotniska + Demo/Replay + widoki Audio/Graphics w tym
 samym panelu), natywne przyciski DOM, bez przeciągania.
+
+## Menu = system Locomotion (decyzja autora, 2026-12-28)
+
+Locomotion jest inspirowane Kennedy Approach, więc menu portu
+używa systemu menu Locomotion PWA (`Loleus/locomotionpwa`:
+`.wwrap`, `.wcard`, `.wopt`, `.wbtn`, `.wselBtn/.wlist`, `.toggle`,
+`.wsub`, font Chelsea Market z `locomotionpwa/fonts`, skopiowany
+do `game/public/fonts/`). Wcześniejszy wariant Wozzle cofnięty.
+Opcje Audio (Sound, Volume+test, UI/Radio/Alarm sounds) i Graphics
+(Fullscreen, Scale dropdown 960/1440/1920, Smooth scaling,
+Scanlines) — pełne i działające, zapis w localStorage.

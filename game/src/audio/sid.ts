@@ -28,6 +28,10 @@ class SidVoice {
   private master: GainNode | null = null;
   muted = false;
   volume = 1;
+  // category switches (Audio options): UI clicks, radio blips, game alarms
+  uiEnabled = true;
+  radioEnabled = true;
+  gameEnabled = true;
 
   ensure(): void {
     if (!this.ctx) {
@@ -95,14 +99,15 @@ class SidVoice {
 
   clear(): void { /* prompt confirmed: original gate-off ($FE) */ }
 
-  move(): void { this.tone(990, 0, 35, { vol: 0.32 }); }
-  confirm(): void { this.tone(660, 0, 60, { vol: 0.4 }); this.tone(990, 55, 85, { vol: 0.4 }); }
-  deny(): void { this.tone(165, 0, 150, { vol: 0.45 }); }
-  radio(): void { this.tone(1560, 0, 42, { vol: 0.22 }); }
-  land(): void { this.tone(784, 0, 80, { vol: 0.4 }); this.tone(1175, 70, 140, { vol: 0.4 }); }
-  crash(): void { this.noise(0, 380, 0.8); this.tone(300, 0, 380, { vol: 0.4, slideTo: 42 }); }
-  conflict(): void { this.tone(1560, 0, 60, { vol: 0.35 }); this.tone(1560, 90, 60, { vol: 0.35 }); }
+  move(): void { if (this.uiEnabled) this.tone(990, 0, 35, { vol: 0.32 }); }
+  confirm(): void { if (!this.uiEnabled) return; this.tone(660, 0, 60, { vol: 0.4 }); this.tone(990, 55, 85, { vol: 0.4 }); }
+  deny(): void { if (this.uiEnabled) this.tone(165, 0, 150, { vol: 0.45 }); }
+  radio(): void { if (this.radioEnabled) this.tone(1560, 0, 42, { vol: 0.22 }); }
+  land(): void { if (!this.gameEnabled) return; this.tone(784, 0, 80, { vol: 0.4 }); this.tone(1175, 70, 140, { vol: 0.4 }); }
+  crash(): void { if (!this.gameEnabled) return; this.noise(0, 380, 0.8); this.tone(300, 0, 380, { vol: 0.4, slideTo: 42 }); }
+  conflict(): void { if (!this.gameEnabled) return; this.tone(1560, 0, 60, { vol: 0.35 }); this.tone(1560, 90, 60, { vol: 0.35 }); }
   fanfare(fired: boolean): void {
+    if (!this.gameEnabled) return;
     if (fired) {
       this.tone(392, 0, 140, { vol: 0.4 });
       this.tone(330, 130, 140, { vol: 0.4 });
@@ -114,7 +119,7 @@ class SidVoice {
       this.tone(1047, 270, 220, { vol: 0.42 });
     }
   }
-  demoStart(): void { this.tone(880, 0, 70, { vol: 0.38 }); this.tone(880, 90, 70, { vol: 0.38 }); }
+  demoStart(): void { if (!this.uiEnabled) return; this.tone(880, 0, 70, { vol: 0.38 }); this.tone(880, 90, 70, { vol: 0.38 }); }
 }
 
 export const sid = new SidVoice();
