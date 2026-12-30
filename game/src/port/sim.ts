@@ -61,15 +61,32 @@ export { RADARS };
 const GEN_TICK_S = 64; // traced ATL/S1 tick (DN=5 -> 2*INT(160/5))
 const MAX_AIRCRAFT = 25;
 type GenFlight = { kind: 'GRD' | 'AIR'; type: 'LIGHT' | 'JET'; entry?: 'EAST' | 'SOUTH' | 'NORTHB' };
+// Timetable specs in pool-slot order from the live PLAYER Atlanta
+// pool dump (analysis/memory/ka_atlanta1 ram_09, slots 1..17 in
+// creation order; slot 0 is the cursor record): kind/type from the
+// records' altitude/type bytes.  This replaces the previous ATL
+// DEMO-film schedule (the film is a hardcoded replay — it must
+// not dictate player-shift generation).  Same cycle applied to
+// other airports (no player dumps exist for them) and the
+// per-record gate byte is still undecoded (entryGate extremes /
+// departure rotation in spawn() remain documented stand-ins).
 const GEN_LIST: GenFlight[] = [
   { kind: 'GRD', type: 'JET' },
   { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'JET', entry: 'SOUTH' },
-  { kind: 'AIR', type: 'JET', entry: 'EAST' },
-  { kind: 'AIR', type: 'JET', entry: 'EAST' },
-  { kind: 'AIR', type: 'LIGHT', entry: 'NORTHB' },
   { kind: 'GRD', type: 'JET' },
-  { kind: 'AIR', type: 'LIGHT', entry: 'NORTHB' },
+  { kind: 'AIR', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'AIR', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'AIR', type: 'JET' },
+  { kind: 'AIR', type: 'LIGHT' },
+  { kind: 'AIR', type: 'JET' },
+  { kind: 'AIR', type: 'LIGHT' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'GRD', type: 'JET' },
+  { kind: 'AIR', type: 'LIGHT' },
+  { kind: 'AIR', type: 'LIGHT' },
+  { kind: 'GRD', type: 'JET' },
   { kind: 'GRD', type: 'JET' },
 ];
 // Printed callsign prefixes are the T.PRG fragment table ($8128
@@ -151,22 +168,14 @@ function mulberry32(seed: number): () => number {
 
 // Speeds in b-units per clock-second (1 engine tick = 1 clock-s;
 // 1 b0-unit = 2 px, 1 b1-unit = 1 px, 1 grid dot = 8 b-units).
-// Steady-state cruise measured on the ka_clk trace (ATL S1) over
-// clean straight legs AFTER the ~38 s entry dwell at the gate:
-// slot1/7/8 JET (b4=10) westbound 60 px/60 clock-s = 1.0 px/s
-// E/W = 0.5 b-units/s; slot6 JET northbound and slot9/11 LIGHT
-// (b4=3) southbound both 0.5 px/s = 0.5 b-units/s in b-space.
-// So timetable cruise is 0.5 b-units/clock-s for BOTH speed
-// classes (the earlier 0.14/0.40 params were fitted over windows
-// that included the entry dwell and busy-traffic slowdowns and
-// made jets ~3.6x too slow, bunching arrivals into permanent
-// conflicts).  This also matches the manual derivation for JET
-// (4 mi/min = 0.533 b-units/s).  TYPE_KTS stays the manual's
-// 120/240/480 for the HUD readout.  CONCORDE never appears in
-// the traced timetable; kept at 2x JET (port-only).
-const AC_SPEEDS: Record<string, number> = { LIGHT: 0.5, JET: 0.5, CONCORDE: 1.0 };
-// manual speeds as knots: 2/4/8 nm per minute = 120/240/480 kt
-export const TYPE_KTS: Record<string, number> = { LIGHT: 120, JET: 240, CONCORDE: 480 };
+// Cruise 0.5 b-units/clock-s: from the manual's JET figure
+// (4 mi/min = 0.533 b-units/s at 1 grid dot = 1 mi), rounded to
+// the engine's binary-friendly step; LIGHT uses the same cruise
+// class in the player pool dumps.  (An earlier revision fitted
+// speeds to the demo-film trace instead — demo playback rates
+// are not engine constants.)  CONCORDE was port-only invention
+// and is deleted: no such type appears in the player records.
+const AC_SPEEDS: Record<string, number> = { LIGHT: 0.5, JET: 0.5 };
 
 // ---- board data recovered from the game PRGs (board_data.json) ----
 // charset: X.PRG body[0:2048] — 256 glyphs stored as 8 row planes:
@@ -377,7 +386,6 @@ export class KennedyRadar {
   // the selected aircraft and chases it around the scope.
   cursorFree: { x: number; y: number } = { x: 150, y: 110 };
   hoverId: number | null = null; // aircraft under the free cursor
-  lastDemoMsg = -999; // clockSec of the last demo radio call (throttle)
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
   stageCodes: Uint8Array;     // per-frame staging codes (bar dynamics)
@@ -514,11 +522,7 @@ export class KennedyRadar {
     // record-table bound ($9400, 26 records incl. cursor slot 0):
     // no free slot, no new flight — the timetable tick is retried
     // on the next tick until the player clears a slot
-    if (!this.demo && this.aircraft.length >= MAX_AIRCRAFT) return false;
-    if (this.demo && this.aircraft.length >= 24) {
-      const old = this.aircraft.find(b => b.state === 'TAKEOFF' && b.alt <= 0);
-      if (old) this.aircraft = this.aircraft.filter(b => b !== old);
-    }
+    if (this.aircraft.length >= MAX_AIRCRAFT) return false;
     const flight: GenFlight = spec ?? GEN_LIST[this.genIdx % GEN_LIST.length];
     const used = new Set(this.aircraft.map(a => a.slot));
     // record slot 0 is special in the engine (cursor record: no main icon
@@ -690,7 +694,7 @@ export class KennedyRadar {
     // every traced arrival spawn record carries b2=80 (5000 ft at
     // the 62.5 ft altitude unit; the just-airborne departure record
     // is b2=2 = 125 ft) — all types enter at 5000 ft
-    const ENTRY_ALT: Record<string, number> = { LIGHT: 5000, JET: 5000, CONCORDE: 5000 };
+    const ENTRY_ALT: Record<string, number> = { LIGHT: 5000, JET: 5000 };
     const spawnAlt = destIsAirport ? (ENTRY_ALT[type] ?? alt) : 0;
     // Arrivals enter with no altitude order (cmdAlt null) at the
     // 5000 ft entry, in demo and player shifts alike — the port
@@ -711,18 +715,12 @@ export class KennedyRadar {
       type, speed: AC_SPEEDS[type], cmdHd: null, cmdAlt: null, cmdTurnDir: 0,
       state: destIsAirport ? 'INBOUND' : 'TAKEOFF',
       entered: false, turnAcc: 0,
-      // Player aircraft fly straight at their entry/ordered heading
+      // All aircraft fly straight at their entry/ordered heading
       // (MANUAL): the engine record steers by heading byte only —
-      // there is no auto-corridor and no auto-hold at the airport;
-      // the plane turns only on player orders.  ROUTE corridor
-      // following is the DEMO autopilot stand-in for the film's
-      // continuous heading orders.
-      mode: this.demo ? 'ROUTE' : 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
-      // Timetable arrivals sit at the entry gate for ~38 clock-s
-      // before their first movement (ka_clk trace: slots 6,7,8,9,11
-      // all stationary at spawn for the first ~30+ clock-s, then
-      // cruising at 0.5 b-units/s).
-      enterT: !spec && destIsAirport ? 38 : 0,
+      // no auto-corridor, no auto-hold.  The demo film's autopilot
+      // steered by heading orders; that stand-in is deleted.
+      mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0,
+      enterT: 0,
     });
     if (!spec) this.genIdx++;
     return true;
@@ -930,18 +928,16 @@ export class KennedyRadar {
     this.integrateStick();
 
     for (const a of this.aircraft) {
-      // timetable-entry dwell: the record sits at the gate for the
-      // first ~38 clock-s (traced) before it starts moving.  Only
-      // the ROUTE steering / airborne movement is suppressed; the
-      // bookkeeping below (entry flag, exits, delays) still runs,
-      // and departures (enterT == 0) are unaffected.
+      // (No entry dwell: the ~38 clock-s stationary-at-gate period
+      // was measured on the demo film — demo-derived, deleted.
+      // enterT is always 0; it remains only as the record-active
+      // flag analogue used by the conflict skip.)
       const dwelling = a.enterT > 0;
       if (dwelling) a.enterT--;
-      // corridor flight (DEMO autopilot stand-in for the film's
-      // continuous heading orders): steer the ground point (x+12, y)
-      // onto the next route waypoint along the printed airway lines.
-      // Player aircraft are MANUAL (straight flight); ROUTE here is
-      // reached only via enterHold's oval (holding) in player mode.
+      // ROUTE here is only the holding oval (enterHold): pursuit of
+      // oval points below.  Normal flight is MANUAL straight-line
+      // steering by heading byte — the engine has no corridor
+      // following (the demo-film autopilot stand-in is deleted).
       if (!dwelling && a.mode === 'ROUTE') {
         const gx = a.x + 12, gy = a.y;
         const last = a.route.length - 1;
@@ -999,81 +995,7 @@ export class KennedyRadar {
           // off-oval after entry; pursuit settles into the circuit)
           const t = a.route[a.wp];
           a.cmdHd = (Math.atan2(t[0] - gx, -(t[1] - gy)) * 180 / Math.PI + 360) % 360;
-        } else if (a.mode === 'ROUTE' && a.wp >= 0 && a.wp <= lastR) {
-          // carrot following: project the ground point onto the nearby
-          // polyline, aim 16 px ahead along-track — with the 45° turn
-          // steps this tracks the printed line far tighter than
-          // waypoint-to-waypoint pursuit (no corner swings/orbits);
-          // reached() above still does the bookkeeping (hold/exit/demo)
-          const cum = [0];
-          for (let i = 0; i < lastR; i++)
-            cum.push(cum[i] + Math.hypot(a.route[i + 1][0] - a.route[i][0], a.route[i + 1][1] - a.route[i][1]));
-          let sProj = a.wp > 0 ? cum[a.wp - 1] : 0, bestD = Infinity;
-          const iLo = Math.max(0, a.wp - 2), iHi = Math.min(lastR - 1, a.wp + 1);
-          for (let i = iLo; i <= iHi; i++) {
-            const p = a.route[i], q = a.route[i + 1];
-            const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy;
-            let t = L2 ? ((gx - p[0]) * dx + (gy - p[1]) * dy) / L2 : 0;
-            t = Math.max(0, Math.min(1, t));
-            const d = Math.hypot(gx - (p[0] + t * dx), gy - (p[1] + t * dy));
-            if (d < bestD) { bestD = d; sProj = cum[i] + t * (cum[i + 1] - cum[i]); }
-          }
-          let sC = Math.max(0, Math.min(cum[lastR], sProj + a.routeDir * 16));
-          let seg = 0;
-          while (seg < lastR - 1 && cum[seg + 1] < sC) seg++;
-          const segLen = cum[seg + 1] - cum[seg];
-          const tt = segLen ? (sC - cum[seg]) / segLen : 0;
-          const cx = a.route[seg][0] + tt * (a.route[seg + 1][0] - a.route[seg][0]);
-          const cy = a.route[seg][1] + tt * (a.route[seg + 1][1] - a.route[seg][1]);
-          a.cmdHd = (Math.atan2(cx - gx, -(cy - gy)) * 180 / Math.PI + 360) % 360;
-        }
-        // demo radio traffic (the film's attract mode is full of it):
-        // acknowledge each >=45° corridor turn; the ESS queue
-        // (K $8E65 ring) speaks them one at a time, in order
-        if (this.demo && a.mode === 'ROUTE' && a.cmdHd !== null) {
-          const dd = Math.abs(((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180);
-          if (dd >= 45) {
-            this.lastDemoMsg = this.clockSec;
-            this.ack(a);
-          }
-        }
-        // demo attract: the first holder keeps circling as scenery,
-        // every other holder lands in sequence (queue drains, the
-        // altitude layers free up)
-        if (this.demo && a.destIsAirport && a.holding && !a.landing) {
-          const holders = this.aircraft.filter(b => b.destIsAirport && b.holding);
-          const keeper = holders.reduce((m, b) => (!m || b.id < m.id ? b : m), null as Aircraft | null);
-          const runwayBusy = this.aircraft.some(b => b !== a && (b.landing || b.state === 'LANDING'));
-          if (a !== keeper && !runwayBusy) {
-            // engage the landing directly from the oval (the
-            // guidance flies to the fix from wherever it is)
-            a.holding = false; a.routeBeforeHold = null;
-            a.mode = 'MANUAL'; a.landing = true;
-            this.sayLand(a);
-            this.lastDemoMsg = this.clockSec;
-          }
-        }
-        // demo attract never clears departures: in the traced
-        // demo the ground stack stays parked at the threshold for
-        // the whole window (5 GRD records at the field point) and
-        // only arrivals fly.  (The port previously launched them
-        // on a paced cruise climb — invented behaviour, removed.)
-        // demo autopilot takes over for the landing near the route end
-        // (last waypoints + within 90 px) — it flies the corridor in
-        // first, then takes a stable approach down the runway axis.
-        // Attract mode keeps ONE aircraft circling in the holding
-        // pattern at the VOR (the first arrival is left without
-        // clearance and holds; the autopilot lands the rest).
-        if (a.mode === 'ROUTE' && this.demo && a.destIsAirport &&
-            this.aircraft.some(b => b !== a && b.holding) &&
-            !this.aircraft.some(b => b !== a && (b.landing || b.state === 'LANDING')) &&
-            a.wp >= Math.max(0, last - 2) &&
-            Math.hypot(ap.x - gx, ap.y - gy) < 90) {
-          a.mode = 'MANUAL'; a.landing = true;
-          this.sayLand(a);
-          this.lastDemoMsg = this.clockSec;
-        }
-      }
+        }      }
       // final-approach guidance (LAND button / demo autopilot):
       // recomputed every tick until the LANDING state takes over
       if (!dwelling && a.landing && a.mode === 'MANUAL' && a.state !== 'LANDING' && a.destIsAirport) {
@@ -1843,9 +1765,9 @@ export class KennedyRadar {
       a.wp = Math.max(1, Math.min(a.route.length - 1, best + 1));
     }
     a.routeBeforeHold = null;
-    // releasing a hold: demo resumes the corridor; player aircraft
-    // resume straight flight on the current heading (no auto-route)
-    a.holding = false; a.mode = this.demo ? 'ROUTE' : 'MANUAL'; a.routeDir = 1; a.landing = false;
+    // releasing a hold: resume straight flight on the current
+    // heading (no auto-route in the engine; orders steer)
+    a.holding = false; a.mode = 'MANUAL'; a.routeDir = 1; a.landing = false;
     a.cmdHd = null; a.cmdAlt = null;
   }
   // enter the holding oval (kołowanie) around the field fix; the

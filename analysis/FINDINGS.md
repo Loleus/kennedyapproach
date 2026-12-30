@@ -452,3 +452,21 @@ User: "czemu samoloty SAME skręcają na lotnisko?" (why do the planes turn to t
 
 Cause: the port's default ROUTE mode auto-followed the corridor to the strip and auto-entered the hold oval at the route end. That is port invention: the engine record steers by heading byte (byte3) only — there is no route-steering and no auto-hold in the original. The demo film's corridor flight is its autopilot issuing continuous heading orders (hence the constant TURN radio traffic). Fix: player aircraft spawn in MANUAL and fly straight at their entry/ordered heading; they turn only on heading orders, climb/descend on altitude orders (which no longer imply corridor following), circle only on an explicit HOLD order (enterHold/seek-oval pursuit unchanged), and land only via landing guidance. resumeRoute likewise releases player aircraft to straight flight. ROUTE corridor following is retained ONLY as the demo autopilot stand-in. Consequence (original-like): unmanaged arrivals fly off the scope and count as bad exits (EX) — the player must vector them.
 Tests: check_straight STRAIGHT-OK (200 ticks no orders: MANUAL, heading/line constant, no hold; heading order turns to cmdHd; altitude-only order climbs without corridor mode); check_hold_circle CIRCLE-OK; check_mouse2 no FAIL; SPEECH-OK; generator diag ALL PASS; build OK.
+
+## 2026-12-28 (later still): demo-derived mechanics purged; timetable from the PLAYER dump
+
+User: the demo is an initialized/hardcoded replay (DM, U.PRG film) and has nothing to do with player mechanics; throw out everything invented, mechanics/logic/generators from the C64 original only.
+
+Deleted in this pass:
+- enterT 38 clock-s entry dwell (measured on the ka_clk demo film).
+- The whole demo autopilot: ROUTE corridor carrot steering, demo turn-ack radio, holder-landing sequence, autopilot landing engagement, "never clears departures" demo logic, and the demo oldest-record trim in spawn(). Demo mode is now the plain engine with no orders issued (the U.PRG film replay itself is not decoded; attract shows aircraft crossing straight).
+- GEN_LIST demo-film schedule -> pool-slot order (kind/type) from the live PLAYER Atlanta dump ka_atlanta1 slots 1..17.
+- CONCORDE (admitted port-only) and the dead TYPE_KTS export. Speed justification restated from the manual (JET 4 mi/min), not the demo trace fit.
+
+Remaining documented approximations (not hidden):
+- Per-record gate byte undecoded: arrivals enter via entryGate() extremes, departures rotate gates (spawn()).
+- Callsigns from a seeded RNG (record callsign bytes b13/b14 undecoded).
+- W $2303 literal translation pending: helpers decoded ($8B1D pop pair->$61/$62, $8D82/$8916 indirect via ($61)+$8660, $8AAF queue enqueue to $8600, $8726 top+=A, $8835 shift-left, $89FA dup, $89E5/$891F inc/dec top pair; entry via K $8B94 dispatch, $8BA6 JMP $2303; player path $2310 vs demo $26DE). Generator structure used now (pool order, DN timer incl. l934 rescale, 25-record bound) is from BASIC l932-940 + $2303 gating; the sprite/SID/queue body $2387-$26CF still awaits literal translation.
+- Tick abstraction (1 tick = 1 clock-s at fixed 58/50 s) and the landing-guidance / hold-pursuit geometry remain engine analogs, not line-for-line translations.
+
+Tests: build OK; diag_original_generator ALL PASS; check_straight STRAIGHT-OK; check_hold_circle CIRCLE-OK; check_mouse2 PASS; SPEECH-OK; AUDIO-OK.
