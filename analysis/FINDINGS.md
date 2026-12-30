@@ -1513,3 +1513,28 @@ Port: `select()` new id -> `onRadio [3,254]`; stage 5->4 ->
 `radioVoice` persists across messages (default tower = hardware
 init `$C56F=$00`).  New `check_phrase3`; `check_stage` updated;
 suite 31/31, tsc+vite pass.
+
+## Audio correction 14 — correction 13 RETRACTED; attack-transient ticks + mouse ticks
+
+Correction 13 misread the `$460B` timed queue: `$8AD8`'s due path
+compares the queued word against the tag timer and DISCARDS the
+entry — the word (`#$03` at `$461D`, `#$05` at `$44DD`) is a WAIT
+COUNT in tag ticks, never a speech code.  No phrase 3 speaks at
+paints.  The port's `[3,254]` speaks (which the user heard as a
+short noise instead of a sound) are removed.
+What DOES sound at the user's two moments is the envelope-attack
+transient of the decoded gate writes:
+- selection: T `$849A` at fire-press edge (`$8463`) and hold
+  threshold (`$848A`) — pulse 28.4 kHz, S=1; fundamental
+  ultrasonic, attack step audible -> short quiet tick render
+  (`blip('fire')` from `beginFire`/`fireSelected`);
+- new-plane strip: `$33BC` triangle gate-on S=10 -> attack step
+  -> tick render (`blip('newplane')` at stage 5->4; no sustained
+  whistle, correction 12 stands).
+Ticks are decaying noise bursts (the step spectrum), levels from
+the sustain steps (S=1 -> 0.1/4ms; S=10 -> 0.3/6ms).
+Also: mouse-drag deflection now ticks ESS phrase 8 from
+`update()` while deflected (W `$2B01` loop; keyboard repeats
+already ticked from App keydown) — altitude drags are no longer
+silent.  Tests: `check_clicks` (new), `check_blips` (tick sources),
+`check_stage` (newplane tick), `check_phrase3` deleted; suite green.

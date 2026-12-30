@@ -397,16 +397,18 @@ class SidVoice {
   // it, writes $D405/$D406 immediates, then gates $D404=on.  $D401
   // is the freq HI byte ($D400 lo = 0): Hz = ($D401<<8) x1.8795.
   //  newplane $33BC: triangle $11, $D401=$1C (13.5 kHz), ADSR
-  //    A0 D0 S10 R0 — registers DO gate the triangle, but in the
-  //    original game it does NOT sound (gate cleared by the
-  //    $3B34-path mute; 13.5 kHz is outside TV-speaker response).
-  //    Correction 10/11 rendered it as a whistle — WRONG, removed
-  //    (correction 12; user-verified against the original).
+  //    A0 D0 S10 R0 — NOT a sustained whistle in the game
+  //    (correction 12): the audible artifact is the envelope
+  //    attack transient, rendered as a short tick (correction 14).
+  //  fire T $849A (press edge + hold threshold): pulse $41,
+  //    $D401=$3B (28.4 kHz), $D405=$01 (S=1) — ultrasonic
+  //    fundamental; audible artifact = attack transient tick.
   //  event $448A / conflict $394D: pulse $41, $D401=$04 (1.9 kHz),
   //    ADSR A0 D0 S0 (SR=$80) — instant decay to sustain 0: a
   //    ~15 ms click.
-  //  fire T $849A: $D401=$3B (28.4 kHz) pulse — NOT rendered
-  //    (ultrasonic; no evidence it is audible on real hardware).
+  //  (correction 13's phrase-3 paint speak was a misread: the
+  //  $460B timed word is a WAIT COUNT, $8AD8 discards it on due —
+  //  retracted in correction 14.)
   private blipGuards(): boolean {
     if (!this.radioEnabled || this.muted) return false;
     this.ensure();
@@ -427,13 +429,31 @@ class SidVoice {
     osc.start(t);
     osc.stop(t + hold + decay + 0.05);
   }
-  blip(kind: 'newplane' | 'event'): void {
+  private blipTick(level: number, dur: number): void {
+    // Envelope-attack transient of a high/ultrasonic gate write
+    // ($849A S=1 / $33BC S=10): the tone itself does not sound in
+    // the game; the step does.  Rendered as a short decaying tick.
+    if (!this.blipGuards() || !this.ctx || !this.master) return;
+    const sr = this.ctx.sampleRate;
+    const len = Math.max(1, Math.round(dur * sr));
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const out = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) out[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.value = level;
+    src.connect(g); g.connect(this.master);
+    src.start(t);
+  }
+  blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {
-      // $33BC writes triangle gate-on at 13.5 kHz (S=10) — decoded
-      // in correction 10 — but it is NOT audible in the original
-      // game (user-verified; there is no 13.5 kHz whistle on real
-      // hardware).  Rendering it was inventing a sound: removed.
-      return;
+      // $33BC attack transient (S=10 step).
+      this.blipTick(0.3, 0.006);
+    } else if (kind === 'fire') {
+      // T $849A attack transient (S=1 step, quieter).
+      this.blipTick(0.1, 0.004);
     } else {
       // $448A: pulse 1.9 kHz, A0 D0 S0 — decays instantly (~15 ms).
       this.blipTone(1927, 'square', 0.45, 0.004, 0.012);

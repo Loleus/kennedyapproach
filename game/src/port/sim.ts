@@ -424,7 +424,7 @@ export class KennedyRadar {
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
   // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
-  onBlip: ((kind: 'event') => void) | null = null;
+  onBlip: ((kind: 'newplane' | 'event' | 'fire') => void) | null = null;
   // Keyboard order changed since last transmit (W $2B01 adjust
   // loop: centre detection at $2B59 speaks phrase 25 + readback).
   private keyDirty = false;
@@ -932,6 +932,7 @@ export class KennedyRadar {
   // joystick fire button: transmit current commands
   fireSelected(): void {
     this.record('fire', []);
+    this.onBlip?.('fire'); // T $849A press-edge tick (Space = fire button)
     const a = this.selected(); if (!a) return;
     // FIRE press transmits the pending order: airborne aircraft
     // get the pilot readback ($2F67 — the $2B59 centre path);
@@ -988,6 +989,10 @@ export class KennedyRadar {
         const dec = dt * 7;
         this.stickHAcc = Math.abs(this.stickHAcc) <= dec ? 0 : this.stickHAcc - Math.sign(this.stickHAcc) * dec;
       }
+      // W $2B01 adjust loop: phrase 8 per iteration while the
+      // stick is deflected (mouse drag = deflection here;
+      // keyboard-hold repeats tick from the App keydown path).
+      if (Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6) this.stickTick();
     }
     this.integrateStick();
     this.tickAcc += dt;
@@ -1103,11 +1108,11 @@ export class KennedyRadar {
           a.stageT -= 15;
           a.stage--;
           if (a.stage === 4) {
-            // W serve-gate==4 -> $33BC (writes inaudible in the
-            // game, correction 12) -> $4174 -> $4179 $460B column
-            // paint: timed speak of ESS phrase 3 — the sound of
-            // the new-aircraft strip appearing.
-            this.onRadio?.([3, 254]);
+            // W serve-gate==4 -> $33BC: triangle gate-on at S=10.
+            // In the game the audible artifact is the envelope
+            // attack transient (tick render in sid; no sustained
+            // whistle — corrections 12/14).
+            this.onBlip?.('newplane');
           }
         }
       }
@@ -1739,14 +1744,7 @@ export class KennedyRadar {
     this.record('select', [a ? a.id : -1]);
     const prevId = this.selectedId;
     this.selectedId = a ? a.id : null;
-    if (a && a.id !== prevId) {
-      this.flashBar = true;
-      // W $456D tap -> $4579 $460B column paint: the painter
-      // timed-queues ESS phrase 3 in the current voice — the
-      // selection sound (the painter speaks it at every paint:
-      // spawn, selection, speaking class).
-      this.onRadio?.([3, 254]);
-    }
+    if (a && a.id !== prevId) this.flashBar = true;
     // a fresh selection starts a fresh stick entry: the SVAR$18
     // accumulator and any latched hold belong to the old session
     this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
@@ -1836,6 +1834,9 @@ export class KennedyRadar {
   // neutral point; release only speaks the pilot readback.
   beginFire(): void {
     this.record('beginFire', []);
+    // T $849A press-edge beep (28.4 kHz, S=1): the audible
+    // artifact is the attack transient — tick render in sid.
+    this.onBlip?.('fire');
     const a = this.selected(); if (!a) return;
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = snap500(a.cmdAlt ?? a.alt);
