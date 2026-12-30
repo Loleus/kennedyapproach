@@ -50,7 +50,7 @@ export type SidProfile = '6581-r2' | '6581-r4' | '8580';
 // gets its own lowpass cutoff/resonance + level trim on the master
 // chain, so switching profiles is audible on the test beeps.
 const PROFILE_TONE: Record<SidProfile, { freq: number; q: number; trim: number }> = {
-  '6581-r2': { freq: 5200, q: 0.7, trim: 1.0 },
+  '6581-r2': { freq: 14000, q: 0.4, trim: 1.0 }, // ~bypass: DAC step harmonics (the ESS grit) live above 5 kHz
   '6581-r4': { freq: 3600, q: 0.9, trim: 0.92 },
   '8580': { freq: 7600, q: 0.5, trim: 1.06 },
 };
@@ -218,16 +218,17 @@ class SidVoice {
     this.radioEndAt = t;
   }
 
-  // Menu/UI moves, landings, crashes and the evaluation fanfare
-  // are silent in the original (no SID writers) — kept as no-op
-  // methods so call sites stay unchanged.  The conflict ALARM is
-  // NOT silent: W $394D writes a gated sawtooth (freq reg 4).
+  // Menu/UI moves, landings, crashes, conflicts and the evaluation
+  // fanfare produce no audible sound in the game (the $394D/$448A
+  // snippet writes sit at DAC-idle volume and are not perceived as
+  // game sounds — user-verified) — kept as no-op methods so call
+  // sites stay unchanged.
   move(): void { /* silent */ }
   confirm(): void { /* silent */ }
   deny(): void { /* silent */ }
   land(): void { /* CLEAR->LAND speech only */ }
   crash(): void { /* silent */ }
-  conflict(): void { this.blipSaw(0x0400, 0.55, 0.8); }
+  conflict(): void { /* silent (see above) */ }
   fanfare(_fired: boolean): void { /* silent evaluation screen */ }
   demoStart(): void { /* silent */ }
 
@@ -236,26 +237,12 @@ class SidVoice {
   // Hz = reg16 * 985248 / 2^19 (x1.8795).
   //  fire     T $849A:  $D401=$3B (28.4 kHz) — NOT rendered (inaudible in game; user-verified)
   //  newplane W $33BC:  $D401=$1C (13.5 kHz), noise $11, AD=$0A SR=$00
-  //  keyup    W $448A:  $D401=$04 (1.9 kHz), saw $41, SR=$80
-  //  conflict W $394D:  $D401=$04 (1.9 kHz), saw $41, SR=$80
+  //  keyup    W $448A / conflict W $394D: $D401=$04 (1.9 kHz) saws —
+  //           NOT rendered (inaudible at DAC-idle volume; user-verified)
   private blipGuards(): boolean {
     if (!this.radioEnabled || this.muted) return false;
     this.ensure();
     return !!this.ctx && !!this.master;
-  }
-  private blipSaw(freqReg: number, dur: number, level = 0.85): void {
-    if (!this.blipGuards() || !this.ctx || !this.master) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = freqReg * 1.8795;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(level * 0.55, t + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g); g.connect(this.master);
-    osc.start(t); osc.stop(t + dur + 0.05);
   }
   private blipNoise(freqReg: number, dur = 0.6, level = 0.9): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
@@ -284,12 +271,13 @@ class SidVoice {
     src.connect(lp); lp.connect(g); g.connect(this.master);
     src.start(t);
   }
-  blip(kind: 'newplane' | 'keyup'): void {
+  blip(kind: 'newplane'): void {
     // $D401 is the freq HI byte (lo $D400 = 0): reg16 = hi<<8.
-    // (No selection blip: T $849A's 28 kHz saw is not audible as a
-    // game sound — user-verified; do not re-add.)
-    if (kind === 'newplane') this.blipNoise(0x1C00, 0.6, 0.85); // 13.5 kHz squelch
-    else this.blipSaw(0x0400, 0.25, 0.9); // 1.9 kHz key-up tone
+    // Only the new-aircraft squelch is rendered, at snippet level
+    // (the $33BC gate sits on the DAC-idle volume ~3/15 — faint).
+    // No selection/key-up/conflict tones: inaudible in game
+    // (user-verified); do not re-add.
+    if (kind === 'newplane') this.blipNoise(0x1C00, 0.6, 0.3); // 13.5 kHz squelch
   }
   // Audio-options test: the original emergency call opening
   // ($4211 builder): squelch, voice $82, "this is" (16), callsign

@@ -1242,3 +1242,19 @@ probe_sid4.py, player mode).  Findings:
   contact/selection path never yellows — port yellow-on-contact removed
   (user: flashes white, then stays yellow). Selected column = white (1)
   steady, per $456D.
+
+## Audio correction 3 (user report) — snippet saws removed; profile LP opened; frags 40-44 silence-verified
+
+- Rig re-gen (tools/probe_essrig.py gen): phrases 40-44 are constant
+  nibble 7 (3970 ticks for 44) — the $FF squelch is silence in the
+  original; port silent pauses are correct. No static bed exists.
+- Keyup ($448A) and conflict ($394D) saw blips REMOVED (inaudible at
+  DAC-idle volume in game; user: "invented sounds"). Selection blip
+  already removed. Only the new-plane squelch ($33BC) remains, at
+  snippet level (0.3 gain into master).
+- Profile filter '6581-r2' opened 5.2 kHz -> 14 kHz: the 9659 Hz DAC
+  step harmonics above 5 kHz are part of the ESS grit/radio character;
+  the old cut removed them. (V3 freq is never written during playback
+  — $C544 init only — so $D418 captures are the complete waveform.)
+- If speech still sounds wrong, next suspect is rate: PAL 9659 Hz vs
+  NTSC 10027 Hz (latch $65=101 @ 985248/1022730 Hz) — ~4% pitch.

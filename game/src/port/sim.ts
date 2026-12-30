@@ -424,7 +424,7 @@ export class KennedyRadar {
   // 0-44 phrase index, 128 stop, 129/130 pilot voice pitch ($81/$82),
   // 254 silence, 255 squelch pause (frag 44).  See audio/sid.ts playRadio().
   onRadio: ((codes: number[]) => void) | null = null;
-  onBlip: ((kind: 'newplane' | 'keyup') => void) | null = null;
+  onBlip: ((kind: 'newplane') => void) | null = null;
 
   // ----- instant replay (6.PRG l800: engine records inputs) -----
   tickCount = 0; // engine ticks completed (replay event timestamps)
@@ -825,7 +825,7 @@ export class KennedyRadar {
 
   say(msg: string, dur = 1.8): void {
     this.msg = msg; this.msgT = dur;
-    if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; this.onBlip?.('keyup'); }
+    if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; }
   }
 
   // Radio message in the original format (demo attract message, recovered
