@@ -280,3 +280,14 @@ do `game/public/fonts/`). Wcześniejszy wariant Wozzle cofnięty.
 Opcje Audio (Sound, Volume+test, UI/Radio/Alarm sounds) i Graphics
 (Fullscreen, Scale dropdown 960/1440/1920, Smooth scaling,
 Scanlines) — pełne i działające, zapis w localStorage.
+
+### CRT/MOS ze źródła repo (korekta, 2026-12-28)
+
+Pełne ustawienia CRT i wybór MOS-a przepisane ze **źródeł**
+`Loleus/LOCOMOTION` (`game/src/game/render/crtShader.ts`,
+`crtPalette.ts`, `graphicsSettings.ts`, `audioSettings.ts`,
+`storage.ts` — presety `CRT_MODE_DEFAULTS`, palety, tuning
+shadera, fallback CSS), nie z buildu `locomotionpwa`. Port:
+`game/src/port/crt.ts` (shader WebGL loco 1:1, osobny canvas
+GL nad 2D jak `WozzleCrtOverlay`), profile MOS 6581-R2/R4/8580
+w `sid.ts` (filtr + trim per profil).

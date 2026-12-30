@@ -17,8 +17,10 @@ panelu. Style przepisane 1:1 z `Loleus/locomotionpwa` (`.wwrap/.wcard`
 `#23594fc7` radius 23px, `.wopt`, `.wbtn`, `.wsel` dropdown, `.toggle`
 On/Off, font Chelsea Market) — patrz `src/App.css` i FINDINGS.md.
 Opcje Audio/Graphics: pełne, działające (kategorie dźwięków SID,
-głośność + test, fullscreen, skala ekranu, smooth, scanline’y),
-zapisywane w localStorage.
+głośność + test, wybór MOS 6581 R2/R4/8580; fullscreen, skala
+ekranu, pełny panel CRT loco: presety COLOR/B-W/GREEN, palety
+PEPTO/COLODORE/ORG C64/BROWSER, raster width, intensity,
+antialiasing), zapisywane w localStorage.
 Bez przeciąganych okien, bez ekranów rastrowych jako menu.
 
 ## Sterowanie (radar)

@@ -1,8 +1,9 @@
 // Kennedy Approach — ONE native React menu panel before
 // playing: skill level + airport offers + Demo flight / Replay
 // from disk, plus Audio and Graphics views inside the same
-// panel (sound checkbox + volume; fullscreen / smooth scaling /
-// scanlines checkboxes — persisted in localStorage).  Everything
+// panel (Sound/Volume/UI-Radio-Alarm + MOS chip profile;
+// Fullscreen/Scale + full CRT raster settings with loco
+// presets and C64 palettes — persisted in localStorage).  Everything
 // is a real DOM button (the session's ground rule: everything
 // chosen from the native web menu in React/JavaScript).  No
 // sequential panels, no draggable windows, no raster menu
@@ -33,6 +34,11 @@ import {
   SKILL_NAMES, AIRPORT_NAMES, type EvalScreenData,
 } from './port/menus';
 import { renderFrame, W, H, type VicRegs } from './port/vic';
+import {
+  CrtRenderer, CRT_PRESETS, CRT_COLOR_MODES, CRT_PALETTE_OPTIONS, SID_PROFILE_OPTIONS,
+  crtFallbackFilter, crtFallbackBackgrounds,
+  type CrtColorMode, type CrtPalette, type SidProfile,
+} from './port/crt';
 import { sid } from './audio/sid';
 import './App.css';
 
@@ -48,13 +54,20 @@ const SCALE_OPTIONS: { id: Scale; label: string }[] = [
 ];
 
 interface Settings {
-  muted: boolean; volume: number; smooth: boolean; scanlines: boolean;
+  muted: boolean; volume: number;
   uiSounds: boolean; radioSounds: boolean; gameSounds: boolean; scale: Scale;
+  // CRT raster shader (Locomotion settings, same names/defaults)
+  crtEnabled: boolean; crtAntialiasing: boolean; crtRasterWidth: number; crtIntensity: number;
+  crtColorMode: CrtColorMode; crtPalette: CrtPalette;
+  sidProfile: SidProfile;
 }
 const SETTINGS_KEY = 'kennedy-approach-settings';
 const DEFAULT_SETTINGS: Settings = {
-  muted: false, volume: 1, smooth: false, scanlines: false,
+  muted: false, volume: 1,
   uiSounds: true, radioSounds: true, gameSounds: true, scale: 'fit',
+  crtEnabled: true, crtAntialiasing: false, crtRasterWidth: 1.4, crtIntensity: 0.75,
+  crtColorMode: 'color', crtPalette: 'current',
+  sidProfile: '6581-r2',
 };
 
 function loadSettings(): Settings {
@@ -65,12 +78,20 @@ function loadSettings(): Settings {
     return {
       muted: typeof j.muted === 'boolean' ? j.muted : DEFAULT_SETTINGS.muted,
       volume: typeof j.volume === 'number' ? Math.max(0, Math.min(1, j.volume)) : DEFAULT_SETTINGS.volume,
-      smooth: typeof j.smooth === 'boolean' ? j.smooth : DEFAULT_SETTINGS.smooth,
-      scanlines: typeof j.scanlines === 'boolean' ? j.scanlines : DEFAULT_SETTINGS.scanlines,
       uiSounds: typeof j.uiSounds === 'boolean' ? j.uiSounds : DEFAULT_SETTINGS.uiSounds,
       radioSounds: typeof j.radioSounds === 'boolean' ? j.radioSounds : DEFAULT_SETTINGS.radioSounds,
       gameSounds: typeof j.gameSounds === 'boolean' ? j.gameSounds : DEFAULT_SETTINGS.gameSounds,
       scale: SCALE_OPTIONS.some((o) => o.id === j.scale) ? (j.scale as Scale) : DEFAULT_SETTINGS.scale,
+      crtEnabled: typeof j.crtEnabled === 'boolean' ? j.crtEnabled : DEFAULT_SETTINGS.crtEnabled,
+      crtAntialiasing: typeof j.crtAntialiasing === 'boolean' ? j.crtAntialiasing : DEFAULT_SETTINGS.crtAntialiasing,
+      crtRasterWidth: typeof j.crtRasterWidth === 'number' ? Math.max(0.5, Math.min(2.5, j.crtRasterWidth)) : DEFAULT_SETTINGS.crtRasterWidth,
+      crtIntensity: typeof j.crtIntensity === 'number' ? Math.max(0, Math.min(1, j.crtIntensity)) : DEFAULT_SETTINGS.crtIntensity,
+      crtColorMode: (j.crtColorMode === 'bw' || j.crtColorMode === 'mono' || j.crtColorMode === 'color')
+        ? j.crtColorMode : DEFAULT_SETTINGS.crtColorMode,
+      crtPalette: (j.crtPalette === 'pepto' || j.crtPalette === 'colodore' || j.crtPalette === 'vice' || j.crtPalette === 'current')
+        ? j.crtPalette : DEFAULT_SETTINGS.crtPalette,
+      sidProfile: SID_PROFILE_OPTIONS.some((o) => o.id === j.sidProfile)
+        ? (j.sidProfile as SidProfile) : DEFAULT_SETTINGS.sidProfile,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -126,6 +147,7 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>('menu');
   const phaseRef = useRef<Phase>('menu');
   phaseRef.current = phase;
+  const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   // career state (6.PRG: RK/MN in memory only)
   const [rk, setRk] = useState(1);
@@ -140,6 +162,8 @@ export default function App() {
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
   const [scaleOpen, setScaleOpen] = useState(false);
+  const [glOk, setGlOk] = useState(false);
+  const [fbStyle, setFbStyle] = useState<{ backgroundImage: string; backgroundSize: string; backgroundPosition: string } | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [isFs, setIsFs] = useState(false);
 
@@ -171,11 +195,13 @@ export default function App() {
 
   // apply + persist Audio/Graphics settings
   useEffect(() => {
+    settingsRef.current = settings;
     sid.setMuted(settings.muted);
     sid.setVolume(settings.volume);
     sid.uiEnabled = settings.uiSounds;
     sid.radioEnabled = settings.radioSounds;
     sid.gameEnabled = settings.gameSounds;
+    sid.setProfile(settings.sidProfile);
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ }
   }, [settings]);
 
@@ -192,6 +218,22 @@ export default function App() {
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
+
+  // CSS CRT fallback geometry (loco updateCssFallbackStyle): pitch
+  // in CSS px from the actual displayed canvas width
+  useEffect(() => {
+    const measure = () => {
+      const w = canvasRef.current?.clientWidth || 960;
+      setFbStyle(crtFallbackBackgrounds({
+        rasterWidth: settings.crtRasterWidth,
+        intensity: settings.crtIntensity,
+        c64PixelSize: Math.max(2, w / 320),
+      }));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [settings.crtRasterWidth, settings.crtIntensity, settings.scale, phase]);
 
   // ---- flow (6.PRG career in one menu panel) ----
   const enterMenu = useCallback((mode: 'new' | 'continue' | 'keep') => {
@@ -450,6 +492,15 @@ export default function App() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // CRT raster pass: separate WebGL overlay canvas above the 2D
+    // source canvas, exactly like loco's WozzleCrtOverlay
+    const glCanvas = document.createElement('canvas');
+    glCanvas.className = 'ka-crt-gl';
+    glCanvas.style.display = 'none';
+    glCanvas.setAttribute('aria-hidden', 'true');
+    canvas.parentElement?.appendChild(glCanvas);
+    const crt = new CrtRenderer(glCanvas);
+    setGlOk(crt.available);
     const ctx = canvas.getContext('2d')!;
     if (!offRef.current) {
       const off = document.createElement('canvas');
@@ -492,12 +543,40 @@ export default function App() {
         if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
       }
       offCtx.putImageData(img, 0, 0);
+      const st = settingsRef.current;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
+      {
+        // loco scene mapping + applyVisibility activity formulas
+        const master = st.crtEnabled || st.crtPalette !== 'current';
+        const crtActive = st.crtEnabled && (st.crtIntensity > 0.005 || st.crtColorMode !== 'color');
+        const paletteActive = st.crtPalette !== 'current' && st.crtColorMode === 'color';
+        const active = master && (crtActive || paletteActive);
+        if (crt.available && active) {
+          glCanvas.style.display = 'block';
+          glCanvas.style.imageRendering = st.crtAntialiasing ? 'auto' : 'pixelated';
+          crt.draw(offRef.current!, {
+          // loco scene mapping: enabled = crtEnabled || palette != current,
+          // effectsEnabled = crtEnabled (see crt.ts / crtShader.ts source)
+          enabled: st.crtEnabled || st.crtPalette !== 'current',
+          effectsEnabled: st.crtEnabled,
+          antialiasing: st.crtAntialiasing,
+          colorMode: st.crtColorMode,
+          palette: st.crtPalette,
+          rasterWidth: st.crtRasterWidth,
+          intensity: st.crtIntensity,
+          c64PixelSize: Math.max(2, (canvas.clientWidth || 960) / 320),
+          });
+        } else {
+          glCanvas.style.display = 'none';
+        }
+        // loco: CSS filter fallback only when WebGL is unavailable
+        canvas.style.filter = crt.available ? '' : crtFallbackFilter(master, st.crtColorMode);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); glCanvas.remove(); };
   }, [titleFrame]);
 
   // ---- pointer on the radar canvas: joystick-on-aircraft ----
@@ -587,11 +666,12 @@ export default function App() {
     evNoErrors ? 'Congratulations — no errors' : 'Good work';
 
   return (
-    <div className={`app scale-${settings.scale}${settings.smooth ? ' smooth' : ''}`} ref={appRef}>
+    <div className={`app scale-${settings.scale}`} ref={appRef}>
       <div className="ka-screenwrap">
         <canvas
           ref={canvasRef}
           className="game-screen"
+          style={{ imageRendering: settings.crtAntialiasing ? 'auto' : 'pixelated' }}
           width={960}
           height={600}
           onPointerDown={onCanvasPointerDown}
@@ -601,7 +681,9 @@ export default function App() {
           onWheel={onCanvasWheel}
           onContextMenu={(e) => e.preventDefault()}
         />
-        {settings.scanlines && <div className="ka-scanlines" />}
+        {!glOk && fbStyle && (settings.crtEnabled || settings.crtPalette !== 'current') && (
+          <div className="ka-crt-fallback" style={fbStyle} aria-hidden="true" />
+        )}
       </div>
       <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onReplayFile} />
 
@@ -678,6 +760,21 @@ export default function App() {
               onChange={(v) => updateSettings({ radioSounds: v })} />
             <ToggleRow label="Alarm sounds" value={settings.gameSounds}
               onChange={(v) => updateSettings({ gameSounds: v })} />
+            <div className="wsub">MOS chip</div>
+            <div className="wrow" role="group" aria-label="MOS chip model">
+              {SID_PROFILE_OPTIONS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  className={`wbtn ${settings.sidProfile === o.id ? 'on-green' : 'muted'}`}
+                  style={{ flex: 1 }}
+                  aria-pressed={settings.sidProfile === o.id}
+                  onClick={click(() => updateSettings({ sidProfile: o.id }))}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
             <div className="wrow" style={{ marginTop: 8 }}>
               <button type="button" className="wbtn" style={{ flex: 1 }}
                 onClick={click(() => {
@@ -725,10 +822,54 @@ export default function App() {
                 )}
               </div>
             </div>
-            <ToggleRow label="Smooth scaling" value={settings.smooth}
-              onChange={(v) => updateSettings({ smooth: v })} />
-            <ToggleRow label="Scanlines" value={settings.scanlines}
-              onChange={(v) => updateSettings({ scanlines: v })} />
+            <div className="wsub">C64 palette</div>
+            <div className="wrow" role="group" aria-label="C64 PALETTE">
+              {CRT_PALETTE_OPTIONS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  className={`wbtn ${settings.crtPalette === o.id ? 'on-green' : 'muted'}`}
+                  style={{ flex: 1 }}
+                  aria-pressed={settings.crtPalette === o.id}
+                  onClick={click(() => updateSettings({ crtPalette: o.id }))}
+                >
+                  <span aria-hidden="true">{settings.crtPalette === o.id ? '\u2713' : ''}</span>{o.label}
+                </button>
+              ))}
+            </div>
+            <ToggleRow label="CRT raster shader" value={settings.crtEnabled}
+              onChange={(v) => updateSettings({ crtEnabled: v })} />
+            {settings.crtEnabled && (
+              <>
+                <ToggleRow label="Antialiasing" value={settings.crtAntialiasing}
+                  onChange={(v) => updateSettings({ crtAntialiasing: v })} />
+                <div className="ka-sliderrow">
+                  <span className="ka-rowlabel">Raster width <b>{settings.crtRasterWidth.toFixed(1)}×</b></span>
+                  <input type="range" min={0.5} max={2.5} step={0.1} value={settings.crtRasterWidth}
+                    onChange={(e) => updateSettings({ crtRasterWidth: Number(e.target.value) })} />
+                </div>
+                <div className="ka-sliderrow">
+                  <span className="ka-rowlabel">CRT intensity <b>{Math.round(settings.crtIntensity * 100)}%</b></span>
+                  <input type="range" min={0} max={1} step={0.05} value={settings.crtIntensity}
+                    onChange={(e) => updateSettings({ crtIntensity: Number(e.target.value) })} />
+                </div>
+                <div className="wsub">Display color</div>
+                <div className="wrow" role="group" aria-label="DISPLAY COLOR">
+                  {CRT_COLOR_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`wbtn ${settings.crtColorMode === m.id ? 'on-green' : 'muted'}`}
+                      style={{ flex: 1 }}
+                      aria-pressed={settings.crtColorMode === m.id}
+                      onClick={click(() => updateSettings({ crtColorMode: m.id, ...CRT_PRESETS[m.id] }))}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 

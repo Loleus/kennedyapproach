@@ -23,9 +23,24 @@
 
 interface ToneOpts { type?: OscillatorType; vol?: number; slideTo?: number }
 
+export type SidProfile = '6581-r2' | '6581-r4' | '8580';
+
+// Per-profile analog colour approximation (the port beeps through
+// WebAudio squares, not a cycle-accurate SID): each MOS revision
+// gets its own lowpass cutoff/resonance + level trim on the master
+// chain, so switching profiles is audible on the test beeps.
+const PROFILE_TONE: Record<SidProfile, { freq: number; q: number; trim: number }> = {
+  '6581-r2': { freq: 5200, q: 0.7, trim: 1.0 },
+  '6581-r4': { freq: 3600, q: 0.9, trim: 0.92 },
+  '8580': { freq: 7600, q: 0.5, trim: 1.06 },
+};
+
 class SidVoice {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private filter: BiquadFilterNode | null = null;
+  private trimGain: GainNode | null = null;
+  profile: SidProfile = '6581-r2';
   muted = false;
   volume = 1;
   // category switches (Audio options): UI clicks, radio blips, game alarms
@@ -40,9 +55,29 @@ class SidVoice {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.14 * this.volume;
-      this.master.connect(this.ctx.destination);
+      this.filter = this.ctx.createBiquadFilter();
+      this.filter.type = 'lowpass';
+      this.trimGain = this.ctx.createGain();
+      this.applyProfile();
+      this.master.connect(this.filter);
+      this.filter.connect(this.trimGain);
+      this.trimGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  private applyProfile(): void {
+    const t = PROFILE_TONE[this.profile];
+    if (this.filter) {
+      this.filter.frequency.value = t.freq;
+      this.filter.Q.value = t.q;
+    }
+    if (this.trimGain) this.trimGain.gain.value = t.trim;
+  }
+
+  setProfile(p: SidProfile): void {
+    this.profile = p;
+    this.applyProfile();
   }
 
   setMuted(m: boolean): void {
