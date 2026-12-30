@@ -415,3 +415,12 @@ endShift/exitDemo/enterMenu/startShift; melodyjne tony usunięte
 generuje wąski impuls (PW ~6%) zamiast 50% square. Zweryfikowane
 fałszywym AudioContext: append bez uciania, stop/$80 i clear
 zatrzymują wszystkie źródła.
+
+## 2026-12-28 (later): NO invented sounds, ONE voice, light start traffic
+
+User rejected on three points: audible invented sounds, 3-4 speech voices overlapping at once, far too many aircraft at the airport.
+
+- **Zero port-synthesised sound.** tone()/noise()/periodic-wave machinery deleted from sid.ts. move/confirm/deny/land/crash/conflict/fanfare/demoStart are silent no-ops. The only audio left is the paraphrased test (original ESS phrases via playRadio) and the ESS speech queue itself. The previous round's "narrow pulse ticks + crash noise" were still invented sounds -> gone.
+- **One voice.** playRadio back to interrupt semantics: a new message stops the previous ($80 stop equivalent) instead of appending. 200 ms debounce drops same-instant double acks rather than chopping. Fake-AudioContext check: same-tick second message dropped, msg2 after 1 s interrupts msg1, no oscillators created by any UI/game beep entry point.
+- **Lighter airport.** Player shifts seed GEN_INIT[0..1] only (one parked departure + one airborne arrival frame 0); the 4-slot batch is kept for the demo film replay. Why 2: original ATL S1 demo bag has 4, but 3 parked departures nose-to-tail read as overcrowded; user asked for far fewer. The timetable $9400[0..1] fields still make the first two pool entries exactly a GRD + AIR JET pair, so the truncation stays faithful to the traced first slots.
+- Demo radar radio throttled 20 s -> 45 s so attract mode stays a single calm voice.

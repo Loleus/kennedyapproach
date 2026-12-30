@@ -503,7 +503,14 @@ export class KennedyRadar {
     const dn = 2 * Math.max(1, Math.min(5, skill)) + mIdx + 2;
     this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
     this.nextGenClock = this.clockSec + this.genTickS;
-    for (const f of GEN_INIT) this.spawn(f);
+    // Player shift: the first two pool entries are on scope from
+    // the first frame (one parked departure + one airborne
+    // arrival — "sometimes immediately there are two"); the full
+    // 4-slot batch is the demo film's replay state only.  (Seeding
+    // all 4 into player shifts parked 3 departures nose-to-tail at
+    // the strip — user: far too many planes at the airport.)
+    const initBatch = demo ? GEN_INIT : GEN_INIT.slice(0, 2);
+    for (const f of initBatch) this.spawn(f);
   }
 
   selected(): Aircraft | null { return this.aircraft.find(a => a.id === this.selectedId) ?? null; }
@@ -1035,10 +1042,11 @@ export class KennedyRadar {
           a.cmdHd = (Math.atan2(cx - gx, -(cy - gy)) * 180 / Math.PI + 360) % 360;
         }
         // demo radio traffic (the film's attract mode is full of it):
-        // acknowledge each >=45° corridor turn, throttled to 20 s
+        // acknowledge each >=45° corridor turn, throttled to 45 s so
+        // the attract mode is one calm voice, not a stream of acks
         if (this.demo && a.mode === 'ROUTE' && a.cmdHd !== null) {
           const dd = Math.abs(((Math.round(a.cmdHd) - Math.round(a.hd) + 540) % 360) - 180);
-          if (dd >= 45 && this.clockSec - this.lastDemoMsg >= 20) {
+          if (dd >= 45 && this.clockSec - this.lastDemoMsg >= 45) {
             this.lastDemoMsg = this.clockSec;
             this.ack(a);
           }
