@@ -1702,3 +1702,35 @@ go slower; planes move faster too.  Sounds untouched this turn.
   law from that.  Until then the fixed 1.16 s stands as a
   flagged abstraction — pace complaint remains OPEN by design,
   not by oversight.
+
+## Player-mode pace measurement — live serve achieved; cadence not yet trusted
+
+Continuation of the serve-paced clock investigation (user:
+keep working; sounds untouched).
+
+- probe_clock8 (player mode: setup_variables + SV$30=1 so the
+  $2303 head takes the $26DE serve path): the game's own
+  generator creates aircraft ($4170 store-backs; templates
+  plausible: alt b2=80, dwell 60/240, dest idx, letters), serve
+  runs ($3A79 -> $8D6A write-backs), aircraft move (position
+  bytes change).  3 airborne + 2 others from 5 created.
+- $36AC/SV$26 is NOT the free-running clock: $36AC never reached
+  in 20M cycles of live serve (verdict-tail only).  SV$26
+  increments nowhere in normal serve.  Pace lives in the serve
+  cadence: sweep ($2303 entry) ~16.5k cycles, serve-visit per
+  aircraft ($3A79) every ~739k cycles (0.75 s) at 3 airborne,
+  gated by the $8121 speech throttle (reload 60, IRQ-decayed;
+  $3100 shortcut 237x vs $3106 serve 481x in 12M cycles).
+- Step interval 0.75 s => clock-s 0.375 s IF the movement law
+  "1 step per 2 clock-s" is applied — but that contradicts the
+  user's report (port at 1.16 s/tick feels too FAST vs the
+  original), so probe setup fidelity is suspect: SVAR cells
+  beyond setup_variables' mirror (e.g. SV$5C = bank value
+  34393) are not BASIC-initialized.  KACPU also copies memory
+  (cpu.mem is not the caller's bytearray — earlier pool
+  sampling read the stale copy).
+- NOT implemented: no period change from these numbers.
+  Next: mirror BASIC 6.PRG setup (analysis/6.asm) beyond
+  line 940 (SV$5C, SV$44, ...), re-measure step interval vs
+  airborne count (1/3/6/10), derive period(airborne) from
+  step interval / 2.  Sounds untouched.
