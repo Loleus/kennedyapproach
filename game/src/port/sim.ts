@@ -237,6 +237,15 @@ function trimOfAlt(alt: number): number {
 function iconCenter(a: Aircraft): { x: number; y: number } {
   return { x: a.x + 12, y: a.y - trimOfAlt(a.alt) - 2 };
 }
+// True if any part of the aircraft icon is drawn on the visible
+// scope (bitmap rows 40-199; rows 0-39 are the status bar, where
+// stampIcon clips).  Bar columns and cursor selection are gated
+// on this: an aircraft is counted/selectable only where it can
+// actually be seen (user report).  Icon top row = y-trim-5.
+function iconVisible(a: Aircraft): boolean {
+  const top = a.y - trimOfAlt(a.alt) - 5;
+  return top < 200 && top + 7 > 40 && a.x < 320 && a.x + 24 > 0;
+}
 
 // Aircraft are drawn INTO the bitmap with the original engine's own
 // blitter (K.asm $8F84): table icon (3x7 cells) + altitude shadow trail
@@ -687,12 +696,12 @@ export class KennedyRadar {
     let startPt: [number, number];
     let rollHd = 0; // departure takeoff heading (along the runway axis)
     if (destIsAirport) {
-      // start beyond the gate, off-screen, so the aircraft flies
-      // in from behind the scope edge instead of popping in at
-      // the gate point inside the scope
-      const [gx, gy] = route[0], [nx, ny] = route[1];
-      const gl = Math.hypot(nx - gx, ny - gy) || 1;
-      startPt = [gx - ((nx - gx) / gl) * 26, gy - ((ny - gy) / gl) * 26];
+      // The engine record starts AT the gate point (SVAR$60/$62 =
+      // gate XY, on the scope).  A port-invented 26px off-scope
+      // start made aircraft exist on the status bar (and be
+      // cursor-selectable) for ~30 s before their icon entered
+      // the visible scope — user report.  Spawn on the gate.
+      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(40, Math.min(198, route[0][1]))];
     } else {
       // departures begin the takeoff roll at the runway threshold
       // and ALWAYS roll in the field's one-way direction (RWY_HD),
@@ -874,11 +883,14 @@ export class KennedyRadar {
   fireSelected(): void { this.record('fire', []); const a = this.selected(); if (a) this.ack(a); }
   cycleSelection(dir: number): void {
     this.record('cycle', [dir]);
-    if (!this.aircraft.length) return;
-    const i = this.aircraft.findIndex(a => a.id === this.selectedId);
-    const n = this.aircraft.length;
+    // cycle over VISIBLE aircraft only (same rule as cursor pick:
+    // nothing off-scope/behind the bar can become selected)
+    const vis = this.aircraft.filter(a => iconVisible(a));
+    if (!vis.length) return;
+    const i = vis.findIndex(a => a.id === this.selectedId);
+    const n = vis.length;
     const j = i < 0 ? (dir > 0 ? 0 : n - 1) : (((i + dir) % n) + n) % n;
-    this.recOff(() => this.select(this.aircraft[j]));
+    this.recOff(() => this.select(vis[j]));
   }
 
   update(dt: number): void {
@@ -1454,6 +1466,7 @@ export class KennedyRadar {
       // pre-printed, and the count starts at 0.
       for (let r = 0; r < 4; r++) for (let cx = 14; cx < 40; cx++) codes[r * 40 + cx] = 0xA0;
       for (const a of this.aircraft) {
+        if (!iconVisible(a)) continue; // counted only where visible
         const cx = 14 + a.letterIdx;
         if (cx > 39) continue;
         codes[cx] = 0x81 + a.letterIdx;
@@ -1922,8 +1935,15 @@ export class KennedyRadar {
     this.ack(a, true);
   }
   pickNearest(x: number, y: number): Aircraft | null {
+    // Selection is by cursor over a VISIBLE icon only: clicks on
+    // the status bar (bitmap rows 0-39) never select, and aircraft
+    // whose icon centre is outside the visible scope rect
+    // (0<=x<320, 40<=y<200) cannot be picked (user report:
+    // invisible aircraft were selectable through the purple bar).
+    if (y < 40) return null;
     let best: Aircraft | null = null, bd = 26;
     for (const a of this.aircraft) {
+      if (!iconVisible(a)) continue;
       const c = iconCenter(a);
       const d = Math.hypot(c.x - x, c.y - y);
       if (d < bd) { bd = d; best = a; }
