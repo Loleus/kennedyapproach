@@ -21,16 +21,18 @@
 // a master gain (the $D418 volume).  The context is created lazily
 // on the first user gesture (browser autoplay policy).
 //
-// Spoken messages are the original ESS recordings: sample streams
-// captured from the N.PRG driver + J.PRG data (audio/essData.ts),
-// played through the same queue semantics as K.PRG $8EA5/$8EE0 —
-// codes 0-44 select a phrase, $81/$82 select the pilot voice pitch
-// ($C56F/$C571 = 00/$FF and $64/$FD, approximated here by playback
-// rate since the ESS pitch change is a frame-repeat change),
-// $FF is the squelch/noise burst before a new speaker, $FE ends
-// the message and $80 stops/clears the queue.
+// Spoken messages are the original ESS recordings: tick-accurate
+// sample streams captured from the N.PRG driver + J.PRG data
+// (audio/essData.ts), played through the same queue semantics as
+// K.PRG $8EA5/$8EE0 — codes 0-44 select a phrase, $81/$82 select
+// the pilot voice pitch ($C56F/$C571 = 00/$FF and $64/$FD; each
+// voice is stored as its own captured tick stream and played at
+// rate 1.0, no resampling), $FF is the squelch/noise burst before
+// a new speaker, $FE ends the message and $80 stops the queue.
+// A new playRadio call flushes the previous message ($80 stop),
+// like the original builders.
 
-import { ESS_PHRASES, ESS_RATE, ESS_VOICE_RATES } from './essData';
+import { ESS_VOICE0, ESS_VOICE1, ESS_RATE } from './essData';
 
 interface ToneOpts { type?: OscillatorType; vol?: number; slideTo?: number }
 
@@ -146,16 +148,19 @@ class SidVoice {
   clear(): void { this.stopRadioQueue(); /* original $80 stop / $FE gate-off */ }
 
   // ----- ESS speech phrases (original recordings, essData.ts) -----
-  private phraseBufs: (AudioBuffer | null)[] | null = null;
-  private radioEnd = 0; // ctx time the speech queue drains at
+  // phraseBufs[voice][idx]: voice 0 = $81 pitch stream, 1 = $82 stream.
+  // Each voice is its own tick-accurate capture played at rate 1.0 —
+  // no resampling pitch-shift (that raised e.g. the phrase-19
+  // "roger" tail by x1.23 while other phrases sat at ~x1.1).
+  private phraseBufs: (AudioBuffer | null)[][] | null = null;
   private radioVoice = 0; // 0 = $81 pitch, 1 = $82 pitch
   private radioSrcs: AudioBufferSourceNode[] = [];
 
-  private phraseBuffer(idx: number): AudioBuffer | null {
+  private phraseBuffer(idx: number, voice: number): AudioBuffer | null {
     if (!this.ctx) return null;
-    if (!this.phraseBufs) this.phraseBufs = ESS_PHRASES.map(() => null);
-    if (this.phraseBufs[idx]) return this.phraseBufs[idx];
-    const ph = ESS_PHRASES[idx];
+    if (!this.phraseBufs) this.phraseBufs = [ESS_VOICE0.map(() => null), ESS_VOICE1.map(() => null)];
+    if (this.phraseBufs[voice][idx]) return this.phraseBufs[voice][idx];
+    const ph = (voice === 1 ? ESS_VOICE1 : ESS_VOICE0)[idx];
     if (!ph) return null;
     const bin = atob(ph.b64);
     const raw = new Float32Array(ph.n);
@@ -177,7 +182,7 @@ class SidVoice {
       const b = raw[j + 1] ?? a;
       out[i] = a + (b - a) * f;
     }
-    this.phraseBufs[idx] = buf;
+    this.phraseBufs[voice][idx] = buf;
     return buf;
   }
 
@@ -188,7 +193,6 @@ class SidVoice {
       try { s.stop(t); } catch { /* already ended */ }
     }
     this.radioSrcs = [];
-    this.radioEnd = t;
   }
 
   // Play a K.PRG-style speech queue: 0-44 phrase, 128 ($80) stop,
@@ -199,9 +203,15 @@ class SidVoice {
     if (!this.radioEnabled || this.muted) return;
     this.ensure();
     if (!this.ctx || !this.master) return;
+    // A new message interrupts the previous one (original builders
+    // push $80 stop before speaking).  Without the flush, repeated
+    // orders/demo readbacks stacked whole messages back-to-back in
+    // the schedule — the synthesizer appeared to loop forever and
+    // lag further behind with every call.  Each playRadio call in
+    // the port is one complete message, so flush unconditionally.
+    this.stopRadioQueue();
     const now = this.ctx.currentTime;
-    if (this.radioEnd < now) { this.radioEnd = now; this.radioSrcs = []; }
-    let t = Math.max(now + 0.02, this.radioEnd);
+    let t = now + 0.02;
     for (const code of codes) {
       if (code === 128) { this.stopRadioQueue(); t = this.ctx.currentTime + 0.02; continue; }
       if (code === 129) { this.radioVoice = 0; continue; }
@@ -223,26 +233,19 @@ class SidVoice {
         t += 0.09;
         continue;
       }
-      if (code < 0 || code >= ESS_PHRASES.length) { t += 0.07; continue; }
-      const buf = this.phraseBuffer(code);
+      if (code < 0 || code >= ESS_VOICE0.length) { t += 0.07; continue; }
+      const buf = this.phraseBuffer(code, this.radioVoice);
       if (!buf) continue;
-      // ESS pitch ($C56F/$C571) is a frame-repeat change: the two
-      // voices shorten each phrase by a phrase-dependent factor
-      // (measured tick durations, ESS_VOICE_RATES ~1.07-1.31x).
-      // Buffers are tick-accurate at ESS_RATE, so these rates only
-      // reproduce the $81/$82 shortening, not pitch by resampling
-      // the raw writes (the earlier flat 1.18/1.55 on a write-only
-      // dump ran ~2x too fast and too high).
-      const rate = ESS_VOICE_RATES[this.radioVoice]?.[code] ?? 1.1;
+      // Each voice is its own tick-accurate stream (frame-repeat
+      // timing baked in at capture), so playbackRate stays 1.0:
+      // consistent pitch/duration across all phrases and voices.
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.playbackRate.value = rate;
       src.connect(this.master);
       src.start(t);
       this.radioSrcs.push(src);
-      t += buf.duration / rate + 0.035;
+      t += buf.duration + 0.035;
     }
-    this.radioEnd = t;
   }
 
   move(): void { if (this.uiEnabled) this.tone(990, 0, 35, { vol: 0.32 }); }

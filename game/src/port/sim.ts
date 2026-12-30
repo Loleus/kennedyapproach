@@ -11,7 +11,7 @@
 // UI lives in App.tsx (fullscreen C64 screens, no OS windows);
 // this module is pure logic + per-frame bitmap preparation.
 
-import { RADARS, ICON_TABLE, ARROW_TABLE, type RadarAirport } from './assets';
+import { RADARS, ICON_TABLE, ARROW_TABLE, CURSOR_GLYPH, type RadarAirport } from './assets';
 import { BOARD_ROUTES } from './routes';
 import type { VicRegs, SpriteReg } from './vic';
 import boardData from './board_data.json';
@@ -305,6 +305,13 @@ const ARROW_WHITE: number[] = ARROW_TABLE.map((b, i) => {
   for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
   return out;
 });
+// Cursor record (slot 0) glyph, white-remapped the same way.
+const CURSOR_WHITE: number[] = CURSOR_GLYPH.map((b, i) => {
+  if (i % 6 >= 3) return b;
+  let out = 0;
+  for (let sh = 6; sh >= 0; sh -= 2) { const p = (b >> sh) & 3; out |= ((p === 3 ? 2 : p) << sh); }
+  return out;
+});
 
 // static radar stations per airport (sprite slots 1-7 from VC64 dumps)
 interface Station { x: number; y: number; col: number; ex: number; ey: number; prio: number; mc: number }
@@ -348,6 +355,15 @@ export class KennedyRadar {
   fireVisBaseAlt: number | null = null; // visual float base = ACTUAL alt at press
   stickDx = 0; stickDy = 0; // live stick deflection (px from the FIRE press point)
   landLatch = false; // landing guidance already engaged for this FIRE hold
+  // HOLD entry from the stick (W $325D-$3276): sideways deflection
+  // accumulates in SVAR$18 parallel to the $31C2 joystick reads,
+  // and |SVAR$18| >= 8 latches SVAR$1E = signum(+1 right / -1 left).
+  // On FIRE release the transmit builder ($2C0D) then speaks
+  // "HOLDING AT VOR" + "HOLD R./L. AT VOR," (frag 13+SVAR$1E) with
+  // the engine phrases 22/25, and the aircraft enters a hold.
+  stickHAcc = 0;   // SVAR$18 equivalent (counts, ~50/s while deflected)
+  holdArmed = false; // SVAR$1E latched for this FIRE hold
+  holdDir = 0;     // SVAR$1E: +1 right, -1 left
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -804,6 +820,23 @@ export class KennedyRadar {
     // stick orders apply at input rate (50 Hz), not at tick rate:
     // the arrow, column and bar values react the moment the stick
     // deflects, while aircraft movement stays on the engine tick
+    // HOLD accumulation (SVAR$18/$1E equivalent): while FIRE is
+    // held and the stick is deflected sideways past the dead zone,
+    // accumulate ~50 counts/s in the deflection direction; at
+    // |acc| >= 8 the HOLD entry latches (icon becomes the cursor
+    // glyph) and FIRE release transmits the hold order.
+    if (this.fireBaseHd !== null && !this.holdArmed) {
+      const eff = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+      if (eff !== 0) {
+        this.stickHAcc += Math.sign(eff) * dt * 50;
+        if (Math.abs(this.stickHAcc) >= 8) {
+          this.holdArmed = true;
+          this.holdDir = Math.sign(this.stickHAcc);
+        }
+      } else {
+        this.stickHAcc = 0;
+      }
+    }
     this.integrateStick();
     this.tickAcc += dt;
     // SPACE-turbo skips the $8121 gate: 5-IRQ tick (demo attract runs
@@ -1439,7 +1472,13 @@ export class KennedyRadar {
       const trimVis = trimOfAlt(visAlt);
       const zB7g = commanding ? Math.round(a.y) - trimVis - 5 : zB7;
       if (a.slot !== 0) {
-        if (commanding) {
+        if (commanding && this.holdArmed) {
+          // HOLD entry armed (accumulated sideways deflection hit
+          // the threshold): the engine stamps the cursor-record
+          // glyph (M.PRG entry 32, the slot-0 blit's only glyph)
+          // instead of the arrow.
+          this.stampIcon(CURSOR_WHITE, 0, zB5, zB7g, 7, 3);
+        } else if (commanding) {
           const b3c = (((Math.round((270 - (a.cmdHd ?? a.hd)) / 45)) % 8) + 8) % 8;
           // ARROW_WHITE remaps the solid 11 pairs to 10 so the
           // arrow renders white (screen-code color 1) like the
@@ -1656,6 +1695,7 @@ export class KennedyRadar {
     this.fireBaseAlt = a.cmdAlt ?? a.alt;
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0;
   }
   fireDrag(dxPx: number, dyPx: number): void {
     this.record('fireDrag', [dxPx, dyPx]);
@@ -1668,9 +1708,22 @@ export class KennedyRadar {
   endFire(): void {
     this.record('endFire', []);
     const a = this.selected();
+    const wasArmed = this.holdArmed;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false;
-    if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') this.ack(a); // release = pilot readback only
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0;
+    if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') {
+      // HOLD armed by the accumulated deflection (SVAR$1E latched):
+      // FIRE release transmits the hold order instead of the
+      // heading/altitude readback (W $2C0D builder: "HOLDING AT
+      // VOR" + phrases 22/25, direction frag 13+SVAR$1E).
+      if (wasArmed) {
+        this.enterHold(a);
+        a.landing = false; a.cmdHd = null; a.cmdAlt = null;
+        if (a.destIsAirport) a.state = 'INBOUND';
+        this.sayHolding(a);
+      } else this.ack(a);
+    }
   }
   landSelected(): void {
     this.record('land', []);

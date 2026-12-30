@@ -323,3 +323,28 @@ shadera, fallback CSS), nie z buildu `locomotionpwa`. Port:
 `game/src/port/crt.ts` (shader WebGL loco 1:1, osobny canvas
 GL nad 2D jak `WozzleCrtOverlay`), profile MOS 6581-R2/R4/8580
 w `sid.ts` (filtr + trim per profil).
+
+### Pitch mowy i kolejka ESS; HOLD z myszy (2026-12-28)
+
+Per-fraza `playbackRate` (poprzedni fix tempa) rozstrajał wysokość
+każdej frazy o inny współczynnik ("roger", fraza 19, x1.23 —
+zniekształcony). Właściwy model: głosy $81/$82 to dwa OSOBNE
+strumienie ticków z przechwycenia drivera ($C56F/$C571 zmieniają
+tylko powtarzanie ramek, nie próbki) — `essData.ts` trzyma teraz
+`ESS_VOICE0`/`ESS_VOICE1` (po 40 fraz, 9659 Hz) odtwarzane na
+`playbackRate = 1.0`. Fraza 19: 0.88 s ($81) / 0.80 s ($82).
+Dodatkowo `playRadio()` nie flushował poprzedniej wiadomości:
+komunikaty demo/readbacki układały się w kolejce WebAudio bez
+końca (efekt "zapętlenia" syntezatora) — teraz każda nowa
+wiadomość wywoływuje stop poprzedniej (semantyka kodu $80).
+
+HOLD w oryginale nie ma przycisku: to wychylenie joystika w bok
+(W `$31C2`, CIA1 $DC00) akumulowane do SVAR$18; przy |SVAR$18|>=8
+(`$325D`) zatrzaskiwany jest SVAR$1E=signum (`$3274`), a puszczenie
+FIRE buduje komunikat hold w `$2C0D` (frag "HOLD R./L. AT VOR,"
+= 13+SVAR$1E + frazy 22/25). Podczas entry silnik rysuje glif
+rekordinu kursora (slot 0, M.PRG entry 32 — gałąź $90E4 blitu
+K `$902D`), nie strzałkę. Port: przytrzymana mysz w bok poza
+martwą strefą akumuluje `stickHAcc` (~50/s); >=8 uzbraja HOLD
+(ikona = entry 32, white-remap jak strzałki), zwolnienie myszy
+transmituje hold (`enterHold` + `sayHolding`).
