@@ -1734,3 +1734,28 @@ keep working; sounds untouched).
   line 940 (SV$5C, SV$44, ...), re-measure step interval vs
   airborne count (1/3/6/10), derive period(airborne) from
   step interval / 2.  Sounds untouched.
+
+## Pace dependence measured; absolute calibration blocked on BASIC setup
+
+User hypothesis (queue at start -> wild clock) tested in
+player mode (probe_clock9, real airborne template poked at
+N=1/3/6/10, parked fillers):
+- Step interval: 0.750s @1, 0.750s @3, 1.020s @6, 1.895s @10
+  airborne.  Parked/queued records (15 @ 3 airborne): no
+  effect (0.752s).  Queue hypothesis refuted; airborne count
+  is the load, flat at low counts then slowing.
+- probe_clock10 (natural run): SV$44 is a creation counter
+  (0->4 over the 5 creations), NOT an interval; the $3418
+  SV$42-reload block never runs.  SV$72 (40192), SV$74 (34352),
+  SV$5C (34393) are NEVER written by game code in 12M cycles —
+  bank-image garbage standing in for BASIC-initialized values.
+  setup_variables mirrors BASIC lines 590-940 only; the serve
+  path reads cells BASIC sets beyond line 940.
+- Absolute step intervals from this setup are untrusted (and
+  their direction contradicts the user's report).  Period
+  NOT changed.
+- Next: read-before-write audit of SVAR cells in a natural
+  run -> the exact set needing BASIC values; take values
+  from 6.PRG (analysis/6.asm, tokenized BASIC at $0801);
+  re-measure step interval vs airborne; derive
+  period(airborne) = step/2.  Sounds untouched.
