@@ -1665,3 +1665,40 @@ corrected.  Durations remain PROVISIONAL short gates — real
 gate-off timing (voice-off loop clearing $D404) is unmeasured
 and needs a player-mode emulator trace (gate-on -> gate-off in
 cycles) before any duration claim.  No new timbres invented.
+
+## Host pace — verified 1:1; clock constant still a demo-fit placeholder
+
+User: sounds appeared (correction 18 confirmed working) but
+everything runs too fast; clock ticks faster than 1 s, used to
+go slower; planes move faster too.  Sounds untouched this turn.
+
+- Host theory (fixed update(0.02) per rAF scaling with refresh
+  rate) WITHDRAWN after reading App.tsx: the loop accumulates
+  real rAF dt into palAcc and calls update(0.02) per 0.02 s of
+  real time (cap 4/frame, dt clamp 0.05).  Sim constants verified
+  in Node (clock_probe: 8 ticks/10 s).  Host delivers 1:1.
+- CLOCK_PERIOD_S = 58/50 = 1.16 s is the base of the removed
+  demo-trace exponential fit clockPeriodS(airborne) (git
+  a71e7ce replaced it with the fixed constant in the
+  de-invention pass; pre-a71e7ce builds ran slower under load —
+  the user's "used to go slower").  Restoring the exponential
+  would be demo derivation — forbidden by the user.  Constant
+  NOT changed this turn (any new number would be invented).
+- Player-mode measurement progress (probe_clock3.py):
+  * Old probe_clock watched $86AC = SV$38 — wrong cell.
+    SV$26 word = $8694/$8695 (SVAR base $8660, word=base+2V).
+  * $36C0 law decoded: in verdict-tail blocks ($366B/$368D ->
+    $36AC), when SV$72 == 40: SV$26++, SV$42=0; SV$06++
+    unconditionally in the tail.  ($89E5=INC, $89EE=DEC.)
+  * Poked active records ($9400+, stride 16, b10=0) never reach
+    $36AC: serve/movement/verdict paths need creation-path
+    state; pokes are inert.  SV$26 unchanged in 10M-cycle runs.
+  * Loop ($2303 entry) period measured: 16.9 ms empty pool,
+    19.9 ms with 8 poked records (+~0.37 ms/aircraft-sweep) —
+    load dependence confirmed numerically at sweep level.
+- Next: player-mode run with aircraft created by the game's
+  own generator/entry path (full BASIC 6.PRG setup), observe
+  SV$26 increment spacing vs airborne count, derive period
+  law from that.  Until then the fixed 1.16 s stands as a
+  flagged abstraction — pace complaint remains OPEN by design,
+  not by oversight.
