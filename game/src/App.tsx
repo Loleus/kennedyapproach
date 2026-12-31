@@ -810,19 +810,22 @@ export default function App() {
 
             <div className="wrow ka-pickrow">
               <div className="ka-pick">
-                <div className="wsub">{T('Poziom')}</div>
-                <div className="wsel">
-                  <button type="button" className={`wselBtn ${menuDrop === 'level' ? 'open' : ''}`}
+                <div className="wgroupTitle">{T('Poziom')}</div>
+                <div className="wsel menuSel">
+                  <button type="button" aria-haspopup="listbox" aria-expanded={menuDrop === 'level'} className={`wselBtn ${menuDrop === 'level' ? 'open' : ''}`}
                     onClick={click(() => setMenuDrop(menuDrop === 'level' ? null : 'level'))}>
                     <span>{SKILL_NAMES[skillDigit - 1]}</span>
-                    <span aria-hidden="true">&#9660;</span>
+                    <span aria-hidden="true">{menuDrop === 'level' ? '▲' : '▼'}</span>
                   </button>
                   {menuDrop === 'level' && (
-                    <div className="wlist">
+                    <div className="wlist" role="listbox" aria-label={T('Poziom')}>
                       {[1, 2, 3, 4, 5].map((n) => (
                         <button
                           key={n}
                           type="button"
+                          role="option"
+                          aria-selected={skillDigit === n}
+                          ref={(el) => { if (el && skillDigit === n) el.scrollIntoView({ block: 'nearest' }); }}
                           className={`wopt ${skillDigit === n ? 'sel' : ''}`}
                           onMouseEnter={() => { setSkillDigit(n); const r = offerRange(n); setOfferSel((v) => Math.max(r.m1, Math.min(r.m2, v))); }}
                           onClick={click(() => { pickSkill(n); setMenuDrop(null); })}
@@ -836,19 +839,22 @@ export default function App() {
                 </div>
               </div>
               <div className="ka-pick">
-                <div className="wsub">{T('Lotnisko')}</div>
-                <div className="wsel">
-                  <button type="button" className={`wselBtn ${menuDrop === 'airport' ? 'open' : ''}`}
+                <div className="wgroupTitle">{T('Lotnisko')}</div>
+                <div className="wsel menuSel">
+                  <button type="button" aria-haspopup="listbox" aria-expanded={menuDrop === 'airport'} className={`wselBtn ${menuDrop === 'airport' ? 'open' : ''}`}
                     onClick={click(() => setMenuDrop(menuDrop === 'airport' ? null : 'airport'))}>
                     <span>{offers.find((o) => o.ap1 === offerSel)?.name ?? ''}</span>
-                    <span aria-hidden="true">&#9660;</span>
+                    <span aria-hidden="true">{menuDrop === 'airport' ? '▲' : '▼'}</span>
                   </button>
                   {menuDrop === 'airport' && (
-                    <div className="wlist">
+                    <div className="wlist" role="listbox" aria-label={T('Lotnisko')}>
                       {offers.map((o) => (
                         <button
                           key={o.ap1}
                           type="button"
+                          role="option"
+                          aria-selected={offerSel === o.ap1}
+                          ref={(el) => { if (el && offerSel === o.ap1) el.scrollIntoView({ block: 'nearest' }); }}
                           className={`wopt ${offerSel === o.ap1 ? 'sel' : ''}`}
                           onMouseEnter={() => setOfferSel(o.ap1)}
                           onClick={click(() => { setOfferSel(o.ap1); setMenuDrop(null); })}
@@ -863,9 +869,11 @@ export default function App() {
               </div>
             </div>
 
-            <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
+            <div className="wrow">
+              <button type="button" className="wbtn on-cyan" style={{ flex: 1 }} onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
+            </div>
 
-            <div className="wrow stretch ka-bottomrow">
+            <div className="wgrid3">
               <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
