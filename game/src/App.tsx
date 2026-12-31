@@ -817,7 +817,9 @@ export default function App() {
         {phase === 'menu' && menuView === 'main' && (
           <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
             <div className="ka-logowrap">
-              <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
+              <div className="ka-logocrop">
+                <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
+              </div>
             </div>
             {careerActive && (
               <div className="wrow ka-career">
