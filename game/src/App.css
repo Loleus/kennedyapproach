@@ -259,13 +259,11 @@
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
 .wcard.drop-open { overflow-y: visible; }
-/* logo: SOLID full background under the LOGO only (user) — an opaque
-   edge-to-edge band across the card top; the menu card below keeps
-   its own background. Top corners match the card radius. */
+/* logo wrapper: transparent — the solid background belongs to the
+   logo image itself (user: a card-wide band is not the logo
+   background; the logo is smaller than that band) */
 .ka-logowrap {
   margin: -11px -11px 4px;
-  background: rgb(16, 87, 70);
-  border-radius: 23px 23px 0 0;
   padding: 16px 22px 12px;
   text-align: center;
 }
@@ -277,6 +275,9 @@
   width: 100%;
   height: auto;
   image-rendering: pixelated;
+  /* solid full background directly behind the logo image, hugging
+     its box exactly (the PNG glyphs are on transparency) */
+  background: rgb(16, 87, 70);
 }
 /* START: the largest control in the menu (46px/18px) — bigger than
    the selects and the plain buttons, but not half the card */
