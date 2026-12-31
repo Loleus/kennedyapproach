@@ -118,6 +118,7 @@ const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-
 // ---------------- radar ----------------
 export interface Aircraft {
   id: number; slot: number; letterIdx: number; callsign: string; orig: string; dest: string; destIsAirport: boolean; origIdx: number; destIdx: number; gateTbl: number; sv68: number; // activation draw (gate / dest index)
+  landGate: number; // field gate (10/11) matched at touchdown (W SV$5C); 0 = none yet
   dwell: number; // SV$72 record byte: 60 if SV68==10 else 240 at creation ($40A1 test); state-gated decrement ($37FB) not yet decoded
   csAir: number; csMid: number; // callsign fields ($964C/$9666 bytes; digits = slot/10, slot%10)
   holdSign: number; // hold direction at enterHold: port stick sign (+1 right / -1 left) // $9614 letter indexes (SV7A/SV7C) for the bar ORIG/DEST columns
@@ -326,14 +327,25 @@ const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20,
 //   NYC: roll WEST (hd 270), approach from the east — demo RAM
 //     slot 13 rolls west from the ground stack east of centre
 //     on the NYC strip (altitude bytes 0->2->28, x 160->158->132).
-//   FTW/DCA: WEST (270) by analogy with the two traced
-//     horizontal fields (untraced).
+//   FTW/DCA home: WEST (270) - checked vs $9618[10]=0 and every
+//     GRD draw b3=0 (2026-12-28, all airports; FINDINGS).
+//   Gate11 second strips (FTW DAL hd90, DCA WSH hd0, NYC LGA
+//     hd45): their own $9618[11] byte - every gate11 GRD draw's
+//     b3 equals it, so no field draws departures backwards.
 //   DEN: roll NORTH (hd 0): every DEN departure draw carries
 //     b3=6 ($96FD[r], generator $3EDE) and the touchdown compare
 //     byte (page+0x82 at matched gate 10) is 6 — northbound
 //     finals and departures alike.  (The old hd180 southbound
 //     inference rolled departures against the arrival flow.)
-const RWY_HD = (code: string): number => code === 'DEN' ? 0 : 270;
+// Second-strip (gate11) half-lengths in px, board glyph runs
+// (strip codes 64-75; home strips calibrate the method: 5 horiz
+// cells = 20, DEN 3 vert cells = 12): FTW DAL 3 cells horiz = 12,
+// DCA vertical 2 cells = 8, NYC LGA 3 cells diagonal NE = 12.
+// Labels are the glyphs under/beside each strip (screen code =
+// A1..Z26): FTW DAL (4,1,12), NYC LGA (12,7,1), DCA WSH (23,19,8
+// vertical) - matching $9614[11] first-letter indexes (4/12/23).
+const FIELD11_HALF: Record<string, number> = { FTW: 12, DCA: 8, NYC: 12 };
+const FIELD11_LABEL: Record<string, string> = { FTW: 'DAL', DCA: 'WSH', NYC: 'LGA' };
 // Commanded-arrow pattern rendered WHITE without touching board
 // colors: the dumped arrow data uses solid multicolor pairs 11,
 // which render the CELL color (purple 4 on the map, faithful to
@@ -606,6 +618,24 @@ export class KennedyRadar {
   // when $96BA>=3 && gate+SV68>=12 && |gate-SV68|>=8.
   // Callsign: airline (v*3)>>8 when SV76==1 else fixed 4, mid
   // digit (v*10)>>8 (each factor = the pair pushed below the draw).
+  // Strip info for a field gate: 10 = home field, 11 = second
+  // strip (FTW/DCA/NYC boards only; null where gate11 coords are
+  // (0,0)).  Heading from the touchdown byte $9618[gate] (page
+  // +0x78+gate): hd = ((6-b3)%8)*45.  Home point is the radar
+  // airport point (port convention); gate11 point is the gate
+  // table point (activation SV$60/SV$62 source).
+  private fieldInfo(gate: number): { x: number; y: number; hd: number; half: number } | null {
+    const pg = this.airportPage;
+    const td = pg[0x78 + gate] ?? 0;
+    const hd = (((6 - td) % 8) + 8) % 8 * 45;
+    if (gate === 10) {
+      return { x: this.airport.airport.x, y: this.airport.airport.y, hd, half: STRIP_HALF[this.airport.code] ?? 20 };
+    }
+    if (gate !== 11) return null;
+    const gx = (pg[PG_GATE_X + 11] ?? 0) * 2, gy = pg[PG_GATE_Y + 11] ?? 0;
+    if (!gx && !gy) return null;
+    return { x: gx, y: gy, hd, half: FIELD11_HALF[this.airport.code] ?? 12 };
+  }
   drawActivation() {
     const pg = this.airportPage;
     const D = pg[0x11B + this.skill] ?? 10;
@@ -625,7 +655,7 @@ export class KennedyRadar {
       const mid = (this.rngByte() * 10) >> 8;
       if (gate < 9) this.gateBusy[gate] = remaining - 48;
       return {
-        gate, sv68, sv76, airline, mid,
+        gate, sv68, sv76, airline, mid, b3: pg[0x15D + r] ?? 0,
         gateX: (pg[PG_GATE_X + gate] ?? 0) * 2,
         gateY: pg[PG_GATE_Y + gate] ?? 0,
         origIdx: pg[0x74 + gate] ?? 0,
@@ -635,7 +665,7 @@ export class KennedyRadar {
     // Unreachable with the shipped tables (the LCG cycles gates
     // within 256 draws); safe parked-departure fallback.
     return {
-      gate: 10, sv68: 0, sv76: 1, airline: 0, mid: 0,
+      gate: 10, sv68: 0, sv76: 1, airline: 0, mid: 0, b3: pg[0x78 + 10] ?? 0,
       gateX: (pg[PG_GATE_X + 10] ?? 0) * 2, gateY: pg[PG_GATE_Y + 10] ?? 0,
       origIdx: pg[0x74 + 10] ?? 0, destIdx: pg[0x74] ?? 0,
     };
@@ -689,7 +719,8 @@ export class KennedyRadar {
     // the corridor's airport end snaps onto the runway strip
     // centre (stored routes terminate at the label anchor point,
     // ~17 px off the strip)
-    route[destIsAirport ? route.length - 1 : 0] = [this.airport.airport.x, this.airport.airport.y];
+    const routeField = destIsAirport ? null : this.fieldInfo(act.gate);
+    route[destIsAirport ? route.length - 1 : 0] = routeField ? [routeField.x, routeField.y] : [this.airport.airport.x, this.airport.airport.y];
     if (destIsAirport) {
       // enter at the drawn table-gate point itself (SVAR$60/$62),
       // clamped inside the scope for out-of-range table entries
@@ -774,14 +805,19 @@ export class KennedyRadar {
       // the bar height was a port invention (user report).
       startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(0, Math.min(199, route[0][1]))];
     } else {
-      // departures begin the takeoff roll at the runway threshold
-      // and ALWAYS roll in the field's one-way direction (RWY_HD),
-      // spawning inside the upwind strip end (opposite the roll)
-      const fx = apG.x, fy = apG.y; // field ground point (strip centre)
-      // traced ATL parked records sit 12 px east of strip centre
-      // (144 vs centre 132) at the westbound threshold
-      const off = Math.max(6, (STRIP_HALF[this.airport.code] ?? 20) - 8);
-      rollHd = RWY_HD(this.airport.code);
+      // departures begin the takeoff roll at THEIR field's runway
+      // threshold (gate10 home or gate11 second strip) and roll
+      // along the draw's own b3, spawning inside the upwind strip
+      // end (opposite the roll)
+      // Parked record at its field threshold: roll heading =
+      // ((6-b3)%8)*45 from the draw b3 ($96FD[r] -> SV$66, the
+      // record's own ground-step direction $434C) - equal to the
+      // field touchdown byte on every shipped draw.  ATL traced:
+      // records 12 px east of strip centre (144 vs 132).
+      const fld = this.fieldInfo(act.gate) ?? { x: apG.x, y: apG.y, hd: 0, half: STRIP_HALF[this.airport.code] ?? 20 };
+      const fx = fld.x, fy = fld.y; // field ground point (strip centre)
+      const off = Math.max(6, fld.half - 8);
+      rollHd = (((6 - act.b3) % 8) + 8) % 8 * 45;
       const rrad = rollHd * Math.PI / 180;
       // Parked departures STACK at the one traced threshold point
       // (e.g. ATL records all at (144,124)): the ground stack.  A
@@ -852,9 +888,9 @@ export class KennedyRadar {
       id: this.nextId++, slot, letterIdx: csSlot, callsign: cs,
       // ORIG/DEST are the gate label printed on THIS board and this
       // airport — inbound: gate -> airport; outbound: airport -> gate
-      orig: destIsAirport ? gate.label : this.airport.code,
-      dest: act.sv68 === 10 ? this.airport.code : (destGate?.label ?? gate.label),
-      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, dwell: act.sv68 === 10 ? 60 : 240, csAir: act.airline, csMid: act.mid, holdSign: 0, x, y, hd: hdInit,
+      orig: destIsAirport ? gate.label : (act.gate === 11 ? (FIELD11_LABEL[this.airport.code] ?? this.airport.code) : this.airport.code),
+      dest: act.sv68 === 10 ? this.airport.code : act.sv68 === 11 ? (FIELD11_LABEL[this.airport.code] ?? (destGate?.label ?? gate.label)) : (destGate?.label ?? gate.label),
+      destIsAirport, origIdx: act.origIdx, destIdx: act.destIdx, gateTbl: act.gate, sv68: act.sv68, landGate: 0, dwell: act.sv68 === 10 ? 60 : 240, csAir: act.airline, csMid: act.mid, holdSign: 0, x, y, hd: hdInit,
       alt: spawnAlt,
       // parked departures await clearance (cmdAlt stays null until
       // the player/demo orders a climb — then the TAKEOFF roll runs)
@@ -1231,7 +1267,6 @@ export class KennedyRadar {
   // visit (2 in normal serve; 1 per tick in the turbo/
   // direct-tick path, preserving legacy stepT rates).
   private serveStep(a: Aircraft, csDelta: number): void {
-    const ap = this.airport.airport;
       const dwelling = a.stage > 0;
       // Legacy ROUTE pursuit: nothing sets mode ROUTE anymore
       // (hold is a continuous turn at the command point — see
@@ -1314,23 +1349,34 @@ export class KennedyRadar {
       // There is no LANDING capture state in W — these tests are
       // the whole landing logic; anywhere else at ground level the
       // record simply flies on (W falls through to $37E9).
-      const rwyHd = RWY_HD(this.airport.code);
-      const dirDiff = Math.abs(((a.hd - rwyHd + 540) % 360) - 180);
-      const rr = rwyHd * Math.PI / 180;
-      const alongC = ((a.x + 12) - ap.x) * Math.sin(rr) + (a.y - ap.y) * (-Math.cos(rr));
-      const latC = ((a.x + 12) - ap.x) * Math.cos(rr) + (a.y - ap.y) * Math.sin(rr);
-      const onStrip = a.destIsAirport &&
-        Math.abs(alongC) <= (STRIP_HALF[this.airport.code] ?? 20) &&
-        Math.abs(latC) <= 4 && dirDiff < 23;
+      // W $36E8/$4424/$9618: at alt 0 the serve matches the record
+      // position to a gate-table point (SV$5C) and requires
+      // b3 == $9618[SV$5C] - the touched field's one-way byte.
+      // Fields on this board: gate 10 (home) and gate 11 (second
+      // strip on FTW/DCA/NYC).  Port analog: alt 0 inside the
+      // field strip rectangle (half-length, |lat| <= 4 px) aligned
+      // <23 deg with the field heading; CP iff SV68 == matched
+      // gate, else EL (W $3735).
       let touchedDown = false;
-      if (a.alt <= 0 && (a.state === 'INBOUND' || a.state === 'OUTBOUND') && onStrip) {
-        // touchdown: roll out down the strip, then taxi clear
-        // (completion CP/EL credited at taxi-off, creditLanding).
-        // No radio text: \u201cLANDING!\u201d is not a T.PRG fragment
-        // (port-invented, removed).
-        a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false;
-        touchedDown = true;
-        this.onEvent?.('land');
+      if (a.alt <= 0 && (a.state === 'INBOUND' || a.state === 'OUTBOUND') && a.destIsAirport) {
+        for (const fg of [10, 11]) {
+          const fld = this.fieldInfo(fg);
+          if (!fld) continue;
+          const dirDiff = Math.abs(((a.hd - fld.hd + 540) % 360) - 180);
+          if (dirDiff >= 23) continue;
+          const rr = fld.hd * Math.PI / 180;
+          const alongC = ((a.x + 12) - fld.x) * Math.sin(rr) + (a.y - fld.y) * (-Math.cos(rr));
+          const latC = ((a.x + 12) - fld.x) * Math.cos(rr) + (a.y - fld.y) * Math.sin(rr);
+          if (Math.abs(alongC) <= fld.half && Math.abs(latC) <= 4) {
+            // touchdown: roll out down the strip, then taxi clear
+            // (completion CP/EL credited at taxi-off, creditLanding).
+            a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false;
+            a.landGate = fg;
+            touchedDown = true;
+            this.onEvent?.('land');
+            break;
+          }
+        }
       }
       if (touchedDown) {
         // converted to a ground record this tick (W $3749/$3781): no movement
@@ -1365,15 +1411,18 @@ export class KennedyRadar {
             // stepping along its touchdown heading from the
             // touchdown point — heading orders cannot bend the taxi,
             // and there is no teleport to an airport/tower cell.
-            // Departures roll along the runway heading from the
-            // threshold spawn; landed records keep their own heading.
-            const groundHd = a.state === 'ROLLOUT' ? a.hd : rwyHd;
+            // Every ground record steps along its own b3: a
+            // departure's b3 is the draw heading (== its field
+            // byte $9618[gate] on every shipped draw); a landed
+            // record keeps its touchdown b3.
+            const gfld = this.fieldInfo(a.state === 'TAKEOFF' ? a.gateTbl : (a.landGate || 10)) ?? this.fieldInfo(10)!;
+            const groundHd = a.hd;
             const h45g = (((Math.round(groundHd / 45)) % 8) + 8) % 8;
             const b3g = (((6 - h45g) % 8) + 8) % 8;
             a.x += U8[b3g][0] * 2;
             a.y += U8[b3g][1];
-            const dirX = Math.sin(rwyHd * Math.PI / 180), dirY = -Math.cos(rwyHd * Math.PI / 180);
-            const alongRoll = ((a.x + 12) - ap.x) * dirX + (a.y - ap.y) * dirY;
+            const dirX = Math.sin(gfld.hd * Math.PI / 180), dirY = -Math.cos(gfld.hd * Math.PI / 180);
+            const alongRoll = ((a.x + 12) - gfld.x) * dirX + (a.y - gfld.y) * dirY;
             if (a.state === 'TAKEOFF') {
               // rotate near the far strip end (board-measured strip
               // half-length), lifting off at 125 ft STRAIGHT along
@@ -1383,10 +1432,10 @@ export class KennedyRadar {
               // its destination the instant it lifts off, then
               // flies straight).  A heading ordered on the ground
               // engages only now, via the airborne turn law.
-              const stripEnd = (STRIP_HALF[this.airport.code] ?? 20) - 6;
+              const stripEnd = gfld.half - 6;
               if (alongRoll >= stripEnd) {
                 a.state = 'OUTBOUND'; a.alt = 125;
-                a.hd = rwyHd;
+                a.hd = gfld.hd;
                 a.turnAcc = 0;
               }
             } else if (a.state === 'ROLLOUT') {
@@ -1396,7 +1445,7 @@ export class KennedyRadar {
               // rollT>=10 -> hd+90 TAXI leg turned aircraft north
               // mid-runway (user: "flies up after landing") — gone.
               // Completion credit at roll-out end, as before.
-              if (alongRoll >= (STRIP_HALF[this.airport.code] ?? 20) || a.rollT >= 48) {
+              if (alongRoll >= gfld.half || a.rollT >= 48) {
                 a.state = 'DONE'; this.creditLanding(a);
               }
             } else if (a.state === 'TAXI' || a.state === 'TAXI_OUT') {
@@ -2143,7 +2192,7 @@ export class KennedyRadar {
   private creditLanding(a: Aircraft): void {
     this.stats.landings++;
     this.onBlip?.('event'); // W $448A blip at the touchdown verdict ($3799)
-    if (a.sv68 === 10) this.stats.completions++;
+    if (a.sv68 === (a.landGate || 10)) this.stats.completions++; // W $3735: SV68 vs matched gate SV$5C
     else this.stats.emergLandings++;
   }
   landSelected(): void {

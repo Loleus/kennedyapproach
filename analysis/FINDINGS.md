@@ -2243,3 +2243,53 @@ arrival flow.  Fixed to 0 (north).  Other pages: byte82=0 and
 GRD b3=0 (westbound 270), matching the port.  Verified by
 check_den_rwy (departure rolls north, liftoff hd=0; northbound
 final from the south completes with landing credit).
+
+## All-airports runway-direction audit (2026-12-28, ATL incl.)
+
+DEN method applied to every field, from org_prg A-E.PRG pages
+(load $95A0, verified byte-identical to airportData.ts) and the
+generator tables ($96C1 gate / $96DF sv68 / $96FD b3 indexed by
+r=(rng*D)>>8, D per skill at page+0x11B+s; touchdown compare
+$9618[gate] at page+0x78+gate, ate $370F):
+
+- ATL (page1): TD[10]=0 (W). Every GRD draw (gate10 only) b3=0.
+  Port home hd270 was correct.
+- FTW (page2): TD[10]=0 (W), TD[11]=4 (E). GRD gate10 b3=0;
+  GRD gate11 (r5,r12) b3=4.
+- DEN (page3): TD[10]=6 (N). Every GRD (gate10) b3=6. Fixed in
+  3bd7159 (port had invented 180).
+- DCA (page4): TD[10]=0 (W), TD[11]=6 (N). GRD gate10 b3=0;
+  gate11 b3=6.
+- NYC (page5): TD[10]=0 (W), TD[11]=5 (NE). GRD gate10 b3=0;
+  gate11 b3=5.
+
+So the GENERATOR never draws a departure backwards: for every
+GRD entry on every page, b3 ($96FD[r]) == $9618[its gate].
+Gate11 is a second drawn strip on the FTW/DCA/NYC boards
+(gate-table point + strip glyphs + printed label): FTW DAL
+(244,84) horiz 3 cells, DCA WSH (228,140) vert 2 cells, NYC LGA
+(148,84) diag-NE 3 cells (labels decoded from board glyphs,
+screen code = letter: DAL 4,1,12 / LGA 12,7,1 / WSH 23,19,8,
+matching $9614[11] first letters 4/12/23).  ATL/DEN gate11
+coords are (0,0) - single field.
+
+Port bug fixed: gate11 GRD departures were spawned at the HOME
+threshold rolling RWY_HD(home)=270 - i.e. west at Ft Worth-home
+instead of east at DAL, west instead of north at WSH, west
+instead of NE at LGA.  RWY_HD constant deleted; literal law now:
+drawActivation returns b3; spawn rolls along ((6-b3)%8)*45 from
+its own field threshold (fieldInfo(gate): point/half from the
+gate table + board glyph runs, heading from $9618[gate]);
+ground step uses own hd for every ground state ($434C);
+touchdown verdict checks BOTH fields (matched gate stored in
+landGate = SV$5C analog) and credit is CP iff SV68 == matched
+gate else EL (W $3735).  Orig/dest labels for gate11/sv68=11
+use DAL/WSH/LGA.
+
+Verified: check_allfields ALLFIELDS-OK (field bytes all codes;
+home departures roll/liftoff incl. ATL west + DEN north; gate11
+departures spawn at DAL/WSH/LGA rolling E/N/NE with liftoff hd
+90/0/45; NYC sv68=11 NE final lands gate11 = CP; DCA sv68=10
+landing at WSH = EL; ATL west final CP).  Suite re-run green:
+manual_land, finals, hold_circle, hold_mouse, hold2, delay,
+exit, star2, altbar, den_rwy.  TSC 0, build OK.
