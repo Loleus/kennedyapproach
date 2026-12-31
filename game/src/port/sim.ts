@@ -86,16 +86,19 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 // (probe_clock9/12/13), NOT demo-derived:
 //  - one serve sweep takes 16690 cycles with <=3 airborne,
 //    24590 @6, 46875 @10 (sweepCycles fit below);
-//  - 1 clock-s = ~21 sweeps (movement steps measured at
-//    40-44 sweeps per step; a step is 2 clock-s);
+//  - 1 clock-s = ~15 gate-passing passes (movement steps
+//    measured at ~44 passes / ~29.5 gate-passes per step;
+//    a step is 2 clock-s);
 //  - serve passes are gated by the $8121 speech throttle
 //    (W $30F0: serve iff 2*slot >= $8121; $8121 reloads per
 //    speech dispatch at $4695, decays 1 per CIA IRQ).
-// Clock-s counts sweeps regardless of the gate; movement
-// steps happen on gate-passing visits.  Turbo skips the gate.
+// Clock-s and movement both advance only on gate-passing
+// passes (user-validated: raw sweep counting let the clock
+// race at 3/s while speech froze the aircraft still).
+// Turbo skips the gate.
 const SWEEP_CYCLES_BASE = 16690;
 const IRQ_S = 34090 / 985248;
-const SWEEPS_PER_TICK = 21;
+const GATE_PASSES_PER_TICK = 15;
 const sweepCycles = (n: number): number => {
   const x = Math.max(0, n - 3);
   return SWEEP_CYCLES_BASE + 1376 * x + 419 * x * x;
@@ -379,7 +382,7 @@ export class KennedyRadar {
   thrAcc = 0;
   oppAcc = 0;
   slotCursor = 0;
-  sweeps = 0; // sweep-pass counter; clock-s every SWEEPS_PER_TICK
+  tickOpp = 0; // gate-passing passes toward the next clock-s
   stepAcc = new Map<number, number>(); // per-aircraft sweeps since last movement step
   stepsTaken = 0; // movement-step counter (test visible)
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
@@ -1053,21 +1056,26 @@ export class KennedyRadar {
       this.oppAcc -= sweepS;
       const slot = this.slotCursor;
       this.slotCursor = (this.slotCursor + 1) % 26;
-      this.sweeps++;
-      if (this.sweeps % SWEEPS_PER_TICK === 0) {
-        this.clockStep();
-        this.checkConflicts();
-        if (++guard >= 8) { this.oppAcc = 0; this.sweeps %= SWEEPS_PER_TICK; break; }
-      }
+      const pass = 2 * slot >= this.throttle;
       const a = this.aircraft.find((x) => x.slot === slot);
       if (a && a.state !== 'DONE' && a.stage === 0) {
         const acc = (this.stepAcc.get(a.id) ?? 0) + 1;
-        if (2 * slot >= this.throttle && acc >= 2 * SWEEPS_PER_TICK) {
-          this.stepAcc.set(a.id, acc - 2 * SWEEPS_PER_TICK);
+        // movement step due after 42 slot-passes (2 clock-s)
+        if (pass && acc >= 42) {
+          this.stepAcc.set(a.id, acc - 42);
           this.serveStep(a, 2);
           this.stepsTaken++;
         } else {
           this.stepAcc.set(a.id, acc);
+        }
+      }
+      if (pass) {
+        this.tickOpp++;
+        if (this.tickOpp >= GATE_PASSES_PER_TICK) {
+          this.tickOpp = 0;
+          this.clockStep();
+          this.checkConflicts();
+          if (++guard >= 8) { this.oppAcc = 0; break; }
         }
       }
     }

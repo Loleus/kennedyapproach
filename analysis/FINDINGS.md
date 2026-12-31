@@ -1838,3 +1838,24 @@ N=1/3/6/10, parked fillers):
   at clockStep in normal serve (original: inside visits);
   21-sweeps and sweepCycles fit carry probe error bars.
 - Sounds untouched.
+
+## Pace stage 3 (correction): clock counts gate-passes, not sweeps
+
+User report after stage 2: clock races (~3 ticks/s) while
+aircraft stand still; evaluation pay identical every shift.
+Root: stage-2 counted clock-s from raw sweeps (the 21-sweeps
+fit was taken at the single natural probe point, where
+sweeps/gate-passes/visits are indistinguishable).  Under
+player speech the gate shut movement but the clock kept
+racing, freezing stats (delay/conflict/credits never
+advanced -> identical pay regardless of play).  The user's
+evidence (original clock slow under speech) selects
+gate-passes.
+Fix: clock-s = 15 gate-passing passes (probe fit: ~29.5
+gate-passes per movement step = 2 clock-s @3 airborne);
+movement visits unchanged (42 slot-pass accumulator).
+Turbo unchanged.  check_pace: clock 228 vs 6 (speech),
+steps 13 vs 0.  Suite green, TSC+vite PASS.
+Pay formula untouched (check_player_stats green); flat-pay
+symptom traced to frozen stats under stage 2.  Sounds
+untouched.
