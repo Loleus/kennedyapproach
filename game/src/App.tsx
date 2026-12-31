@@ -1120,7 +1120,7 @@ export default function App() {
             <button type="button" className="chip" onClick={click(() => endShiftRef.current())} title={T('Zakończ zmianę')} aria-label={T('Zakończ zmianę')}>{'■'}</button>
           </>
         )}
-        <button type="button" className="chip ka-fs" onClick={click(toggleFullscreen)} title={isFs ? T('Zwykły ekran') : T('Pełny ekran')} aria-label={isFs ? T('Zwykły ekran') : T('Pełny ekran')}>{isFs ? '⧢' : '⛶'}</button>
+        <button type="button" className="chip ka-fs" onClick={click(toggleFullscreen)} title={isFs ? T('Zwykły ekran') : T('Pełny ekran')} aria-label={isFs ? T('Zwykły ekran') : T('Pełny ekran')}>{isFs ? '⤢' : '⛶'}</button>
       </div>
       </div>
     </div>
