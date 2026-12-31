@@ -360,22 +360,41 @@ body { margin: 0; }
 }
 .ka-stats b { color: #ffd297; font-weight: 800; }
 
-/* ---------- radar corner controls: small overlay buttons, NO bar ---------- */
-.ka-footer {
-  position: absolute;
-  top: 6px;
-  right: 6px;
+/* ---------- corner transport cluster (locomotion .gtRight chips + fsCorner):
+   FIXED top-right of the viewport, always visible; fullscreen chip is
+   the rightmost (first from the right). No bar — only the chips. ---------- */
+.ka-corner {
+  position: fixed;
+  top: 10px;
+  right: 10px;
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  color: #ffd297;
-  user-select: none;
-  -webkit-user-select: none;
-  z-index: 20;
+  z-index: 1100;
+  pointer-events: none; /* the cluster itself never blocks the screen */
 }
-.ka-footer .wbtn { font-size: 11px; letter-spacing: 0.04em; padding: 2px 6px; line-height: 1.15; }
-.ka-state { display: flex; align-items: center; gap: 6px; }
+.ka-corner .chip {
+  pointer-events: auto;
+  background: var(--panel);
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid #c65a11;
+  border-radius: 6px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: -1px 2px 2px rgba(0, 0, 0, 0.66);
+}
+.ka-corner .chip:hover { background-color: rgba(231, 144, 65, 0.85); }
+.ka-corner .chip:disabled { opacity: 0.45; cursor: default; }
+.ka-corner-state { font-size: 11px; color: #ffd297; user-select: none; -webkit-user-select: none; }
 
 /* language switcher — loco 04-menu.css (verbatim rules) */
 .languageSwitcher {

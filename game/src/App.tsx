@@ -413,6 +413,15 @@ export default function App() {
   }, [enterMenu]);
   exitDemoRef.current = exitDemo;
 
+  const togglePause = useCallback(() => {
+    const r = radarRef.current;
+    if (r) { r.paused = !r.paused; pollHud(); }
+  }, [pollHud]);
+  const restartShift = useCallback(() => {
+    const m = shiftMetaRef.current;
+    startShift(m.airportIdx, { replaySkill: m.skill });
+  }, [startShift]);
+
   const endShift = useCallback(() => {
     const r = radarRef.current;
     if (!r) return;
@@ -1091,28 +1100,27 @@ export default function App() {
             </div>
           </div>
         )}
-      <div className="ka-footer">
-        <span>
-          {phase === 'radar' && hud?.paused && T('PAUZA')}
-          {phase === 'radar' && hud?.turbo && ` ${T('Turbo')}`}
-          {phase === 'radar' && isReplayRef.current && ` ${T('Powtórka')}`}
-        </span>
-        <span className="ka-state">
-          {phase === 'radar' && hud?.demo && (
-            <button type="button" className="wbtn" onClick={click(exitDemo)}>{T('Wyjście z demo')}</button>
-          )}
-          {phase === 'radar' && hud && !hud.demo && (
-            <>
-              <button type="button" className="wbtn"
-                onClick={click(() => { const r = radarRef.current; if (r) { r.paused = !r.paused; pollHud(); } })}>
-                {hud?.paused ? T('Wznów') : T('Pauza')}
-              </button>
-              <button type="button" className="wbtn" onClick={click(() => endShiftRef.current())}>
-                {T('Zakończ zmianę')}
-              </button>
-            </>
-          )}
-        </span>
+      <div className="ka-corner">
+        {phase === 'radar' && (hud?.turbo || isReplayRef.current) && (
+          <span className="ka-corner-state">
+            {hud?.turbo ? T('Turbo') : ''}
+            {hud?.turbo && isReplayRef.current ? ' ' : ''}
+            {isReplayRef.current ? T('Powtórka') : ''}
+          </span>
+        )}
+        {phase === 'radar' && hud?.demo && (
+          <button type="button" className="chip" onClick={click(exitDemo)} title={T('Wyjście z demo')} aria-label={T('Wyjście z demo')}>{'■'}</button>
+        )}
+        {phase === 'radar' && hud && !hud.demo && (
+          <>
+            {!isReplayRef.current && (
+              <button type="button" className="chip" disabled={hud.paused} onClick={click(restartShift)} title={T('Restart zmiany')} aria-label={T('Restart zmiany')}>{'↻'}</button>
+            )}
+            <button type="button" className="chip" onClick={click(togglePause)} title={hud.paused ? T('Wznów') : T('Pauza')} aria-label={hud.paused ? T('Wznów') : T('Pauza')}>{hud.paused ? '▶' : '⏸'}</button>
+            <button type="button" className="chip" onClick={click(() => endShiftRef.current())} title={T('Zakończ zmianę')} aria-label={T('Zakończ zmianę')}>{'■'}</button>
+          </>
+        )}
+        <button type="button" className="chip ka-fs" onClick={click(toggleFullscreen)} title={isFs ? T('Zwykły ekran') : T('Pełny ekran')} aria-label={isFs ? T('Zwykły ekran') : T('Pełny ekran')}>{isFs ? '⧢' : '⛶'}</button>
       </div>
       </div>
     </div>
