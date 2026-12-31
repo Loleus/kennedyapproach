@@ -272,13 +272,11 @@
 .ka-career span { flex: 1; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--panel); }
 .ka-logo {
   display: block;
-  /* PNG cropped to the glyph bbox (303x55): this box IS the wordmark.
-     96.81% width keeps the glyphs at their previous display size. */
-  width: 96.81%;
-  margin: 0 auto;
+  width: 100%;
   height: auto;
   image-rendering: pixelated;
-  /* solid full background exactly behind the wordmark */
+  /* solid full background directly behind the logo image, hugging
+     its box exactly (the PNG glyphs are on transparency) */
   background: rgb(16, 87, 70);
 }
 /* START: the largest control in the menu (46px/18px) — bigger than
