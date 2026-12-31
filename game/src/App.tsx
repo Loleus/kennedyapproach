@@ -342,6 +342,7 @@ export default function App() {
     const seedByte = opts?.seedByte ?? (demo || opts?.replayEvents ? undefined
       : (window.crypto?.getRandomValues(new Uint8Array(1))?.[0] ?? Math.floor(Math.random() * 256)));
     const r = new KennedyRadar(RADARS[idx], sk, demo, seedByte);
+    console.log(`[KA] shift seed $FB=${r.seedByte} demo=${demo} skill=${sk}`);
     r.onEvent = (e) => {
       if (e === 'land') sid.land();
       else if (e === 'crash') sid.crash();
