@@ -2198,3 +2198,32 @@ rewritten to the W law:
    converges to commanded altitude +-2/step (probe_bar5 climb:
    digits 0->1 at b2=16 -> 2 at b2=32). Fuel is dwell b9 ->
    voice $41F3 only; the bar digit is never fuel.
+
+## HOLD (kołowanie) = continuous turn at the command point (2026-12-28)
+
+User report conflated topics on my side: "kołowanie" is the
+airborne HOLD circle, NOT ground taxi on the strip (established
+earlier at the $31C2/$324B latch).  Static W law: sustained
+sideways stick deflection accumulates SV$18; at |8| the sign
+latches SV$1E ($325D-$3276) and the order transmits at once
+(builder $2C0D, "HOLD R./L. AT VOR," frag 13+SV$1E + phrases
+22/25).  Engagement stores b3 to SV$14 ($32D3-$32E7).  Circling
+itself is the ordinary turn law ($3545, drain b8 by sign at grid
+dots) with the desired heading kept one step ahead in the
+latched direction — the aircraft turns 45° per dot continuously
+AROUND ITS CURRENT POSITION (the command point).  There is no
+steering toward the airport/VOR chart point anywhere in the
+hold path ("AT VOR" is radio phrase text), and no oval route.
+
+Port bug: enterHold built an invented oval (30x18 px) around the
+airport centre and pursued its points — an aircraft commanded
+far from the field flew straight at the nearest oval point and
+never circled (user: "kołowanie nie działa, samolot leci prosto").
+Fix: enterHold sets holding + latched sign only (MANUAL); the
+airborne turn step rotates hd by 45°*sign at every grid phase
+dot while holding.  Verified: check_hold_circle (rotation
+1710°/600 ticks, closed loop distToFix range 40px at the command
+point ~122px from the fix), check_hold_mouse, check_hold2,
+check_manual_land all pass.  Heading orders still cancel the
+hold (holding=false in order paths); release resumes straight
+flight on the current heading.

@@ -1230,8 +1230,9 @@ export class KennedyRadar {
   private serveStep(a: Aircraft, csDelta: number): void {
     const ap = this.airport.airport;
       const dwelling = a.stage > 0;
-      // ROUTE here is only the holding oval (enterHold): pursuit of
-      // oval points below.  Normal flight is MANUAL straight-line
+      // Legacy ROUTE pursuit: nothing sets mode ROUTE anymore
+      // (hold is a continuous turn at the command point — see
+      // enterHold).  Normal flight is MANUAL straight-line
       // steering by heading byte — the engine has no corridor
       // following (the demo-film autopilot stand-in is deleted).
       if (!dwelling && a.mode === 'ROUTE') {
@@ -1436,7 +1437,19 @@ export class KennedyRadar {
         // steps since the last turn step; phase points on
         // misaligned tracks never occur, so the >=8 fallback (one
         // per dot travelled) keeps the turn progressing there.
-        if (target45 !== h45) {
+        if (a.holding) {
+          // continuous turn (hold): 45° in the latched direction at
+          // every grid dot, same phase law as heading turns below —
+          // the aircraft circles around the command point.
+          const b0i = Math.round((a.x + 12) / 2), b1i = Math.round(a.y);
+          const phaseNow = (b0i & 7) === 2 && (b1i & 7) === 4;
+          a.turnAcc += 1;
+          if (phaseNow || a.turnAcc >= 8) {
+            a.turnAcc = 0;
+            h45 = (h45 + (a.holdSign < 0 ? -1 : 1) + 8) % 8;
+            a.hd = h45 * 45;
+          }
+        } else if (target45 !== h45) {
           const b0i = Math.round((a.x + 12) / 2), b1i = Math.round(a.y);
           const phaseNow = (b0i & 7) === 2 && (b1i & 7) === 4;
           a.turnAcc += 1;
@@ -2167,37 +2180,23 @@ export class KennedyRadar {
     a.holding = false; a.mode = 'MANUAL'; a.routeDir = 1; a.landing = false;
     a.cmdHd = null; a.cmdAlt = null;
   }
-  // enter the holding oval (kołowanie) around the field fix; the
-  // corridor route is saved for resumeRoute()
+  // Enter the hold (kołowanie): W latches the stick sign
+  // (SV$1E at |SV$18|>=8, $325D-$3276) and the turn law then steps
+  // b3 by that sign at every grid dot ($3545 drains b8 by sign;
+  // the desired heading ahead keeps the delta armed) — the
+  // aircraft circles continuously AT THE COMMAND POINT.  No
+  // steering to the airport/VOR point ("AT VOR" is radio phrase
+  // text, frag 13+SV$1E) and no oval route: the port's oval around
+  // the field fix was invented — aircraft commanded far from the
+  // field just flew straight at the nearest oval point and never
+  // circled (user report).
   private enterHold(a: Aircraft): void {
-    a.holdSign = this.holdDir; // stick side at entry (+1 right / -1 left)
+    a.holdSign = this.holdDir !== 0 ? this.holdDir : 1; // stick sign at entry (+1 right / -1 left)
     if (!a.routeBeforeHold) a.routeBeforeHold = a.route.map(p => [p[0], p[1]] as [number, number]);
-    const ap = this.airport.airport;
-    const C: [number, number] = [ap.x, ap.y];
-    const oval: [number, number][] = [];
-    for (let k = 0; k <= 10; k++) {
-      const th = k * (Math.PI * 2 / 10);
-      oval.push([C[0] + 30 * Math.cos(th), C[1] + 18 * Math.sin(th)]);
-    }
-    a.mode = 'ROUTE'; a.route = oval; a.holding = true;
-    // Join the oval at the point nearest the aircraft, flown in
-    // whichever direction matches its arrival heading.  (Starting
-    // every holder at wp=1 on the east point made an aircraft that
-    // arrived from the east overshoot ~60 px west of the field
-    // before the carrot-following even engaged — the "flying as
-    // they want" chaos around the airport.)
-    const gx = a.x + 12, gy = a.y;
-    let best = 0, bd = Infinity;
-    for (let i = 0; i < oval.length; i++) {
-      const d = Math.hypot(oval[i][0] - gx, oval[i][1] - gy);
-      if (d < bd) { bd = d; best = i; }
-    }
-    const prev = oval[(best + oval.length - 1) % oval.length];
-    const next = oval[(best + 1) % oval.length];
-    const tx = next[0] - prev[0], ty = next[1] - prev[1];
-    const vx = Math.sin(a.hd * Math.PI / 180), vy = -Math.cos(a.hd * Math.PI / 180);
-    a.routeDir = tx * vx + ty * vy >= 0 ? 1 : -1;
-    a.wp = Math.max(1, Math.min(oval.length - 1, best));
+    a.mode = 'MANUAL';
+    a.holding = true;
+    a.cmdHd = null;
+    a.turnAcc = 0;
   }
   holdSelected(): void {
     this.record('hold', []);
