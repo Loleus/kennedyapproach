@@ -251,10 +251,10 @@
 .wgrid3 .wbtn { padding: 2px 4px; }
 
 /* main menu: level + airport dropdowns in one row */
-/* fixed-height stretch row (loco .playerProgressRow parity):
-   44px select windows per user feedback */
+/* fixed-height stretch row (loco .playerProgressRow parity);
+   38px select windows: bigger than plain buttons, below START */
 .ka-pickrow { gap: 10px; align-items: stretch; }
-.ka-pick .wsel { flex: 0 0 44px; height: 44px; }
+.ka-pick .wsel { flex: 0 0 38px; height: 38px; }
 .wselBtn:disabled { opacity: 0.55; cursor: default; }
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
@@ -275,9 +275,9 @@
   height: auto;
   image-rendering: pixelated;
 }
-/* START = ordinary menu button height (user: it must not dominate
-   the menu; same 34px as the ZASADY/GRAFIKA column buttons) */
-.ka-start { flex: 1; min-height: 34px; }
+/* START: the largest control in the menu (46px/18px) — bigger than
+   the selects and the plain buttons, but not half the card */
+.ka-start { flex: 1; min-height: 46px; font-size: 18px; }
 .ka-colmenu { margin-top: 2px; }
 .ka-colmenu .wbtn { width: 100%; min-height: 34px; }
 .ka-rules { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
@@ -303,7 +303,7 @@
   text-shadow: none;
 }
 .wselBtn span:first-child { text-overflow: ellipsis; white-space: nowrap; min-width: 0; overflow: hidden; }
-.menuSel .wselBtn { border-radius: 6px; height: 100%; padding: 0 10px; font-size: 14px; font-weight: 700; }
+.menuSel .wselBtn { border-radius: 6px; height: 100%; padding: 0 10px; font-size: 13px; font-weight: 700; }
 .wselBtn.open { border-color: #e79041; }
 .wlist {
   z-index: 50;
