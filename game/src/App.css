@@ -131,7 +131,7 @@
   scrollbar-color: #c65a11 #ffd297;
   scrollbar-width: thin;
   text-shadow: 1px 2px 2px #000;
-  background: rgb(35, 89, 79); /* solid: full, opaque card background (also under the logo) */
+  background: rgba(35, 89, 79, 0.78);
   border-radius: 23px;
   padding: 11px;
   box-shadow: -10px 9px 8px 2px rgba(0, 0, 0, 0.63);
@@ -259,10 +259,13 @@
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
 .wcard.drop-open { overflow-y: visible; }
-/* logo: NO sub-background of its own (user): the wordmark sits
-   directly on the card background at full card width. */
+/* logo: SOLID full background under the LOGO only (user) — an opaque
+   edge-to-edge band across the card top; the menu card below keeps
+   its own background. Top corners match the card radius. */
 .ka-logowrap {
   margin: -11px -11px 4px;
+  background: rgb(16, 87, 70);
+  border-radius: 23px 23px 0 0;
   padding: 16px 22px 12px;
   text-align: center;
 }
