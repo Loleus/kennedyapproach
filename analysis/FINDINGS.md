@@ -1859,3 +1859,32 @@ steps 13 vs 0.  Suite green, TSC+vite PASS.
 Pay formula untouched (check_player_stats green); flat-pay
 symptom traced to frozen stats under stage 2.  Sounds
 untouched.
+
+## Pace stage 4: $8121 reload law measured (per-dispatch constants)
+
+- Probe14 (12M steps natural serve, write-watch $8121):
+  $4695 dispatch NEVER executes unattended (player-input
+  paths only); $8121 writes are IRQ DEC ($837E) plus x17
+  constant 60 at $3BF1.  So the "reload 60" is a hardcoded
+  LDA #$3C at $3BEF (serve-internal block after the $3BDC
+  SV$0A test), NOT a phrase-duration dispatch.  Retracts
+  "reload = phrase duration at $4695" (6474ba3 entry) and
+  the site attribution in 5fbf077 (value 60 stands).
+- $4695 reload decode: LDA $8630,X = lo byte of the word the
+  caller pushed ($8863 imm) immediately before JSR $4695.
+  All 13 sites enumerated statically: push 1 ($2A25/$3A0D),
+  8 ($2A82/$2AD6/$2AFE/$2B48 -- phrase-8 stick paths),
+  25=$19 ($2B56, centre confirm, then JMP $2F67 readback),
+  120=$78 ($2C5E/$2DD8 -- contact builders), 3 ($3338/$4555),
+  4 ($39BF), 6 ($451A).  Turbo sites $26F9/$271B reload from
+  SV$40/word0 (gate skipped in turbo anyway).
+- Port: emitRadio(codes, reload) -- stickTick [8,254] -> 8,
+  readback -> 25, contact -> 120 (was flat 60 everywhere).
+  Effect: stick adjustment no longer freezes the fleet
+  (throttle oscillates ~8; slots >=4 keep passing, as in
+  the original $2B01 loop); contact freezes longer (120 =
+  4.15 s to zero, passes resume as it decays past 50).
+  The $3BF1 constant-60 site is not wired (role in serve
+  unpinned; port system events are pips, not speech).
+- check_pace: +3 reload asserts (8/25/120).  Suite green,
+  TSC+vite PASS.  Sounds untouched.

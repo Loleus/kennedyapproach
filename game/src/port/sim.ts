@@ -911,7 +911,7 @@ export class KennedyRadar {
     if ((a.cmdAlt ?? a.alt) === 0) codes.push(39);
     else codes.push([37, 33, 36][this.altSignOf(a) + 1], this.altKOf(a), 38);
     codes.push(44, 255, 130, 19, 255, 254);
-    this.emitRadio(codes);
+    this.emitRadio(codes, 25); // $2B51 pushes $19
   }
   // W $2C0D: contact exchange (FIRE with no deflection). Voice0
   // asks callsign + phrase 15 ("say heading and altitude"); voice1
@@ -930,7 +930,7 @@ export class KennedyRadar {
     if (land) codes.push(39);
     else codes.push([35, 33, 34][this.altSignOf(a) + 1], this.altKOf(a), 38);
     codes.push(255, 254);
-    this.emitRadio(codes);
+    this.emitRadio(codes, 120); // $2C59/$2DD3 push $78
     // row-4 text of the pilot answer (second $42E8 call overwrites)
     const hdgTxt = a.holding ? 'HOLDING AT VOR,'
       : `${['TURNING R.->', 'HEADING ', 'TURNING L.->'][ts + 1]}${String(h * 45).padStart(3, '0')},`;
@@ -983,10 +983,14 @@ export class KennedyRadar {
     this.recOff(() => this.select(vis[j]));
   }
 
-  private emitRadio(codes: number[]): void {
-    // $4695 dispatch reloads $8121 with the phrase duration;
-    // flat 60 (max phrase) is the flagged approximation.
-    this.throttle = 60;
+  private emitRadio(codes: number[], reload: number): void {
+    // $4695 dispatch reloads $8121 with the word the caller
+    // pushed ($8863 imm word, lo byte): stick-tick paths push
+    // 8 ($2A82/$2AD6/$2AFE/$2B48), readback centre $2B51 pushes
+    // 25 ($19) before JMP $2F67, contact $2C59/$2DD3 push $78
+    // (120).  Decays 1 per CIA IRQ (34.6 ms).  (The constant-60
+    // reload at $3BF1 is a serve-internal site, not wired.)
+    this.throttle = reload;
     this.onRadio?.(codes);
   }
   update(dt: number): void {
@@ -1046,8 +1050,9 @@ export class KennedyRadar {
     // Serve opportunities at sweep-pass cadence; slotCursor is
     // the SV$0A slot index (W $30F0/$333E).  A pass serves only
     // if 2*slot >= $8121 (W $30FB shortcut otherwise).  One
-    // clock-s = SWEEPS_PER_TICK sweeps, sweep length growing
-    // with the airborne count (player-mode measurements).
+    // clock-s = GATE_PASSES_PER_TICK gate-passing passes,
+    // sweep length growing with the airborne count
+    // (player-mode measurements).
     const airb = this.aircraft.reduce((n, a) => n + (a.alt > 0 ? 1 : 0), 0);
     const sweepS = sweepCycles(airb) / 985248;
     this.oppAcc += dt;
@@ -1907,7 +1912,7 @@ export class KennedyRadar {
     // never backlog into a looping fragment again).
     if (this.animT - this.lastTickT < 1.0) return;
     this.lastTickT = this.animT;
-    this.emitRadio([8, 254]);
+    this.emitRadio([8, 254], 8); // stick paths push 8
   }
   keyReleaseTransmit(): void {
     this.record('keyRel', []);
