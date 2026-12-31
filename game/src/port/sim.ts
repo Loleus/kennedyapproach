@@ -145,6 +145,8 @@ export interface Aircraft {
   takeoffCleared: boolean;   // departure roll starts only after a TRANSMITTED climb order (stick release / keys), never from live drag-aim alone
   stage: number;             // W $333E b10 countdown: burst 0; timed arrival 5..1 (letter, no icon), 0 = active
   stageT: number;            // clock-s accumulated toward the next b10 decrement (every 15)
+  sched: number;             // W b12 (SV$78): schedule countdown, 160 at creation; at 0 delay accrues per visit ($348D)
+  schedT: number;            // clock-s toward the next sched visit (2; 4 when byte11>=2)
   lastStepClock?: number;    // clockSec of last movement step (optional for test fixtures)
 }
 
@@ -448,7 +450,7 @@ export class KennedyRadar {
   // sec/60 mirrors for the HUD.
   stats = {
     landings: 0, crashes: 0, conflictMin: 0, delayMin: 0,
-    conflictSec: 0, delaySec: 0, badExits: 0, emergExits: 0,
+    conflictSec: 0, delaySec: 0, delayRaw: 0, badExits: 0, emergExits: 0,
     emergLandings: 0, completions: 0,
   };
   shiftEndSec: number; // clockSec at which the shift ends (clockSec + T%(skill)*600)
@@ -861,7 +863,7 @@ export class KennedyRadar {
       // no auto-corridor, no auto-hold.  The demo film's autopilot
       // steered by heading orders; that stand-in is deleted.
       mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0, takeoffCleared: false,
-      stage: timed && destIsAirport ? 5 : 0, stageT: 0,
+      stage: timed && destIsAirport ? 5 : 0, stageT: 0, sched: 160, schedT: 0,
       lastStepClock: this.clockSec, // movement step due 2 clock-s later
     });
     return true;
@@ -1485,10 +1487,28 @@ export class KennedyRadar {
         }
         a.state = 'DONE';
       }
-      // flight delays (V20 raw counter, FP=INT((V20+29)/30)): an
-      // inbound circling in the hold is being delayed, one raw
-      // second per engine tick it spends holding
-      if (a.destIsAirport && a.holding && a.state === 'INBOUND') this.stats.delaySec += csDelta * CLOCK_PER_TICK;
+      // Flight delays — W $348D-$34A4 law (SV$28 = BASIC V20,
+      // FP=INT((V20+29)/30) at l982): EVERY active record
+      // (stage 0: airborne b10=0 AND parked ground b10=$80 alike)
+      // decrements its schedule byte b12 (SV$78, 160 at creation,
+      // emulator probe_delay) once per serve visit; at b12==0 the
+      // raw delay counter increments once per visit until the
+      // flight completes. Parked departures waiting for release
+      // accrue too (user question — verified in W: parked records
+      // reach $348D, b12 counts down while parked). Visit cadence
+      // is the movement-step cadence (measured ~1 decrement per
+      // 2 clock-s); byte11>=2 records (LIGHT) pass the $3464
+      // (SV$0C&2) budget gate at half rate. The old holding-only
+      // accrual (inbound circling) is superseded — holding is just
+      // one way to still be active at b12==0.
+      if (a.state !== 'DONE' && a.stage === 0) {
+        a.schedT += csDelta;
+        const visitPeriod = TYPE_GRP[a.type] >= 2 ? 4 : 2;
+        while (a.schedT >= visitPeriod) {
+          a.schedT -= visitPeriod;
+          if (a.sched > 0) a.sched--; else this.stats.delayRaw++;
+        }
+      }
     a.lastStepClock = this.clockSec;
   }
 
@@ -1534,6 +1554,7 @@ export class KennedyRadar {
     if (conflict && !this.conflictNow) this.onEvent?.('conflict');
     this.conflictNow = conflict;
     this.stats.conflictMin = this.stats.conflictSec / 60;
+    this.stats.delaySec = this.stats.delayRaw * 2; // mirror: 1 raw unit per visit (~2 clock-s)
     this.stats.delayMin = this.stats.delaySec / 60;
     this.aircraft = this.aircraft.filter(a => a.state !== 'DONE');
     if (this.selectedId !== null && !this.aircraft.some(a => a.id === this.selectedId)) this.selectedId = null;

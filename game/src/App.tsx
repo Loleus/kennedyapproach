@@ -418,7 +418,7 @@ export default function App() {
     const st = r.stats;
     const c2 = Math.round(st.conflictSec);
     const cf = Math.floor((c2 + 29) / 30);
-    const fp = Math.floor((Math.round(st.delaySec) + 29) / 30);
+    const fp = Math.floor((st.delayRaw + 29) / 30); // l982: FP=INT((V20+29)/30), V20 = SV$28 raw counter
     const slMo = salaryMoOfRk(shiftMetaRef.current.rk);
     let mn = careerRef.current + slMo; // l600: MN=MN+SL/12 always
     // l600: not fired iff CR+EE+EX=0 AND CF<=1 AND FP<45

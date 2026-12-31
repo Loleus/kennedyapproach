@@ -2146,3 +2146,55 @@ amount). Two verified findings:
    FUEL: W bar has NO fuel digit (row3 = altitude; $41F3 fuel is
    voice-only "MINUTES FUEL"). Port dwell voice still unwired (open,
    serve-visit period unpinned — earlier entries).
+
+## 2026-12-28 (user report): delay law (V20) pinned + port fixed; charset G=6 is original data; post-takeoff ALT digit is altitude
+
+User questions answered from W/BASIC/emulator, port delay accrual
+rewritten to the W law:
+
+1. **Delay counter identity**: BASIC 6.PRG l7/l8 (VZ=2*V+SVAR $8660
+   word<->ZV), l981-982: V=20 -> FP=INT((ZV+29)/30). V20 cell =
+   SV$28 word @ $8688. Increment site (only one in W): $349A-$34A4
+   (load SV$28, $89E5 INC, store) reached from $348D when SV$78
+   (record b12) == 0; else $34AA decrements b12. Entry to $3464
+   via $3418/$3451/$345E after $33FB ((b10&$7F)==0: active airborne
+   b10=0 AND parked ground b10=$80 both pass; entry countdown
+   b10=1..5/$81..$85 skips). $3464 gate: b11<2 -> delay branch
+   every visit; b11>=2 -> only when (SV$0C&2)==0 (budget nibble,
+   half rate). b11 = icon group byte ((b11<<3)+b3 sprite index,
+   FINDINGS sprite section; port TYPE_GRP LIGHT=2/JET=1).
+2. **b12 creation = 160 for ALL kinds** (emulator probe_delay
+   first-seen: transit k255 b12=160, ground k0 b12=160). Static
+   branch reading ($40E2 push 80 / $40EF push $A0) superseded —
+   all observed records start 160. Decrement cadence measured:
+   b11=1 records ~1 per movement step (54 decrements/108 clock-s
+   over 60M steps), b11=2 at half (27). Parked records count down
+   while parked (slot3 b12 160->133 parked). V20 stayed 0 in 60M
+   steps (nobody reached 0 yet: 160 visits ~= 320 clock-s).
+   Transit crossing (~272 clock-s) normally completes before
+   expiry — by design.
+3. **Port fix**: old law (delaySec only while holding inbound,
+   sim.ts ex-1491) REPLACED: per-aircraft sched=160 at creation;
+   stage==0 records visit every 2 clock-s (LIGHT/byte11>=2: 4) ->
+   sched-- or stats.delayRaw++ (V20). App FP=int((delayRaw+29)/30)
+   (was delaySec-based). Scoring already included FP (BASIC l600
+   fired iff FP>=45; l620 bonus=max(0,100*(CP-FP+2*EL))) — but with
+   the old accrual FP stayed ~0, so delays effectively did not
+   count. check_delay covers creation/guard/rates/boundary/FP.
+4. **Density**: W boot initial set = 5 records (2 transit + 3
+   ground, probe_delay poll1); port seed0 = 5 (2 INBOUND + 3
+   TAKEOFF). Counts match; "full airport immediately" is W's own
+   initial timetable. Delay pressure starts only after ~320
+   clock-s (160 visits) per record.
+5. **Charset G vs 6**: glyphs $87 (G) and $B6 (6) are BYTE-
+   IDENTICAL in org_prg/X.PRG itself ([170,254,238,234,254,238,
+   238,254] both), in port board_data.json charset (0 diffs vs
+   X.PRG body[0:2048]), and in emulator bank RAM $5000 (0 diffs).
+   Layout charset[r*256+c] verified readable on A/B/E/0/5/9.
+   The original game genuinely draws G and 6 with one glyph —
+   port faithful, nothing to fix (redrawing would invent).
+6. **Post-takeoff ALT digit 0->up**: altitude, real. Liftoff sets
+   b2=2 (125 ft, traced departure record) -> digit '0'; b2 then
+   converges to commanded altitude +-2/step (probe_bar5 climb:
+   digits 0->1 at b2=16 -> 2 at b2=32). Fuel is dwell b9 ->
+   voice $41F3 only; the bar digit is never fuel.
