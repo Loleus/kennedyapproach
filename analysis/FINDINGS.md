@@ -2227,3 +2227,19 @@ point ~122px from the fix), check_hold_mouse, check_hold2,
 check_manual_land all pass.  Heading orders still cancel the
 hold (holding=false in order paths); release resumes straight
 flight on the current heading.
+
+## DEN runway heading = north (b3=6), not south (2026-12-28)
+
+User suspicion checked statically against the generator
+($3E9C draw r=(rng*D)>>8; b3 = $96FD[r] written at $3EDE for
+every spawn): on the DEN page (M=3) EVERY departure draw
+(gate>=9) carries b3=6 (N), and the touchdown compare byte
+(page+0x82, matched gate 10) is 6 — northbound finals and
+northbound departures, arrivals entering from the southern
+gates (g5 (82,196) b3=6, g6 NE, g4 NW...).  The generator does
+NOT draw DEN takeoffs backwards.  The port did: RWY_HD DEN was
+an inferred 180 (south) — departures rolled against the
+arrival flow.  Fixed to 0 (north).  Other pages: byte82=0 and
+GRD b3=0 (westbound 270), matching the port.  Verified by
+check_den_rwy (departure rolls north, liftoff hd=0; northbound
+final from the south completes with landing credit).

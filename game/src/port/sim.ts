@@ -328,9 +328,12 @@ const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20,
 //     on the NYC strip (altitude bytes 0->2->28, x 160->158->132).
 //   FTW/DCA: WEST (270) by analogy with the two traced
 //     horizontal fields (untraced).
-//   DEN: roll SOUTH (hd 180), approach from the north corridor
-//     band — no DEN dump exists, so this one is inferred.
-const RWY_HD = (code: string): number => code === 'DEN' ? 180 : 270;
+//   DEN: roll NORTH (hd 0): every DEN departure draw carries
+//     b3=6 ($96FD[r], generator $3EDE) and the touchdown compare
+//     byte (page+0x82 at matched gate 10) is 6 — northbound
+//     finals and departures alike.  (The old hd180 southbound
+//     inference rolled departures against the arrival flow.)
+const RWY_HD = (code: string): number => code === 'DEN' ? 0 : 270;
 // Commanded-arrow pattern rendered WHITE without touching board
 // colors: the dumped arrow data uses solid multicolor pairs 11,
 // which render the CELL color (purple 4 on the map, faithful to
