@@ -1960,3 +1960,29 @@ time, ~SWEEP_K too small.
   duty/pass counts stand; only the time unit was wrong).
   Turbo tick (5-IRQ latch cycles) unaffected.
   Sounds untouched.
+
+## User bugs: blitter teleport at west edge; CP count at exits
+
+- Blitter wrap threshold (user: planes leaving left reappear
+  right): port computed b0=round(x/2), missing the +6 in
+  x=(b0-6)*2, so the $9054 wrap case (b0-6)>=$A0 fired
+  already at icon-left x<12 -- planes still on screen
+  teleported to the east edge, and exiting planes slid
+  along it until x<-28.  Fix: b0=round(x/2)+6 (wrap iff
+  x<0 or x>=320, literal $90A3-$90B6) and wrap draw only
+  pre-entry (!entered): entering spawns keep the literal
+  far-edge intrusion; entered planes draw off their own
+  edge until the boundary verdict removes them.
+- Flights undercount (user: 7 counted of 12 = 7 departures
+  + 5 transits): W $3604 boundary-verdict tail INC SV$06
+  (CP) at $36D5 on EVERY boundary exit; port only credited
+  completions for sv68!=10 exits at alt>=1000 (low exits
+  went to emergExits uncredited).  Fix: completions++
+  unconditional at sector exit (EX/EE classification kept:
+  sv68==10 -> EX/EE, sv68!=10 low -> EE proxy).  Boundary
+  bands in original: b0<2 / b0>=154 / b1<44 / b1>=196
+  ($3594-$35E0, edge codes 1/5/3/7 into SV$00); dest-gate
+  coord match ($95F0/$9602 tables vs b0/b1) suppresses EX
+  -- port keeps its scheduled-dest classification (noted
+  approximation).  Suite green incl. PLAYER-STATS.
+  Sounds untouched.

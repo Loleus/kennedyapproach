@@ -1436,10 +1436,12 @@ export class KennedyRadar {
         if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT') {
           this.creditLanding(a);
         } else if (a.sv68 === 10) {
+          this.stats.completions++; // W $36D5: CP++ at every boundary-verdict tail
           if (a.alt <= 0) this.stats.emergExits++; else this.stats.badExits++;
           this.onBlip?.('event'); // W $448A exit verdict ($367A EX / $369C EE)
         } else {
-          if (a.alt < 1000) this.stats.emergExits++; else this.stats.completions++;
+          this.stats.completions++; // W $36D5: CP++ at every boundary-verdict tail
+          if (a.alt < 1000) this.stats.emergExits++; // EE proxy (SV$26 tail test)
           this.onBlip?.('event'); // W $448A exit verdict ($367A EX / $369C EE)
         }
         a.state = 'DONE';
@@ -1680,14 +1682,20 @@ export class KennedyRadar {
       // ((b0+2)*2, zB7+8) = (zB5+16, zB7+8), O.PRG pattern $5EFC+10*slot.
       const trim = trimOfAlt(a.alt);
       // K $9054: zB5 = 2*((b0-6)&$FF); the unsigned >=$A0 case
-      // (b0=round(x/2) < 6, west-edge spawns) wraps zB5 to the
-      // east edge AND shifts zB7 up 8 px ($90A3-$90B6).  The
-      // non-wrap base origin stays round(x/2)*2 (user-validated);
-      // only the wrap case takes the literal wrapped value.
-      const b0 = Math.round(a.x / 2);
+      // (b0<6 or b0>=166) wraps zB5 to the opposite edge AND
+      // shifts zB7 up 8 px ($90A3-$90B6).  Record b0 relates to
+      // the port icon-left x by x=(b0-6)*2, so b0=round(x/2)+6
+      // (the old b0=round(x/2) wrapped already at x<12 -- a
+      // plane still on screen teleported east: user bug).
+      // The wrap draw belongs to entry (west/east gate spawns
+      // intrude at the far edge); once entered, an exiting
+      // plane draws off its own edge and the boundary verdict
+      // ($35xx/$3604) removes it -- entered planes never wrap.
+      const b0 = Math.round(a.x / 2) + 6;
       const b0m6 = (b0 - 6) & 0xFF;
-      const zB5 = b0m6 >= 0xA0 ? ((b0m6 + 0xA0) & 0xFF) * 2 : Math.round(a.x / 2) * 2;
-      const zB7 = Math.round(a.y) - trim - 5 - (b0m6 >= 0xA0 ? 8 : 0);
+      const wrap = b0m6 >= 0xA0 && !a.entered;
+      const zB5 = wrap ? ((b0m6 + 0xA0) & 0xFF) * 2 : Math.round(a.x / 2) * 2;
+      const zB7 = Math.round(a.y) - trim - 5 - (wrap ? 8 : 0);
       // slot 0 is the engine's cursor record: no main icon blit ($90E4)
       // Command entry (FIRE held on this aircraft): the engine stamps
       // the ARROW glyph (M.PRG entries 24-31, ARROW_TABLE) instead of
