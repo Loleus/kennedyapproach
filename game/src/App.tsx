@@ -46,17 +46,10 @@ import './App.css';
 type Phase = 'menu' | 'radar' | 'eval';
 type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
-type Scale = 'fit' | '100' | '150' | '200';
-const SCALE_OPTIONS: { id: Scale; label: string }[] = [
-  { id: 'fit', label: 'Fit screen' },
-  { id: '100', label: '100% (960px)' },
-  { id: '150', label: '150% (1440px)' },
-  { id: '200', label: '200% (1920px)' },
-];
 
 interface Settings {
   muted: boolean; volume: number;
-  uiSounds: boolean; radioSounds: boolean; gameSounds: boolean; scale: Scale;
+  uiSounds: boolean; radioSounds: boolean; gameSounds: boolean;
   // CRT raster shader (Locomotion settings, same names/defaults)
   crtEnabled: boolean; crtAntialiasing: boolean; crtRasterWidth: number; crtIntensity: number;
   crtColorMode: CrtColorMode; crtPalette: CrtPalette;
@@ -66,7 +59,7 @@ interface Settings {
 const SETTINGS_KEY = 'kennedy-approach-settings';
 const DEFAULT_SETTINGS: Settings = {
   muted: false, volume: 1,
-  uiSounds: true, radioSounds: true, gameSounds: true, scale: 'fit',
+  uiSounds: true, radioSounds: true, gameSounds: true,
   crtEnabled: true, crtAntialiasing: false, crtRasterWidth: 1.4, crtIntensity: 0.75,
   crtColorMode: 'color', crtPalette: 'current',
   sidProfile: '6581-r2',
@@ -84,7 +77,6 @@ function loadSettings(): Settings {
       uiSounds: typeof j.uiSounds === 'boolean' ? j.uiSounds : DEFAULT_SETTINGS.uiSounds,
       radioSounds: typeof j.radioSounds === 'boolean' ? j.radioSounds : DEFAULT_SETTINGS.radioSounds,
       gameSounds: typeof j.gameSounds === 'boolean' ? j.gameSounds : DEFAULT_SETTINGS.gameSounds,
-      scale: SCALE_OPTIONS.some((o) => o.id === j.scale) ? (j.scale as Scale) : DEFAULT_SETTINGS.scale,
       crtEnabled: typeof j.crtEnabled === 'boolean' ? j.crtEnabled : DEFAULT_SETTINGS.crtEnabled,
       crtAntialiasing: typeof j.crtAntialiasing === 'boolean' ? j.crtAntialiasing : DEFAULT_SETTINGS.crtAntialiasing,
       crtRasterWidth: typeof j.crtRasterWidth === 'number' ? Math.max(0.5, Math.min(2.5, j.crtRasterWidth)) : DEFAULT_SETTINGS.crtRasterWidth,
@@ -255,7 +247,6 @@ export default function App() {
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
-  const [scaleOpen, setScaleOpen] = useState(false);
   const [menuDrop, setMenuDrop] = useState<'level' | 'airport' | null>(null);
   const [glOk, setGlOk] = useState(false);
   const [fbStyle, setFbStyle] = useState<{ backgroundImage: string; backgroundSize: string; backgroundPosition: string } | null>(null);
@@ -335,7 +326,7 @@ export default function App() {
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [settings.crtRasterWidth, settings.crtIntensity, settings.scale, phase]);
+  }, [settings.crtRasterWidth, settings.crtIntensity, phase]);
 
   // ---- flow (6.PRG career in one menu panel) ----
   const enterMenu = useCallback((mode: 'new' | 'continue' | 'keep') => {
@@ -356,7 +347,6 @@ export default function App() {
     const { m1, m2 } = offerRange(mode === 'new' ? 1 : rkRef.current);
     setOfferSel((v) => Math.max(m1, Math.min(m2, v)));
     setMenuView('main');
-    setScaleOpen(false);
     setPhase('menu');
   }, []);
 
@@ -813,7 +803,7 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app scale-${settings.scale}`} ref={appRef}>
+    <div className="app" ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className="ka-screenwrap">
         <canvas
@@ -1003,35 +993,11 @@ export default function App() {
             <div className="whead">
               <h1 style={{ flex: 1 }}>{T('GRAFIKA')}</h1>
               <div className="wheadBtns">
-                <button type="button" className="wbtn small" onClick={click(() => { setScaleOpen(false); setMenuView('main'); })}>{T('Wstecz')}</button>
+                <button type="button" className="wbtn small" onClick={click(() => { setMenuView('main'); })}>{T('Wstecz')}</button>
               </div>
             </div>
             <ToggleRow language={settings.language} label={T('Pełny ekran')} value={isFs}
               onChange={(v) => { if (v !== isFs) toggleFullscreen(); }} />
-            <div className="wrow" style={{ padding: '3px 0' }}>
-              <span className="ka-rowlabel">{T('Skala')}</span>
-              <div className="wsel">
-                <button type="button" className={`wselBtn ${scaleOpen ? 'open' : ''}`}
-                  onClick={click(() => setScaleOpen((o) => !o))}>
-                  <span>{settings.scale === 'fit' ? T('Dopasuj do ekranu') : SCALE_OPTIONS.find((o) => o.id === settings.scale)?.label}</span>
-                  <span aria-hidden="true">&#9660;</span>
-                </button>
-                {scaleOpen && (
-                  <div className="wlist">
-                    {SCALE_OPTIONS.map((o) => (
-                      <button
-                        key={o.id}
-                        type="button"
-                        className={`wopt ${settings.scale === o.id ? 'sel' : ''}`}
-                        onClick={click(() => { updateSettings({ scale: o.id }); setScaleOpen(false); })}
-                      >
-                        <span className="ka-name">{o.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
             <div className="wrow" role="group" aria-label="C64 PALETTE" style={{ marginTop: 8 }}>
               {CRT_PALETTE_OPTIONS.map((o) => (
                 <button
@@ -1125,8 +1091,6 @@ export default function App() {
             </div>
           </div>
         )}
-      </div>
-
       <div className="ka-footer">
         <span>
           {phase === 'radar' && hud?.paused && T('PAUZA')}
@@ -1149,6 +1113,7 @@ export default function App() {
             </>
           )}
         </span>
+      </div>
       </div>
     </div>
   );

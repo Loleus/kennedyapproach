@@ -1,3 +1,5 @@
+html, body, #root { height: 100%; }
+body { margin: 0; }
 /* Kennedy Approach — menu system copied from the real
    Locomotion PWA (Loleus/locomotionpwa, built CSS
    assets/index-Bifh2hv_.css), because Locomotion descends
@@ -56,7 +58,7 @@
   --accent: #c65a11;
   --good: #51cd18;
   --mono: 'Chelsea Market', Arial, sans-serif;
-  --screen-w: min(97vw, calc((100vh - 44px) * 1.6));
+  --screen-w: min(100vw, calc(100vh * 1.6)); /* viewport-fill: 100vh desktop/landscape, 100vw portrait (8/5) */
 
   position: relative;
   width: 100%;
@@ -71,9 +73,6 @@
   font-family: var(--mono);
   color: var(--panel);
 }
-.app.scale-100 { --screen-w: min(97vw, 960px); }
-.app.scale-150 { --screen-w: min(97vw, 1440px); }
-.app.scale-200 { --screen-w: min(97vw, 1920px); }
 .app:fullscreen { background: #000; }
 
 .ka-screenwrap {
@@ -361,19 +360,21 @@
 }
 .ka-stats b { color: #ffd297; font-weight: 800; }
 
-/* ---------- radar footer ---------- */
+/* ---------- radar corner controls: small overlay buttons, NO bar ---------- */
 .ka-footer {
-  width: var(--screen-w);
-  height: 24px;
+  position: absolute;
+  top: 6px;
+  right: 6px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 11px;
   color: #ffd297;
   user-select: none;
   -webkit-user-select: none;
+  z-index: 20;
 }
-.ka-footer .wbtn { font-size: 12.5px; letter-spacing: 0.05em; padding: 2px 6px; }
+.ka-footer .wbtn { font-size: 11px; letter-spacing: 0.04em; padding: 2px 6px; line-height: 1.15; }
 .ka-state { display: flex; align-items: center; gap: 6px; }
 
 /* language switcher — loco 04-menu.css (verbatim rules) */

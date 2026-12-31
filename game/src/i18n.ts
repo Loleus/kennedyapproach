@@ -59,8 +59,6 @@ const COPY: Record<string, readonly [string, string]> = {
   'Dźwięki alarmów': ['Dźwięki alarmów', 'Alarm sounds'],
   'Test dźwięków': ['Test dźwięków', 'Test sounds'],
   'Pełny ekran': ['Pełny ekran', 'Fullscreen'],
-  'Skala': ['Skala', 'Scale'],
-  'Dopasuj do ekranu': ['Dopasuj do ekranu', 'Fit screen'],
   'Wstecz': ['Wstecz', 'Back'],
   'Ocena': ['Ocena', 'Evaluation'],
   'Zostałeś zwolniony': ['Zostałeś zwolniony', "You've been fired"],
