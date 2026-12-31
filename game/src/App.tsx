@@ -225,9 +225,10 @@ export default function App() {
   const [rk, setRk] = useState(1);
   const rkRef = useRef(1);
   const careerRef = useRef(0);
-  const [, setCareerTotal] = useState(0);
+  const [careerTotal, setCareerTotal] = useState(0);
   const [skillDigit, setSkillDigit] = useState(1); // selected skill level (RK candidate)
   const careerActiveRef = useRef(false);           // a career is in progress (MN kept)
+  const [careerActive, setCareerActive] = useState(false); // UI mirror of careerActiveRef
   const [offerSel, setOfferSel] = useState(1);     // highlighted offer (1-based airport)
   const [hud, setHud] = useState<HudSnap | null>(null);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
@@ -319,14 +320,18 @@ export default function App() {
   const enterMenu = useCallback((mode: 'new' | 'continue' | 'keep') => {
     sid.clear();
     if (mode === 'new') {
-      // fresh career next start (l160 MN=0); skill clamped at OPTIONS (l100)
+      // l722/l160: restart -> OPTIONS with MN=0; the next START defines
+      // a fresh career from the level picked there (default 1)
       careerActiveRef.current = false;
-      setSkillDigit(Math.min(rkRef.current, 5));
+      setCareerActive(false);
+      setSkillDigit(1);
     } else {
-      // continue career (l751 -> offers) or demo return: keep RK/MN
-      setSkillDigit(rkRef.current);
+      // continue career (l751 -> offers) or demo return: keep RK/MN.
+      // The level display clamps RK at 5 (l100); offers use the real RK.
+      if (mode === 'continue') { careerActiveRef.current = true; setCareerActive(true); }
+      setSkillDigit(Math.max(1, Math.min(5, rkRef.current)));
     }
-    const { m1, m2 } = offerRange(mode === 'new' ? Math.min(rkRef.current, 5) : rkRef.current);
+    const { m1, m2 } = offerRange(mode === 'new' ? 1 : rkRef.current);
     setOfferSel((v) => Math.max(m1, Math.min(m2, v)));
     setMenuView('main');
     setScaleOpen(false);
@@ -370,14 +375,17 @@ export default function App() {
     requestAnimationFrame(pollHud);
   }, [pollHud]);
 
-  // fly from the menu: choosing a skill different from the current
-  // career rank (or no career yet) starts a new career (l160 MN=0)
+  // fly from the menu: with no career yet, START defines one from the
+  // picked level (l160 MN=0). With an active career, START continues
+  // it — the level is locked to RK and cannot silently reset MN;
+  // a new career starts only via the explicit Nowa gra choice (l722).
   const startFromMenu = useCallback((ap1: number) => {
-    const sk = skillDigit;
-    if (!careerActiveRef.current || sk !== rkRef.current) {
+    if (!careerActiveRef.current) {
+      const sk = skillDigit;
       rkRef.current = sk; setRk(sk);
       careerRef.current = 0; setCareerTotal(0);
       careerActiveRef.current = true;
+      setCareerActive(true);
     }
     setOfferSel(ap1);
     startShift(ap1 - 1);
@@ -510,10 +518,10 @@ export default function App() {
           }
           return;
         }
-        const { m1, m2 } = offerRange(skillDigit);
+        const { m1, m2 } = offerRange(careerActiveRef.current ? rkRef.current : skillDigit);
         if (e.code.startsWith('Digit')) {
           const d = parseInt(e.code.slice(5), 10);
-          if (d >= 1 && d <= 5) { setSkillDigit(d); setOfferSel((v) => Math.max(offerRange(d).m1, Math.min(offerRange(d).m2, v))); sid.move(); }
+          if (!careerActiveRef.current && d >= 1 && d <= 5) { setSkillDigit(d); setOfferSel((v) => Math.max(offerRange(d).m1, Math.min(offerRange(d).m2, v))); sid.move(); }
           return;
         }
         switch (e.code) {
@@ -762,11 +770,13 @@ export default function App() {
     sid.move();
   };
 
-  // offers for the selected skill (6.PRG l500-515)
-  const { m1, m2 } = offerRange(skillDigit);
+  // offers (6.PRG l500-515): from the career rank while a career is
+  // active, otherwise from the level picked for the new career
+  const rkBasis = careerActive ? rk : skillDigit;
+  const { m1, m2 } = offerRange(rkBasis);
   const offers = [];
   for (let ap1 = m1; ap1 <= m2; ap1++) {
-    const sk = offerSkill(skillDigit, ap1) ?? 1;
+    const sk = offerSkill(rkBasis, ap1) ?? 1;
     offers.push({ ap1, code: RADARS[ap1 - 1].code, name: AIRPORT_NAMES[ap1 - 1], skill: sk });
   }
   void rk;
@@ -809,12 +819,18 @@ export default function App() {
             <div className="ka-logowrap">
               <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
             </div>
+            {careerActive && (
+              <div className="wrow ka-career">
+                <span>{T('Kariera')} · {T('Ranga')} {Math.min(rk, 5)} · ${careerTotal.toLocaleString()}</span>
+                <button type="button" className="wbtn" onClick={click(() => enterMenu('new'))}>{T('Nowa gra')}</button>
+              </div>
+            )}
 
             <div className="wrow ka-pickrow">
               <div className="ka-pick">
                 <div className="wgroupTitle">{T('Poziom')}</div>
                 <div className="wsel menuSel">
-                  <button type="button" aria-haspopup="listbox" aria-expanded={menuDrop === 'level'} className={`wselBtn ${menuDrop === 'level' ? 'open' : ''}`}
+                  <button type="button" disabled={careerActive} aria-haspopup="listbox" aria-expanded={menuDrop === 'level'} className={`wselBtn ${menuDrop === 'level' ? 'open' : ''}`}
                     onClick={click(() => setMenuDrop(menuDrop === 'level' ? null : 'level'))}>
                     <span>{SKILL_NAMES[skillDigit - 1]}</span>
                     <span aria-hidden="true">{menuDrop === 'level' ? '▲' : '▼'}</span>

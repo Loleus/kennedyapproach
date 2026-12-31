@@ -255,16 +255,16 @@
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
 .wcard.drop-open { overflow-y: visible; }
-/* logo band: FULL card-width background bleeding edge-to-edge
-   through the card padding (user: no pill/extra frame, logo with
-   full background, bigger). Top corners match the card radius. */
+/* logo: NO sub-background of its own (user): the wordmark sits
+   directly on the card background at full card width. */
 .ka-logowrap {
   margin: -11px -11px 4px;
-  background: rgba(16, 87, 70, 0.68);
-  border-radius: 23px 23px 0 0;
   padding: 16px 22px 12px;
   text-align: center;
 }
+/* active-career strip: rank + total MN, explicit new-game choice */
+.ka-career { align-items: center; gap: 10px; margin: 2px 0 8px; }
+.ka-career span { flex: 1; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--panel); }
 .ka-logo {
   display: block;
   width: 100%;

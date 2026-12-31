@@ -79,6 +79,8 @@ const COPY: Record<string, readonly [string, string]> = {
   'Suma kariery': ['Suma kariery', 'Career total'],
   'Kontynuuj karierę': ['Kontynuuj karierę', 'Continue career'],
   'Nowa gra': ['Nowa gra', 'New game'],
+  'Kariera': ['Kariera', 'Career'],
+  'Ranga': ['Ranga', 'Rank'],
   'Natychmiastowa powtórka': ['Natychmiastowa powtórka', 'Instant replay'],
   'Zapisz powtórkę': ['Zapisz powtórkę', 'Save replay'],
   'Restart całej gry': ['Restart całej gry', 'Restart entire game'],
