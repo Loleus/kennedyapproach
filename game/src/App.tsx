@@ -204,6 +204,26 @@ function ToggleRow({ label, value, onChange, language }: {
 // captures its token and self-terminates when superseded.
 let radarLoopToken: object | null = null;
 
+// ---- career persistence (localStorage): RK + MN survive a reload ----
+const CAREER_KEY = 'ka-career-v1';
+interface SavedCareer { rk: number; mn: number; active: boolean }
+function loadCareer(): SavedCareer {
+  try {
+    const j = JSON.parse(localStorage.getItem(CAREER_KEY) || '');
+    const rk = Math.max(1, Math.min(7, Math.round(j?.rk) || 1));
+    const mn = Math.max(0, Math.floor(j?.mn) || 0);
+    return { rk, mn, active: !!j?.active };
+  } catch { return { rk: 1, mn: 0, active: false }; }
+}
+function saveCareer(rk: number, mn: number, active: boolean) {
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify({ rk, mn, active })); } catch { /* private mode */ }
+}
+let savedCareerCache: SavedCareer | null = null;
+function savedCareer(): SavedCareer {
+  if (!savedCareerCache) savedCareerCache = loadCareer();
+  return savedCareerCache;
+}
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offRef = useRef<HTMLCanvasElement | null>(null);
@@ -222,13 +242,14 @@ export default function App() {
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   // career state (6.PRG: RK/MN in memory only)
-  const [rk, setRk] = useState(1);
-  const rkRef = useRef(1);
-  const careerRef = useRef(0);
-  const [careerTotal, setCareerTotal] = useState(0);
-  const [skillDigit, setSkillDigit] = useState(1); // selected skill level (RK candidate)
-  const careerActiveRef = useRef(false);           // a career is in progress (MN kept)
-  const [careerActive, setCareerActive] = useState(false); // UI mirror of careerActiveRef
+  const saved = savedCareer(); // career restored from localStorage (if any)
+  const [rk, setRk] = useState(saved.rk);
+  const rkRef = useRef(saved.rk);
+  const careerRef = useRef(saved.mn);
+  const [careerTotal, setCareerTotal] = useState(saved.mn);
+  const [skillDigit, setSkillDigit] = useState(saved.active ? Math.max(1, Math.min(5, saved.rk)) : 1); // selected skill level (RK candidate)
+  const careerActiveRef = useRef(saved.active);           // a career is in progress (MN kept)
+  const [careerActive, setCareerActive] = useState(saved.active); // UI mirror of careerActiveRef
   const [offerSel, setOfferSel] = useState(1);     // highlighted offer (1-based airport)
   const [hud, setHud] = useState<HudSnap | null>(null);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
@@ -325,10 +346,11 @@ export default function App() {
       careerActiveRef.current = false;
       setCareerActive(false);
       setSkillDigit(1);
+      saveCareer(rkRef.current, careerRef.current, false);
     } else {
       // continue career (l751 -> offers) or demo return: keep RK/MN.
       // The level display clamps RK at 5 (l100); offers use the real RK.
-      if (mode === 'continue') { careerActiveRef.current = true; setCareerActive(true); }
+      if (mode === 'continue') { careerActiveRef.current = true; setCareerActive(true); saveCareer(rkRef.current, careerRef.current, true); }
       setSkillDigit(Math.max(1, Math.min(5, rkRef.current)));
     }
     const { m1, m2 } = offerRange(mode === 'new' ? 1 : rkRef.current);
@@ -386,6 +408,7 @@ export default function App() {
       careerRef.current = 0; setCareerTotal(0);
       careerActiveRef.current = true;
       setCareerActive(true);
+      saveCareer(sk, 0, true);
     }
     setOfferSel(ap1);
     startShift(ap1 - 1);
@@ -441,6 +464,7 @@ export default function App() {
     }
     careerRef.current = mn; setCareerTotal(mn);
     rkRef.current = newRk; setRk(newRk);
+    saveCareer(newRk, mn, true);
     setEvalData({
       crashes: st.crashes, badExits: st.badExits, emergExits: st.emergExits,
       conflictMinInt: cf, delayMinInt: fp,
