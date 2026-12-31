@@ -34,6 +34,22 @@ const COPY: Record<string, readonly [string, string]> = {
   'Lot demonstracyjny': ['Lot demonstracyjny', 'Demo flight'],
   'Powtórka z dysku': ['Powtórka z dysku', 'Replay from disk'],
   'START': ['START', 'START'],
+  'ZASADY': ['ZASADY', 'RULES'],
+  'CEL: sprowadzaj samoloty na lądowanie i wypuszczaj odloty poza ekran. Obsłużone loty dają punkty; kolizje, złe wyjścia i długie konflikty je zabierają.':
+    ['CEL: sprowadzaj samoloty na lądowanie i wypuszczaj odloty poza ekran. Obsłużone loty dają punkty; kolizje, złe wyjścia i długie konflikty je zabierają.',
+     'GOAL: bring aircraft in to land and release departures off the scope. Completed flights earn points; collisions, bad exits and long conflicts lose them.'],
+  'STEROWANIE: przytrzymaj mysz i przeciągnij, aby ustawić kurs i wysokość; zwolnienie wysyła rozkaz (słychać potwierdzenie). Klawisze: A/D lub strzałki — kurs, W/S — wysokość co 500 ft, Spacja — transmituj, Enter — kontakt, H — oczekiwanie w powietrzu, Backspace — wypuść poza ekran, Tab — następny samolot, F1 — pauza, Esc — koniec zmiany.':
+    ['STEROWANIE: przytrzymaj mysz i przeciągnij, aby ustawić kurs i wysokość; zwolnienie wysyła rozkaz (słychać potwierdzenie). Klawisze: A/D lub strzałki — kurs, W/S — wysokość co 500 ft, Spacja — transmituj, Enter — kontakt, H — oczekiwanie w powietrzu, Backspace — wypuść poza ekran, Tab — następny samolot, F1 — pauza, Esc — koniec zmiany.',
+     'CONTROLS: hold the mouse and drag to set heading and altitude; releasing transmits the order (with a voice confirmation). Keys: A/D or arrows — heading, W/S — altitude in 500 ft steps, Space — transmit, Enter — contact, H — hold, Backspace — release off-scope, Tab — next aircraft, F1 — pause, Esc — end shift.'],
+  'LĄDOWANIE: samolot lecący na to lotnisko musi zejść do 0 ft dokładnie nad pasem, ustawiony na kurs pasa (np. ATL: 270). Po przyziemieniu toczy się prosto do końca pasa. Kropki wzdłuż pasa to tylko jego oznaczenie — nie ma osobnego pułapu progowego.':
+    ['LĄDOWANIE: samolot lecący na to lotnisko musi zejść do 0 ft dokładnie nad pasem, ustawiony na kurs pasa (np. ATL: 270). Po przyziemieniu toczy się prosto do końca pasa. Kropki wzdłuż pasa to tylko jego oznaczenie — nie ma osobnego pułapu progowego.',
+     'LANDING: an aircraft bound for this field must descend to 0 ft exactly over the runway, aligned with the runway heading (ATL: 270). After touchdown it rolls straight to the far end. The dots along the strip are only its marking — there is no separate altitude threshold.'],
+  'START: zatwierdzony rozkaz wysokości powyżej 0 rusza samolot z miejsca postoju wzdłuż pasa; oderwanie następuje na 125 ft zawsze prosto przed siebie. Rozkaz kursu wydany na ziemi wykona się dopiero w powietrzu, za lotniskiem.':
+    ['START: zatwierdzony rozkaz wysokości powyżej 0 rusza samolot z miejsca postoju wzdłuż pasa; oderwanie następuje na 125 ft zawsze prosto przed siebie. Rozkaz kursu wydany na ziemi wykona się dopiero w powietrzu, za lotniskiem.',
+     'TAKEOFF: a transmitted altitude order above 0 starts the aircraft rolling along the runway; liftoff is at 125 ft, always straight ahead. A heading ordered on the ground takes effect only airborne, beyond the airport.'],
+  'OCENA: CP — obsłużony lot, EL — lądowanie awaryjne, EX/EE — złe wyjście z sektora, CR — kolizja, CF — konflikt.':
+    ['OCENA: CP — obsłużony lot, EL — lądowanie awaryjne, EX/EE — złe wyjście z sektora, CR — kolizja, CF — konflikt.',
+     'SCORING: CP — completed flight, EL — emergency landing, EX/EE — bad sector exit, CR — collision, CF — conflict.'],
   'DEMO': ['DEMO', 'DEMO'],
   'Wczytaj powtórkę z pliku': ['Wczytaj powtórkę z pliku', 'Load replay from file'],
   'Efekty dźwiękowe': ['Efekty dźwiękowe', 'Sound'],

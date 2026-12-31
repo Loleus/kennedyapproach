@@ -2020,3 +2020,57 @@ KEYREL).  Awaiting user audition of the longer decay.
   verbatim -- same clustered variety at skill 1.  If the
   sameness persists in a NEW GAME (not demo), suspect a
   cached bundle (hard refresh Ctrl+Shift+R).
+
+## Landing-phase audit (user report: land across / climbs after touchdown / takeoff veer)
+
+Helpers decoded from K.asm this session: $86EE pushes word SVAR[Y];
+$8B2A pops two words and carries iff sign(a-b)==mode (Y: $FF neg,
+0 eq, 1 pos, via $88DC sign); $8B40/$8B45 are the single-word
+sign==1 / ==0 tests.  W $36E8 re-read with these:
+- push SV$64 (record altitude word); sign==1 (alt>0) -> $37E9
+  airborne movement.  Only alt<=0 records enter the tests.
+- SV$5A=10, JSR $4424; push SV$5C; sign==1 is required to enter
+  the geometry tests (dest-gate == this field), else $37E9.
+- $370F point/geometry tests ($8D82, SV$66 vs SV$60 compare), then
+  SV$6A (b5) == 0 required ($3728); SV$68 vs SV$5C word-compare
+  ($3735-$3744): equality -> $3749 (CP++ touchdown pass), else
+  $375C.  No altitude-order (SV$20) consultation anywhere.
+Port consequences, all verified by check_land_audit{,2}:
+- Perpendicular (hd 0/180) and 45-off (hd 225) crossings of the
+  strip rectangle at alt 0 do NOT touch down; late alignment
+  (order 270 while crossing southbound) also misses — heading
+  must already be the runway byte inside the rectangle.  The
+  port dirDiff<23 is exact-byte equality on the discrete hd
+  (both multiples of 45).  No "animated dots" threshold exists
+  in W: the tests consult the altitude word only; strip dots
+  are board marking.
+- TAXI +90 leg was invented: ground snippets $36E8-$379C write
+  counters/timers only, never b3 — landed records roll straight
+  along the runway heading.  Port ROLLOUT now rolls to the far
+  strip end (or rollT>=48) then credits; the north-turning,
+  mid-runway TAXI leg (user: "flies up after landing") is gone.
+  Alt stays 0 throughout rollout (trace S4).
+- Liftoff snap removed: the "aim at first route point >24px"
+  heading set at rotation was traced from the demo film
+  (autopilot order right after liftoff), not engine law.
+  Ground step direction is now RWY_HD constant; liftoff at
+  125 ft keeps hd=RWY_HD; a heading ordered on the ground
+  engages through the airborne turn law only (trace S5: roll
+  hd270 const, liftoff hd270 straight, turn to cmdHd completes
+  ~32px past the field).
+Suite: full check_* scan clean after the change.
+
+## Menu: wordmark logo, column buttons, RULES view, dropdown scroll
+
+- h1 text replaced by the wordmark cropped from the original
+  title screen (analysis/render/ka_title_live.png, crop
+  336x58+104+61, white->transparent) at game/public/logo-wordmark.png.
+- Bottom row is now a column (user): ZASADY full-width, then
+  GRAFIKA / DŹWIĘK / DEMO stacked (.wrows.ka-colmenu).
+- RULES submenu (menuView 'rules') with goal/controls/landing/
+  takeoff/scoring text in COPY [pl,en], loco head+Wstecz pattern.
+- Dropdown scrollbar fix: while a list is open the card gets
+  .drop-open (overflow-y:visible) so the absolutely-positioned
+  .wlist cannot turn the card into its scroll container; the
+  selected option now scrolls the LIST via scrollTop instead of
+  scrollIntoView (which also scrolled the card).  TSC+vite PASS.

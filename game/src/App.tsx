@@ -44,7 +44,7 @@ import { translate, chooseLanguage, type Language } from './i18n';
 import './App.css';
 
 type Phase = 'menu' | 'radar' | 'eval';
-type MenuView = 'main' | 'audio' | 'graphics';
+type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
 type Scale = 'fit' | '100' | '150' | '200';
 const SCALE_OPTIONS: { id: Scale; label: string }[] = [
@@ -805,8 +805,8 @@ export default function App() {
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className="wwrap">
         {phase === 'menu' && menuView === 'main' && (
-          <div className="wcard">
-            <h1>KENNEDY APPROACH</h1>
+          <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
+            <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
 
             <div className="wrow ka-pickrow">
               <div className="ka-pick">
@@ -825,7 +825,7 @@ export default function App() {
                           type="button"
                           role="option"
                           aria-selected={skillDigit === n}
-                          ref={(el) => { if (el && skillDigit === n) el.scrollIntoView({ block: 'nearest' }); }}
+                          ref={(el) => { if (el && skillDigit === n) { const lst = el.closest('.wlist') as HTMLElement | null; if (lst) lst.scrollTop = Math.max(0, el.offsetTop - 8); } }}
                           className={`wopt ${skillDigit === n ? 'sel' : ''}`}
                           onMouseEnter={() => { setSkillDigit(n); const r = offerRange(n); setOfferSel((v) => Math.max(r.m1, Math.min(r.m2, v))); }}
                           onClick={click(() => { pickSkill(n); setMenuDrop(null); })}
@@ -854,7 +854,7 @@ export default function App() {
                           type="button"
                           role="option"
                           aria-selected={offerSel === o.ap1}
-                          ref={(el) => { if (el && offerSel === o.ap1) el.scrollIntoView({ block: 'nearest' }); }}
+                          ref={(el) => { if (el && offerSel === o.ap1) { const lst = el.closest('.wlist') as HTMLElement | null; if (lst) lst.scrollTop = Math.max(0, el.offsetTop - 8); } }}
                           className={`wopt ${offerSel === o.ap1 ? 'sel' : ''}`}
                           onMouseEnter={() => setOfferSel(o.ap1)}
                           onClick={click(() => { setOfferSel(o.ap1); setMenuDrop(null); })}
@@ -873,10 +873,29 @@ export default function App() {
               <button type="button" className="wbtn on-cyan" style={{ flex: 1 }} onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
             </div>
 
-            <div className="wgrid3">
-              <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
-              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
+            <div className="wrows ka-colmenu">
+              <button type="button" className="wbtn on-cyan" onClick={click(() => { setMenuDrop(null); setMenuView('rules'); })}>{T('ZASADY')}</button>
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
+              <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'menu' && menuView === 'rules' && (
+          <div className="wcard">
+            <div className="whead">
+              <h1 style={{ flex: 1 }}>{T('ZASADY')}</h1>
+              <div className="wheadBtns">
+                <button type="button" className="wbtn small" onClick={click(() => setMenuView('main'))}>{T('Wstecz')}</button>
+              </div>
+            </div>
+            <div className="ka-rules">
+              <p className="wnote">{T('CEL: sprowadzaj samoloty na lądowanie i wypuszczaj odloty poza ekran. Obsłużone loty dają punkty; kolizje, złe wyjścia i długie konflikty je zabierają.')}</p>
+              <p className="wnote">{T('STEROWANIE: przytrzymaj mysz i przeciągnij, aby ustawić kurs i wysokość; zwolnienie wysyła rozkaz (słychać potwierdzenie). Klawisze: A/D lub strzałki — kurs, W/S — wysokość co 500 ft, Spacja — transmituj, Enter — kontakt, H — oczekiwanie w powietrzu, Backspace — wypuść poza ekran, Tab — następny samolot, F1 — pauza, Esc — koniec zmiany.')}</p>
+              <p className="wnote">{T('LĄDOWANIE: samolot lecący na to lotnisko musi zejść do 0 ft dokładnie nad pasem, ustawiony na kurs pasa (np. ATL: 270). Po przyziemieniu toczy się prosto do końca pasa. Kropki wzdłuż pasa to tylko jego oznaczenie — nie ma osobnego pułapu progowego.')}</p>
+              <p className="wnote">{T('START: zatwierdzony rozkaz wysokości powyżej 0 rusza samolot z miejsca postoju wzdłuż pasa; oderwanie następuje na 125 ft zawsze prosto przed siebie. Rozkaz kursu wydany na ziemi wykona się dopiero w powietrzu, za lotniskiem.')}</p>
+              <p className="wnote">{T('OCENA: CP — obsłużony lot, EL — lądowanie awaryjne, EX/EE — złe wyjście z sektora, CR — kolizja, CF — konflikt.')}</p>
             </div>
           </div>
         )}

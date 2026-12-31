@@ -1348,29 +1348,45 @@ export class KennedyRadar {
           a.stepT += csDelta;
           if (a.stepT >= 2) {
             a.stepT -= 2;
-            const h45g = (((Math.round(a.hd / 45)) % 8) + 8) % 8;
+            // Ground step direction is the runway heading byte,
+            // always: W's ground snippets ($36E8-$379C) write
+            // counters/timers only — b3 is never rewritten on the
+            // ground, so heading orders (cmdHd) cannot bend the
+            // roll; they apply through the airborne turn law after
+            // liftoff.  (User reports: plane turned already on the
+            // airport, and the old TAXI +90 leg — invented — sent
+            // landed aircraft up-screen across the field.)
+            const h45g = (((Math.round(rwyHd / 45)) % 8) + 8) % 8;
             const b3g = (((6 - h45g) % 8) + 8) % 8;
             a.x += U8[b3g][0] * 2;
             a.y += U8[b3g][1];
+            const dirX = Math.sin(rwyHd * Math.PI / 180), dirY = -Math.cos(rwyHd * Math.PI / 180);
+            const alongRoll = ((a.x + 12) - ap.x) * dirX + (a.y - ap.y) * dirY;
             if (a.state === 'TAKEOFF') {
               // rotate near the far strip end (board-measured strip
-              // half-length), lifting off at 125 ft
-              const dirX = Math.sin(a.hd * Math.PI / 180), dirY = -Math.cos(a.hd * Math.PI / 180);
-              const alongRoll = ((a.x + 12) - ap.x) * dirX + (a.y - ap.y) * dirY;
+              // half-length), lifting off at 125 ft STRAIGHT along
+              // the runway heading — no snap toward the destination
+              // corridor point (that snap was a port invention from
+              // demo-film tracing; user report: plane veers toward
+              // its destination the instant it lifts off, then
+              // flies straight).  A heading ordered on the ground
+              // engages only now, via the airborne turn law.
               const stripEnd = (STRIP_HALF[this.airport.code] ?? 20) - 6;
               if (alongRoll >= stripEnd) {
                 a.state = 'OUTBOUND'; a.alt = 125;
-                let r1 = a.route[a.route.length - 1];
-                for (let i = 1; i < a.route.length; i++) {
-                  const pt = a.route[i];
-                  if (Math.hypot(pt[0] - (a.x + 12), pt[1] - a.y) > 24) { r1 = pt; break; }
-                }
-                const ang1 = (Math.atan2(r1[0] - (a.x + 12), -(r1[1] - a.y)) * 180 / Math.PI + 360) % 360;
-                a.hd = ((Math.round(ang1 / 45)) % 8) * 45;
+                a.hd = rwyHd;
                 a.turnAcc = 0;
               }
             } else if (a.state === 'ROLLOUT') {
-              if (a.rollT >= 10) { a.state = 'TAXI'; a.rollT = 0; a.hd = (a.hd + 90) % 360; }
+              // Roll out straight along the runway heading to the
+              // far strip end (W ground records keep stepping b3;
+              // no turn-off leg exists in the snippets).  The old
+              // rollT>=10 -> hd+90 TAXI leg turned aircraft north
+              // mid-runway (user: "flies up after landing") — gone.
+              // Completion credit at roll-out end, as before.
+              if (alongRoll >= (STRIP_HALF[this.airport.code] ?? 20) + 3 || a.rollT >= 48) {
+                a.state = 'DONE'; this.creditLanding(a);
+              }
             } else if (a.state === 'TAXI' || a.state === 'TAXI_OUT') {
               if (a.rollT >= 12) { a.state = 'DONE'; this.creditLanding(a); }
             }
