@@ -409,10 +409,11 @@ class SidVoice {
   //  event $448A / conflict $394D: $D401=$04 -> 60 Hz square
   //    ($41), $D405=word0 (A0 D0), $D406=$80 (S8 R0): instant
   //    attack/decay to sustain 8 — a low thud-click.
-  //  DURATIONS ARE PROVISIONAL (short gates): real gate-off
-  //  timing (voice-off loop writes $D404 ungated) is still
-  //  unmeasured — it needs a player-mode emulator trace before
-  //  any duration may be claimed.  Pitches/waveforms derived.
+  //  Durations: newplane gate measured (probe19, natural
+  //  serve: gate on $33E8 -> off $3B37 = 61047 instr ~=
+  //  229 ms at SWEEP_K=3.7); with D10 the audible shape is
+  //  the decay ramp itself (~0.51 s), not a constant hold.
+  //  Fire/event gates still provisional (no hits unattended).
   //  (correction 13's phrase-3 paint speak was a misread: the
   //  $460B timed word is a WAIT COUNT, $8AD8 discards it on due —
   //  retracted in correction 14.)
@@ -438,9 +439,10 @@ class SidVoice {
   }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {
-      // $33BC: 421 Hz triangle, A0 D10 S0 (short gate provisional).
-      // Was 13472 Hz — the correction-16 x32 formula error.
-      this.blipTone(421, 'triangle', 0.3, 0.025, 0.012);
+      // $33BC: 421 Hz triangle, A0 D10 S0; gate 229 ms measured,
+      // envelope decays across ~0.51 s (D10).  Was 13472 Hz —
+      // the correction-16 x32 formula error.
+      this.blipTone(421, 'triangle', 0.3, 0.002, 0.51);
     } else if (kind === 'fire') {
       // T $849A: 887 Hz square, A0 D1 S0.  Was 28388 Hz (x32 err).
       this.blipTone(887, 'square', 0.12, 0.012, 0.008);

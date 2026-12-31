@@ -1986,3 +1986,15 @@ time, ~SWEEP_K too small.
   -- port keeps its scheduled-dest classification (noted
   approximation).  Suite green incl. PLAYER-STATS.
   Sounds untouched.
+
+## Pip gate measured: $33BC gate = 229 ms (probe19)
+
+4M-step natural serve: $33BC hit once; $D404 gate on at
+$33E8 (val $11), off at $3B37 (val $00) after 61047 instr
+~= 229 ms at SWEEP_K=3.7; $D401=$1C (421 Hz) confirmed in
+live serve.  Port newplane pip now renders the D10 decay
+shape (hold ~0, decay 0.51 s) instead of the provisional
+25+12 ms gate.  Fire (887 Hz) and event (60 Hz) gates
+unmeasured (no $849A/$448A hits unattended) -- provisional
+short gates kept.  Audio tests green (BLIPS/LEVELS/CLICKS/
+KEYREL).  Awaiting user audition of the longer decay.
