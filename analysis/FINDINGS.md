@@ -2103,3 +2103,46 @@ Menu: logo re-cropped symmetric (border bbox x[148,444] y[63,111]
 in ka_title_live -> crop 313x61+140+57; the first crop had 44px
 dead margin on the left — "crooked"), full-width pill background
 (.ka-logowrap), START is now the biggest button (23px/56px).
+
+## 2026-12-28 (user report): touchdown past strip end + bar ALT '*' law CORRECTION
+
+User report: "samoloty lądują za lotniskiem, a te co mają autolanding
+od razu mają gwiazdkę zamiast ilości paliwa" (planes land beyond the
+airport; autolanding planes immediately show '*' instead of the fuel
+amount). Two verified findings:
+
+1. **Touchdown rectangle**: port verdict allowed |alongC| <= STRIP_HALF+3
+   (3 px past each drawn strip end) and rollout end at STRIP_HALF+3.
+   The +3 is REMOVED: verdict and rollout-end now use the drawn strip
+   itself (|alongC| <= STRIP_HALF; rollout ends at far strip end).
+   Evidence: check_finals F1 touchdown (152,124) = east threshold of
+   the ATL strip (centre 132, x 112..152), rollout to far end;
+   check_manual_land touchdown x=152; suite green. (W $36E8 cell
+   geometry via $4424/$9618 remains unmapped — see earlier entries;
+   the drawn-strip bound is the port's documented stand-in.)
+
+2. **Bar row3 ALT digit — static decode SUPERSEDED by emulator**:
+   $41C0 tests SV$64 (b2) via $8B40 (sign>=1 per $8B2D/$88DC/$8870
+   chain) — statically that predicts '*' at b2=0. Emulator probes
+   probe_bar3/4/5 (slot transit, b7 poked 0, descent b2 80->0, then
+   climb-back b7=80) DISPROVE it:
+   - Airborne: digit ((b2+1)>>4)+$B0 at EVERY step incl. b2=0 -> '0'
+     (0xB0) sustained 8+ movement steps; painter provably active
+     (climb-back repaints 1 at b2=16, 2 at b2=32). Transitions on
+     descent match ((b2+1)>>4) exactly (46->'2', 30->'1', 14->'0').
+   - Parked ground (b10=$80): '*' permanently; poking pool b2=40/
+     b7=40 does NOT repaint (parked columns painted once at
+     activation, dormant; pool poke persists -> no store-back).
+   - Spawn snapshot (probe_bar): transit b2=80 -> '5'; ground
+     b2=0 -> '*'. Column mapping: probe rec(1) = W pool record 1 =
+     letter B (col15); port slot1 = record 0 = A — consistent, no
+     port change.
+   Port fix: '*' iff ground state (TAKEOFF/ROLLOUT/TAXI/TAXI_OUT),
+   else digit incl. '0' at alt 0. check_altbar updated (airborne-0
+   -> 0xB0, rollout-0 -> 0xAA); check_star2 reads own stageCodes.
+   Mechanism of $8B40 passing at word=0 for active records remains
+   unexplained statically — empirical law recorded, do not re-derive
+   from the chain alone.
+   FUEL: W bar has NO fuel digit (row3 = altitude; $41F3 fuel is
+   voice-only "MINUTES FUEL"). Port dwell voice still unwired (open,
+   serve-visit period unpinned — earlier entries).

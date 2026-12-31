@@ -1295,12 +1295,16 @@ export class KennedyRadar {
       // W $36E8 runs its tests whenever SV$64 < 0 in the serve,
       // before the movement step can climb the record back up —
       // gate/geometry/heading only, ordered altitude NOT consulted.
-      // At alt 0 inside the strip rectangle (half-length + 3 px,
-      // within 4 px of centreline) aligned with the one-way
-      // runway direction, the record converts to ground even if
-      // the player just ordered a climb (user bug: a plane on the
+      // At alt 0 inside the strip rectangle (half-length, within
+      // 4 px of centreline) aligned with the one-way runway
+      // direction, the record converts to ground even if the
+      // player just ordered a climb (user bug: a plane on the
       // field could be pulled off the runway surface by a late
       // altitude order because the old verdict ran after movement).
+      // The +3 px along extension is REMOVED (user report:
+      // aircraft touch down past the far strip end — "za
+      // lotniskiem"): the verdict rectangle is the drawn strip
+      // itself, threshold to far end.
       // There is no LANDING capture state in W — these tests are
       // the whole landing logic; anywhere else at ground level the
       // record simply flies on (W falls through to $37E9).
@@ -1310,7 +1314,7 @@ export class KennedyRadar {
       const alongC = ((a.x + 12) - ap.x) * Math.sin(rr) + (a.y - ap.y) * (-Math.cos(rr));
       const latC = ((a.x + 12) - ap.x) * Math.cos(rr) + (a.y - ap.y) * Math.sin(rr);
       const onStrip = a.destIsAirport &&
-        Math.abs(alongC) <= (STRIP_HALF[this.airport.code] ?? 20) + 3 &&
+        Math.abs(alongC) <= (STRIP_HALF[this.airport.code] ?? 20) &&
         Math.abs(latC) <= 4 && dirDiff < 23;
       let touchedDown = false;
       if (a.alt <= 0 && (a.state === 'INBOUND' || a.state === 'OUTBOUND') && onStrip) {
@@ -1384,7 +1388,7 @@ export class KennedyRadar {
               // rollT>=10 -> hd+90 TAXI leg turned aircraft north
               // mid-runway (user: "flies up after landing") — gone.
               // Completion credit at roll-out end, as before.
-              if (alongRoll >= (STRIP_HALF[this.airport.code] ?? 20) + 3 || a.rollT >= 48) {
+              if (alongRoll >= (STRIP_HALF[this.airport.code] ?? 20) || a.rollT >= 48) {
                 a.state = 'DONE'; this.creditLanding(a);
               }
             } else if (a.state === 'TAXI' || a.state === 'TAXI_OUT') {
@@ -1655,11 +1659,26 @@ export class KennedyRadar {
       codes[40 + cx] = 0x80 + a.origIdx;
       codes[80 + cx] = 0x80 + a.destIdx;
       // W $4174 row 3 ($41C0-$41ED): SV$64 (the record's ACTUAL
-      // altitude word) sign-tested — negative sentinel (ground)
-      // writes $AA '*', otherwise ((v+1)>>4)+$B0, the
-      // thousands-of-feet digit of the altitude the plane is AT.
-      // The ORDERED altitude is SV$20, shown in row 4 / speech.
-      codes[120 + cx] = a.alt === 0 ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
+      // altitude word). EMPIRICAL LAW (emulator probes probe_bar3/
+      // bar4/bar5, slot1 descent to b2=0 then climb-back): airborne
+      // records ALWAYS take the digit path ((v+1)>>4)+$B0 — at
+      // b2=0 the cell shows '0' (0xB0) sustained, painter active
+      // (climb back repaints 1,2,...). Parked ground records show
+      // $AA '*' permanently (poking a parked record's pool b2=40
+      // does not repaint its cell — parked columns are painted
+      // once at activation and dormant while b10=$80). So '*'
+      // marks the GROUND states, not altitude 0: a plane ordered
+      // to land shows '0' from the moment its altitude reaches 0
+      // (user report: alt-0 airborne planes showed '*' "od razu"
+      // instead of the digit). The ORDERED altitude is SV$20,
+      // shown in row 4 / speech. (Static $8B40-chain reading
+      // predicts star-at-0; the emulator disproves it — the
+      // tested word in the live serve is never the bare 0, or
+      // $8B40 passes at 0 for active records. Open mechanism,
+      // empirical law recorded in FINDINGS.)
+      const onGround = a.state === 'TAKEOFF' || a.state === 'ROLLOUT' ||
+        a.state === 'TAXI' || a.state === 'TAXI_OUT';
+      codes[120 + cx] = onGround ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
       // W $460B column color (SV$5A): $0F light grey while the
       // b10 countdown runs (the letter-first window), else 0.
       const bcol = a.stage > 0 ? 15 : 0;
