@@ -234,6 +234,7 @@ export default function App() {
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
   const [scaleOpen, setScaleOpen] = useState(false);
+  const [menuDrop, setMenuDrop] = useState<'level' | 'airport' | null>(null);
   const [glOk, setGlOk] = useState(false);
   const [fbStyle, setFbStyle] = useState<{ backgroundImage: string; backgroundSize: string; backgroundPosition: string } | null>(null);
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -807,39 +808,67 @@ export default function App() {
           <div className="wcard">
             <h1>KENNEDY APPROACH</h1>
 
-            <div className="toggle">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={`wbtn ka-skillbtn ${skillDigit === n ? 'on' : ''}`}
-                  onClick={click(() => pickSkill(n))}
-                >
-                  <span>{SKILL_NAMES[n - 1]}</span>
-                </button>
-              ))}
+            <div className="wrow ka-pickrow">
+              <div className="ka-pick">
+                <div className="wsub">{T('Poziom')}</div>
+                <div className="wsel">
+                  <button type="button" className={`wselBtn ${menuDrop === 'level' ? 'open' : ''}`}
+                    onClick={click(() => setMenuDrop(menuDrop === 'level' ? null : 'level'))}>
+                    <span>{SKILL_NAMES[skillDigit - 1]}</span>
+                    <span aria-hidden="true">&#9660;</span>
+                  </button>
+                  {menuDrop === 'level' && (
+                    <div className="wlist">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          className={`wopt ${skillDigit === n ? 'sel' : ''}`}
+                          onMouseEnter={() => { setSkillDigit(n); const r = offerRange(n); setOfferSel((v) => Math.max(r.m1, Math.min(r.m2, v))); }}
+                          onClick={click(() => { pickSkill(n); setMenuDrop(null); })}
+                        >
+                          <span className="ka-name">{SKILL_NAMES[n - 1]}</span>
+                          <span className="ka-meta">{fmtShiftLen(SHIFT_LEN_SEC[n - 1])}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="ka-pick">
+                <div className="wsub">{T('Lotnisko')}</div>
+                <div className="wsel">
+                  <button type="button" className={`wselBtn ${menuDrop === 'airport' ? 'open' : ''}`}
+                    onClick={click(() => setMenuDrop(menuDrop === 'airport' ? null : 'airport'))}>
+                    <span>{offers.find((o) => o.ap1 === offerSel)?.name ?? ''}</span>
+                    <span aria-hidden="true">&#9660;</span>
+                  </button>
+                  {menuDrop === 'airport' && (
+                    <div className="wlist">
+                      {offers.map((o) => (
+                        <button
+                          key={o.ap1}
+                          type="button"
+                          className={`wopt ${offerSel === o.ap1 ? 'sel' : ''}`}
+                          onMouseEnter={() => setOfferSel(o.ap1)}
+                          onClick={click(() => { setOfferSel(o.ap1); setMenuDrop(null); })}
+                        >
+                          <span className="ka-name">{o.name}</span>
+                          <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {fmtShiftLen(SHIFT_LEN_SEC[o.skill - 1])}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="wrows" style={{ marginTop: 10 }}>
-              {offers.map((o) => (
-                <button
-                  key={o.ap1}
-                  type="button"
-                  className={`wopt ${offerSel === o.ap1 ? 'sel' : ''}`}
-                  onMouseEnter={() => setOfferSel(o.ap1)}
-                  onClick={click(() => startFromMenu(o.ap1))}
-                >
-                  <span className="ka-name">{o.name}</span>
-                  <span className="ka-meta">{SKILL_NAMES[o.skill - 1]} &middot; {fmtShiftLen(SHIFT_LEN_SEC[o.skill - 1])}</span>
-                </button>
-              ))}
-            </div>
+            <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
 
-            <div className="wrow" style={{ marginTop: 8 }}>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => startShift(0, { demo: true }))}>{T('Lot demonstracyjny')}</button>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => fileRef.current?.click())}>{T('Powtórka z dysku')}</button>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => setMenuView('audio'))}>{T('DŹWIĘK')}</button>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => setMenuView('graphics'))}>{T('GRAFIKA')}</button>
+            <div className="wrow stretch ka-bottomrow">
+              <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
             </div>
           </div>
         )}
@@ -1019,6 +1048,9 @@ export default function App() {
                   <span className="ka-name">{T('Restart całej gry')}</span>
                 </button>
               )}
+            </div>
+            <div className="wrow" style={{ marginTop: 8 }}>
+              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => fileRef.current?.click())}>{T('Wczytaj powtórkę z pliku')}</button>
             </div>
           </div>
         )}

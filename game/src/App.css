@@ -143,10 +143,10 @@
 .wcard h1 {
   color: var(--good);
   letter-spacing: 6px;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  text-shadow: 2px 3px 4px rgba(0, 0, 0, 0.55);
   background: rgba(16, 87, 70, 0.68);
   border-radius: 14px;
-  box-shadow: 0 0 3px 1px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
   margin: 0 0 8px;
   font-family: var(--mono);
   font-size: 25px;
@@ -169,6 +169,7 @@
   margin-top: 10px;
   font-size: 16px;
   font-weight: 700;
+  text-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6);
 }
 .wsub:first-of-type { margin-top: 2px; }
 
@@ -179,6 +180,9 @@
   cursor: pointer;
   background: #bbb;
   border: 1px solid transparent;
+  border-radius: 8px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -191,7 +195,7 @@
   transition: background 0.15s, border-color 0.15s;
 }
 .wbtn:hover { background: #e79041; }
-.wbtn:active { transform: scale(0.98); }
+.wbtn:active { transform: translateY(2px) scale(0.98); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.25); }
 .wbtn.on-cyan { color: var(--ink); background: var(--panel2); border-color: var(--accent); }
 .wbtn.on-cyan:hover { background: #efb06a; }
 .wbtn.on-green { background: var(--good); color: var(--dim); }
@@ -233,8 +237,18 @@
 
 /* ---------- .wsel dropdown (Graphics: Scale) ---------- */
 .wrow { display: flex; align-items: center; gap: 6px; }
+.wrow.stretch { align-items: stretch; }
+
+/* main menu: level + airport dropdowns in one row, START, bottom row */
+.ka-pickrow { gap: 10px; align-items: flex-start; margin-top: 4px; }
+.ka-pick { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ka-pick .wsub { margin-top: 0; text-align: center; text-transform: uppercase; }
+.ka-start { width: 100%; font-size: 19px; padding: 10px 12px; margin-top: 2px; }
+.ka-bottomrow { margin-top: 2px; }
+.ka-bottomrow .wbtn { flex: 1; min-height: 40px; }
 .wsel { position: relative; flex: 1; }
 .wselBtn {
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 5px 10px rgba(0, 0, 0, 0.3);
   background: var(--panel);
   width: 100%;
   color: var(--dim);
