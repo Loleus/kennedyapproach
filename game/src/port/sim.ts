@@ -1400,19 +1400,9 @@ export class KennedyRadar {
       // U8[b3] every 2 clock-s (emulator-probed literal rule; all
       // aircraft classes alike).  A turn steps 45° per grid dot
       // travelled (manual: turning radius 1.5 mi).
-      const u = a.speed;
       const q45 = (deg: number) => (((Math.round(deg / 45)) % 8) + 8) % 8;
       const target45 = q45(a.cmdHd ?? a.hd);
       let h45 = q45(a.hd);
-      if (target45 !== h45) {
-        a.turnAcc += u * csDelta;
-        while (a.turnAcc >= 8 && target45 !== h45) {
-          a.turnAcc -= 8;
-          const cw = ((target45 - h45) % 8 + 8) % 8; // clockwise 45° steps
-          h45 = (h45 + (cw < 4 ? 1 : cw > 4 ? -1 : (a.cmdTurnDir < 0 ? -1 : 1)) + 8) % 8; // shortest way; exact 180° follows the order's side (default right)
-        }
-        if (target45 === h45) { a.turnAcc = 0; a.cmdTurnDir = 0; }
-      }
       a.hd = h45 * 45;
       // Literal engine step: every 2 clock-s the airborne record
       // steps 1 b-unit along U8[b3]; altitude steps ±2 b2-units
@@ -1423,6 +1413,35 @@ export class KennedyRadar {
       a.stepT += csDelta;
       if (a.stepT >= 2) {
         a.stepT -= 2;
+        // Turn step (W $3545-$3570, emulator probe_turn3): at grid
+        // phase visits (b0&7==2 && b1&7==4 of the pre-step position)
+        // the engine re-arms the turn accumulator (b8 = delta x8)
+        // and drains it 1 per phase visit, stepping b3 by its sign
+        // BEFORE the position step of the same visit.  Measured:
+        // poked b8=+2 at phase -> b8 2->1, b3 6->7, then the step
+        // itself flies the new heading.  So a heading order takes
+        // its first 45° step at the first phase point (<=1 dot
+        // away), then one per dot — the old turnAcc>=8 accumulator
+        // delayed the first step a full dot (user: aircraft set on
+        // final heading at the airport always rolled out ~1 mile
+        // wide of the corridor).  turnAcc here counts movement
+        // steps since the last turn step; phase points on
+        // misaligned tracks never occur, so the >=8 fallback (one
+        // per dot travelled) keeps the turn progressing there.
+        if (target45 !== h45) {
+          const b0i = Math.round((a.x + 12) / 2), b1i = Math.round(a.y);
+          const phaseNow = (b0i & 7) === 2 && (b1i & 7) === 4;
+          a.turnAcc += 1;
+          if (phaseNow || a.turnAcc >= 8) {
+            a.turnAcc = 0;
+            const cw = ((target45 - h45) % 8 + 8) % 8;
+            h45 = (h45 + (cw < 4 ? 1 : cw > 4 ? -1 : (a.cmdTurnDir < 0 ? -1 : 1)) + 8) % 8;
+            a.hd = h45 * 45;
+            if (h45 === target45) a.cmdTurnDir = 0;
+          }
+        } else {
+          a.turnAcc = 0;
+        }
         const b3 = (((6 - h45) % 8) + 8) % 8;
         a.x += U8[b3][0] * 2;
         a.y += U8[b3][1];

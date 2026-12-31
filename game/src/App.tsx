@@ -806,7 +806,9 @@ export default function App() {
       <div className="wwrap">
         {phase === 'menu' && menuView === 'main' && (
           <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
-            <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
+            <div className="ka-logowrap">
+              <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
+            </div>
 
             <div className="wrow ka-pickrow">
               <div className="ka-pick">
@@ -870,7 +872,7 @@ export default function App() {
             </div>
 
             <div className="wrow">
-              <button type="button" className="wbtn on-cyan" style={{ flex: 1 }} onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
+              <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
             </div>
 
             <div className="wrows ka-colmenu">

@@ -255,13 +255,23 @@
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
 .wcard.drop-open { overflow-y: visible; }
+.ka-logowrap {
+  width: 100%;
+  background: rgba(16, 87, 70, 0.68);
+  border-radius: 14px;
+  box-shadow: 0 0 3px 1px rgba(0, 0, 0, 0.78);
+  padding: 10px 0 8px;
+  margin-bottom: 4px;
+  text-align: center;
+}
 .ka-logo {
   display: block;
-  width: min(336px, 88%);
-  margin: 2px auto 10px;
+  width: min(313px, 86%);
+  margin: 0 auto;
   image-rendering: pixelated;
   filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55));
 }
+.ka-start { flex: 1; font-size: 23px; min-height: 56px; padding: 12px; }
 .ka-colmenu { margin-top: 2px; }
 .ka-colmenu .wbtn { width: 100%; min-height: 34px; }
 .ka-rules { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }

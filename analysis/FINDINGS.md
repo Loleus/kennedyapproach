@@ -2074,3 +2074,32 @@ Suite: full check_* scan clean after the change.
   .wlist cannot turn the card into its scroll container; the
   selected option now scrolls the LIST via scrollTop instead of
   scrollIntoView (which also scrolled the card).  TSC+vite PASS.
+
+## Turn law at grid phase (user: aircraft on final always ~1 mile wide)
+
+W $3545-$3570 decoded with K helpers ($8889 signext8 of top.lo,
+$88DC sign, $883F negate, $87B0 add-pop, $8755 add-SVAR):
+SV$70 (record b8) is the turn accumulator — re-armed at dot-phase
+visits ($3533: SV$70 = signext(SV$6C) x8, gated at $34CE/$34ED on
+b0&7==2 && b1&7==4 of the pre-step position), then per phase
+visit b3 += sign(SV$70) (&7) and SV$70 -= sign(SV$70), BEFORE the
+position step ($434C) of the same visit.
+Emulator probe_turn3 (tools/probe_turn3.py copy in /tmp): poked
+slot1 at phase (82,124) b3=6: b8=+2 -> b8 2->1, b3 6->7, step NW;
+b8=-2 -> b8 254->255, b3 6->5, step NE; b8=+8 -> one drain/step.
+Off-phase pokes never trigger the block.  So a heading order
+takes its first 45° step at the first phase point (<=1 dot),
+then one per dot.  The port's turnAcc (threshold 8, +0.5/csDelta)
+delayed the FIRST step a full dot — measured check_final_offset
+G1 (northbound, order 270 at airport latitude): rollout lat
+-15 px; with the phase law: -8 px (= W's own NW-leg geometry;
+ordering one dot early rolls out lat 0 and lands).  Port now
+steps b3 at phase visits (fallback >=8 steps since last turn
+step for misaligned tracks, where phase never occurs).  Suite
+clean.  Note: the older "45° per dot (manual)" probe measured
+the demo film's pursuit-driven cmd updates; the manual law is
+the phase drain above.
+Menu: logo re-cropped symmetric (border bbox x[148,444] y[63,111]
+in ka_title_live -> crop 313x61+140+57; the first crop had 44px
+dead margin on the left — "crooked"), full-width pill background
+(.ka-logowrap), START is now the biggest button (23px/56px).
