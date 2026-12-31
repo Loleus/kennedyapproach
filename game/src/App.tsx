@@ -104,7 +104,7 @@ function loadSettings(): Settings {
 
 interface HudSnap { paused: boolean; demo: boolean; turbo: boolean }
 
-interface ShiftMeta { airportIdx: number; skill: number; rk: number }
+interface ShiftMeta { airportIdx: number; skill: number; rk: number; seedByte?: number }
 interface SavedShift extends ShiftMeta { events: ReplayEvent[] }
 
 // title picture frame (bitmap screen dump)
@@ -332,11 +332,15 @@ export default function App() {
     setPhase('menu');
   }, []);
 
-  const startShift = useCallback((idx: number, opts?: { demo?: boolean; replaySkill?: number; replayEvents?: ReplayEvent[] }) => {
+  const startShift = useCallback((idx: number, opts?: { demo?: boolean; replaySkill?: number; replayEvents?: ReplayEvent[]; seedByte?: number }) => {
     sid.clear();
     const demo = !!opts?.demo;
     const sk = demo ? 1 : opts?.replaySkill ?? (offerSkill(rkRef.current, idx + 1) ?? 1);
-    const r = new KennedyRadar(RADARS[idx], sk, demo);
+    // $FB seed is raster-dependent at power-on in the original:
+    // a live shift draws a random byte; replays pass the byte
+    // recorded in the shift (legacy files fall back to $FF).
+    const seedByte = opts?.seedByte ?? (demo || opts?.replayEvents ? undefined : Math.floor(Math.random() * 256));
+    const r = new KennedyRadar(RADARS[idx], sk, demo, seedByte);
     r.onEvent = (e) => {
       if (e === 'land') sid.land();
       else if (e === 'crash') sid.crash();
@@ -353,7 +357,7 @@ export default function App() {
       isReplayRef.current = false;
       if (!demo) r.recording = true;
     }
-    shiftMetaRef.current = { airportIdx: idx, skill: sk, rk: rkRef.current };
+    shiftMetaRef.current = { airportIdx: idx, skill: sk, rk: rkRef.current, seedByte: r.seedByte };
     radarRef.current = r;
     // a replay returns to the same EVALUATION panel afterwards
     // (l800 -> GOTO 700), so keep its data; a fresh shift clears it
@@ -404,6 +408,7 @@ export default function App() {
       airportIdx: shiftMetaRef.current.airportIdx,
       skill: shiftMetaRef.current.skill,
       rk: shiftMetaRef.current.rk,
+      seedByte: shiftMetaRef.current.seedByte,
       events: [...r.recorded],
     };
     // l982: CF=INT((C2+29)/30), FP=INT((V20+29)/30)
@@ -445,7 +450,7 @@ export default function App() {
     const s = lastShiftRef.current;
     if (!s) { sid.deny(); return; }
     const blob = new Blob([JSON.stringify({
-      v: 1, airportIdx: s.airportIdx, skill: s.skill, rk: s.rk, events: s.events,
+      v: 1, airportIdx: s.airportIdx, skill: s.skill, rk: s.rk, seedByte: s.seedByte, events: s.events,
     })], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -472,7 +477,7 @@ export default function App() {
       // l800 INSTANT REPLAY
       const s = lastShiftRef.current;
       if (!s) { sid.deny(); return; }
-      startShift(s.airportIdx, { replaySkill: s.skill, replayEvents: s.events });
+      startShift(s.airportIdx, { replaySkill: s.skill, replayEvents: s.events, seedByte: s.seedByte });
     } else if (idx === 3) {
       // l850 SAVE REPLAY (to a file; then back to eval options)
       saveReplay();
@@ -737,10 +742,10 @@ export default function App() {
     if (!file) return;
     file.text().then((txt) => {
       try {
-        const j = JSON.parse(txt) as { airportIdx?: number; skill?: number; events?: ReplayEvent[] };
+        const j = JSON.parse(txt) as { airportIdx?: number; skill?: number; seedByte?: number; events?: ReplayEvent[] };
         if (typeof j.airportIdx !== 'number' || j.airportIdx < 0 || j.airportIdx > 4 ||
             typeof j.skill !== 'number' || !Array.isArray(j.events)) throw new Error('bad replay');
-        startShift(j.airportIdx, { replaySkill: j.skill, replayEvents: j.events });
+        startShift(j.airportIdx, { replaySkill: j.skill, replayEvents: j.events, seedByte: typeof j.seedByte === 'number' ? j.seedByte : undefined });
       } catch { sid.deny(); }
     });
   };

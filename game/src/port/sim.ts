@@ -137,6 +137,7 @@ export interface Aircraft {
   takeoffCleared: boolean;   // departure roll starts only after a TRANSMITTED climb order (stick release / keys), never from live drag-aim alone
   stage: number;             // W $333E b10 countdown: burst 0; timed arrival 5..1 (letter, no icon), 0 = active
   stageT: number;            // clock-s accumulated toward the next b10 decrement (every 15)
+  lastStepClock?: number;    // clockSec of last movement step (optional for test fixtures)
 }
 
 // Shift length per skill (6.PRG DATA l31 T%(1..5); BASIC line 939
@@ -155,10 +156,9 @@ export const SHIFT_HOURS = SHIFT_T;
 // seed = seed*5+1 (ASL/ASL/ADC/ADC #1), pushed as a byte.
 // Replaces the port's invented mulberry32.  The $FB init value
 // (set by K/BASIC init, raster-dependent) is not decoded; the
-// constructor hashes airport+skill into the seed byte as a
-// documented stand-in.  Determinism per shift is preserved
-// (the port's instant-replay depends on it, as does the
-// original's fixed timetable).
+// constructor draws a random byte for a live shift
+// (raster-dependent at power-on); demo/replay use the
+// fixed byte recorded in the shift (r.seedByte).
 function lcg888F(seedByte: number): () => number {
   let s = seedByte & 0xFF;
   return () => {
@@ -383,7 +383,6 @@ export class KennedyRadar {
   oppAcc = 0;
   slotCursor = 0;
   tickOpp = 0; // gate-passing passes toward the next clock-s
-  stepAcc = new Map<number, number>(); // per-aircraft sweeps since last movement step
   stepsTaken = 0; // movement-step counter (test visible)
   turbo = false; // SPACE held: the $8121 gate is skipped (original $2706)
   animT = 0; // real seconds; station sprite pointers cycle every ~5.5 frames (trace)
@@ -446,6 +445,7 @@ export class KennedyRadar {
   };
   shiftEndSec: number; // clockSec at which the shift ends (clockSec + T%(skill)*600)
   rng: () => number;   // K $888F LCG stream (see lcg888F above)
+  seedByte: number;    // $FB seed byte in effect (replay record)
   airportPage: number[] = AIRPORT_PAGES[1]; // verbatim $95A0 page (by M)
   replaying = false;
   onEvent: ((e: string) => void) | null = null; // 'radio'|'land'|'crash'|'conflict' -> SID
@@ -508,14 +508,15 @@ export class KennedyRadar {
     }
   }
 
-  constructor(airport: RadarAirport, skill: number, demo: boolean) {
+  constructor(airport: RadarAirport, skill: number, demo: boolean, seedByte?: number) {
     this.airport = airport; this.skill = skill; this.demo = demo;
     this.shiftEndSec = this.clockSec + (SHIFT_LEN_SEC[Math.max(1, Math.min(5, skill)) - 1] ?? 600);
     // $FB seed byte (BASIC l549/l252/l800: RC = PEEK($C58F) =
     // $FF for a new game, RC = 0 for demo/replay).  $888F has
     // exactly three call sites, all inside the $3E9C activation,
     // so the whole generator stream is a function of this byte.
-    this.rng = lcg888F(demo ? 0 : 0xFF);
+    this.seedByte = seedByte ?? (demo ? 0 : 0xFF);
+    this.rng = lcg888F(this.seedByte);
     this.clockStartSec = this.clockSec;
     this.bank = airport.bank;
     this.bmpBase = airport.bank + airport.charsetRel;
@@ -853,6 +854,7 @@ export class KennedyRadar {
       // steered by heading orders; that stand-in is deleted.
       mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0, takeoffCleared: false,
       stage: timed && destIsAirport ? 5 : 0, stageT: 0,
+      lastStepClock: this.clockSec, // movement step due 2 clock-s later
     });
     return true;
   }
@@ -1064,14 +1066,11 @@ export class KennedyRadar {
       const pass = 2 * slot >= this.throttle;
       const a = this.aircraft.find((x) => x.slot === slot);
       if (a && a.state !== 'DONE' && a.stage === 0) {
-        const acc = (this.stepAcc.get(a.id) ?? 0) + 1;
-        // movement step due after 42 slot-passes (2 clock-s)
-        if (pass && acc >= 42) {
-          this.stepAcc.set(a.id, acc - 42);
+        // movement step every 2 clock-s on a gate-passing
+        // visit (serveStep stamps lastStepClock)
+        if (pass && this.clockSec - (a.lastStepClock ?? 0) >= 2) {
           this.serveStep(a, 2);
           this.stepsTaken++;
-        } else {
-          this.stepAcc.set(a.id, acc);
         }
       }
       if (pass) {
@@ -1206,6 +1205,7 @@ export class KennedyRadar {
             // whistle — corrections 12/14).
             this.onBlip?.('newplane');
           }
+          if (a.stage === 0) a.lastStepClock = this.clockSec;
         }
       }
     }
@@ -1440,6 +1440,7 @@ export class KennedyRadar {
       // inbound circling in the hold is being delayed, one raw
       // second per engine tick it spends holding
       if (a.destIsAirport && a.holding && a.state === 'INBOUND') this.stats.delaySec += csDelta * CLOCK_PER_TICK;
+    a.lastStepClock = this.clockSec;
   }
 
   private checkConflicts(): void {

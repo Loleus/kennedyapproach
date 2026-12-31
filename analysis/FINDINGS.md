@@ -1888,3 +1888,29 @@ untouched.
   unpinned; port system events are pips, not speech).
 - check_pace: +3 reload asserts (8/25/120).  Suite green,
   TSC+vite PASS.  Sounds untouched.
+
+## User bugs fixed: frozen movement step law; fixed $FB seed
+
+- Movement frozen (user: "samoloty stoją w miejscu" persisted
+  after stage 3): stepAcc counted OWN-slot passes -- 42 passes
+  x 26 sweeps = ~18.5 s per movement step (13 steps/60 s
+  fleet-wide in check_pace).  Fix: per-aircraft lastStepClock;
+  a gate-passing visit steps when clockSec-lastStepClock >= 2
+  (serveStep stamps it; stage->0 transition re-arms it).
+  stepsTaken 473/60 s no-speech.  Turbo/direct-tick wrapper
+  unchanged (csDelta=1, stamps every tick).
+- Layout always identical (user): player seed was the fixed
+  BASIC byte $FF for every shift.  Original $FB is
+  raster-dependent at power-on (K/BASIC init; port comment
+  already flagged it undecided).  Live shifts now draw a
+  random seed byte in App; KennedyRadar takes an optional
+  seedByte (default: demo 0, player $FF -- tests and legacy
+  replays unchanged).  App records r.seedByte into
+  shiftMeta/lastShift/replay file (seedByte field; legacy
+  files without it fall back to $FF); instant/file replays
+  pass it back.
+- Clock still ~3.7 clock-s/s no-speech vs probe9 natural
+  2.67/s: port throttle rests at 0 between player speeches,
+  while the original reloads 60 at $3BEF ~1.4x/s in natural
+  serve.  Pinning that trigger is the next pace step.
+  Sounds untouched.
