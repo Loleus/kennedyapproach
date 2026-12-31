@@ -2293,3 +2293,17 @@ departures spawn at DAL/WSH/LGA rolling E/N/NE with liftoff hd
 landing at WSH = EL; ATL west final CP).  Suite re-run green:
 manual_land, finals, hold_circle, hold_mouse, hold2, delay,
 exit, star2, altbar, den_rwy.  TSC 0, build OK.
+
+Addendum (user note, checked 2026-12-28): gate11 = the boards'
+second (satellite) airport, mainly light aviation.  Draw stats
+(sv76 type rule: LIGHT iff sv76!=1): same-field departures
+(gate11, sv68=11) are LIGHT on every board that has them (FTW
+r5, DCA r16, NYC r3/r18); gate11->home (sv68=10) also LIGHT;
+most other gate11 departures LIGHT too (NYC 5/6), except a few
+JET draws (DCA r2/r14/r15, NYC r15) - the generator rule, kept
+literal in the port.  Scheduled arrivals to gate11 (AIR,
+sv68=11): DCA 3 table entries, NYC 4, FTW 0 (DAL receives none;
+a sv68=10 arrival landing there is EL).  Boot spawn records
+slot3/slot4 sit exactly at the NYC gate11 point (b0=74,b1=84).
+Dwell rule re-verified at $40A1: SV72=60 iff SV68==10 exactly
+($8B2A carry iff SV68-9==1), else 240 - port unchanged.
