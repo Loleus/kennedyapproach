@@ -255,21 +255,21 @@
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
 .wcard.drop-open { overflow-y: visible; }
+/* logo band: FULL card-width background bleeding edge-to-edge
+   through the card padding (user: no pill/extra frame, logo with
+   full background, bigger). Top corners match the card radius. */
 .ka-logowrap {
-  width: 100%;
+  margin: -11px -11px 4px;
   background: rgba(16, 87, 70, 0.68);
-  border-radius: 14px;
-  box-shadow: 0 0 3px 1px rgba(0, 0, 0, 0.78);
-  padding: 10px 0 8px;
-  margin-bottom: 4px;
+  border-radius: 23px 23px 0 0;
+  padding: 16px 22px 12px;
   text-align: center;
 }
 .ka-logo {
   display: block;
-  width: min(313px, 86%);
-  margin: 0 auto;
+  width: 100%;
+  height: auto;
   image-rendering: pixelated;
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55));
 }
 .ka-start { flex: 1; font-size: 23px; min-height: 56px; padding: 12px; }
 .ka-colmenu { margin-top: 2px; }
