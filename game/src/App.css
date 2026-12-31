@@ -259,10 +259,10 @@
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
 .wcard.drop-open { overflow-y: visible; }
-/* logo background: solid, sized EXACTLY to the wordmark glyphs.
-   The PNG (313x61, untouched) carries the glyphs in a 303x55 bbox
-   at offset (2,0); the crop container below has the glyph size and
-   the <img> inside is offset to show only the glyphs. */
+/* logo background: solid, sized EXACTLY to the logo plaque.
+   The PNG (313x61, untouched) carries the framed wordmark in a
+   297x49 bbox at offset (8,6); stray fragments in row 0 / cols 2-7
+   sit OUTSIDE the frame and are clipped by the crop container. */
 .ka-logowrap {
   margin: -11px -11px 4px;
   padding: 16px 22px 12px;
@@ -274,16 +274,16 @@
 .ka-logocrop {
   position: relative;
   overflow: hidden;
-  width: 96.81%; /* 303/313 glyph width fraction of the PNG */
-  aspect-ratio: 303 / 55;
+  width: 94.89%; /* 297/313 frame width fraction of the PNG */
+  aspect-ratio: 297 / 49;
   margin: 0 auto;
   background: rgb(16, 87, 70); /* solid full background behind the logo glyphs only */
 }
 .ka-logo {
   position: absolute;
-  left: -0.66%; /* -2/303: glyph bbox x-offset inside the PNG */
-  top: 0;
-  width: 103.3%; /* 313/303: full PNG width relative to the crop box */
+  left: -2.69%; /* -8/297: frame x-offset inside the PNG */
+  top: -12.24%; /* -6/49: frame y-offset inside the PNG */
+  width: 105.39%; /* 313/297: full PNG width relative to the crop box */
   height: auto;
   image-rendering: pixelated;
 }
