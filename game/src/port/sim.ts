@@ -1354,15 +1354,17 @@ export class KennedyRadar {
           a.stepT += csDelta;
           if (a.stepT >= 2) {
             a.stepT -= 2;
-            // Ground step direction is the runway heading byte,
-            // always: W's ground snippets ($36E8-$379C) write
-            // counters/timers only — b3 is never rewritten on the
-            // ground, so heading orders (cmdHd) cannot bend the
-            // roll; they apply through the airborne turn law after
-            // liftoff.  (User reports: plane turned already on the
-            // airport, and the old TAXI +90 leg — invented — sent
-            // landed aircraft up-screen across the field.)
-            const h45g = (((Math.round(rwyHd / 45)) % 8) + 8) % 8;
+            // Ground step = literal $434C step along U8[b3] from the
+            // record's own position: W never rewrites b3 on the
+            // ground (turn law $3545 is airborne-only, gated out at
+            // $34B7 for bit7 records), so a landed aircraft keeps
+            // stepping along its touchdown heading from the
+            // touchdown point — heading orders cannot bend the taxi,
+            // and there is no teleport to an airport/tower cell.
+            // Departures roll along the runway heading from the
+            // threshold spawn; landed records keep their own heading.
+            const groundHd = a.state === 'ROLLOUT' ? a.hd : rwyHd;
+            const h45g = (((Math.round(groundHd / 45)) % 8) + 8) % 8;
             const b3g = (((6 - h45g) % 8) + 8) % 8;
             a.x += U8[b3g][0] * 2;
             a.y += U8[b3g][1];

@@ -256,6 +256,7 @@ export default function App() {
   const shiftMetaRef = useRef<ShiftMeta>({ airportIdx: 0, skill: 1, rk: 1 });
   const lastShiftRef = useRef<SavedShift | null>(null);
   const isReplayRef = useRef(false);
+  const replayFromFileRef = useRef(false); // loaded from disk -> back to menu after (l217)
 
   const titleFrame = useMemo(() => buildTitleFrame(), []);
 
@@ -429,11 +430,13 @@ export default function App() {
     // otherwise keep playing over the evaluation screen forever
     sid.clear();
     if (isReplayRef.current) {
-      // l800: instant replay returns to the EVALUATION options
-      // without redoing the accounting
+      // replays never redo the accounting (the l800/l217 paths skip
+      // l600): instant replay returns to EVALUATION (l800->700),
+      // a replay loaded from disk returns to OPTIONS (l217->100)
       radarRef.current = null;
       setHud(null);
-      setPhase('eval');
+      if (replayFromFileRef.current) { replayFromFileRef.current = false; enterMenu('keep'); }
+      else setPhase('eval');
       return;
     }
     // keep the recorded inputs for instant/save replay (l800/l850)
@@ -511,6 +514,7 @@ export default function App() {
       // l800 INSTANT REPLAY
       const s = lastShiftRef.current;
       if (!s) { sid.deny(); return; }
+      replayFromFileRef.current = false;
       startShift(s.airportIdx, { replaySkill: s.skill, replayEvents: s.events, seedByte: s.seedByte });
     } else if (idx === 3) {
       // l850 SAVE REPLAY (to a file; then back to eval options)
@@ -779,6 +783,7 @@ export default function App() {
         const j = JSON.parse(txt) as { airportIdx?: number; skill?: number; seedByte?: number; events?: ReplayEvent[] };
         if (typeof j.airportIdx !== 'number' || j.airportIdx < 0 || j.airportIdx > 4 ||
             typeof j.skill !== 'number' || !Array.isArray(j.events)) throw new Error('bad replay');
+        replayFromFileRef.current = true;
         startShift(j.airportIdx, { replaySkill: j.skill, replayEvents: j.events, seedByte: typeof j.seedByte === 'number' ? j.seedByte : undefined });
       } catch { sid.deny(); }
     });
@@ -921,6 +926,7 @@ export default function App() {
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
               <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
+              <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj powtórkę z pliku')}</button>
             </div>
           </div>
         )}
@@ -1094,9 +1100,6 @@ export default function App() {
                   <span className="ka-name">{T('Restart całej gry')}</span>
                 </button>
               )}
-            </div>
-            <div className="wrow" style={{ marginTop: 8 }}>
-              <button type="button" className="wbtn" style={{ flex: 1 }} onClick={click(() => fileRef.current?.click())}>{T('Wczytaj powtórkę z pliku')}</button>
             </div>
           </div>
         )}
