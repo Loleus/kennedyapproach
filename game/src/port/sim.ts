@@ -1810,8 +1810,15 @@ export class KennedyRadar {
     }
     // aircraft icons drawn into the bitmap (original engine behaviour);
     // sprite ptrs: 0 = selection cursor, 1-7 = radar stations
-    for (let ai = 0; ai < this.aircraft.length; ai++) {
-      const a = this.aircraft[ai];
+    // Draw order: pool order first, the SELECTED aircraft last so
+    // its glyph/detail stay readable on top of a same-point stack
+    // (departures share one threshold point per field — W gate).
+    const drawOrder = this.selectedId !== null
+      ? [...this.aircraft.filter(a => a.id !== this.selectedId),
+         ...this.aircraft.filter(a => a.id === this.selectedId)]
+      : this.aircraft;
+    for (let ai = 0; ai < drawOrder.length; ai++) {
+      const a = drawOrder[ai];
       if (a.stage > 0) continue; // b10!=0: $902D skips the stamp until activation
       const grp = TYPE_GRP[a.type] ?? 1;
       // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
@@ -2280,13 +2287,28 @@ export class KennedyRadar {
     // 0-199 incl. the bar area: bar rows are still radar screen
     // and top-gate icons draw there).  Fully off-bitmap aircraft
     // cannot be picked.
-    let best: Aircraft | null = null, bd = 26;
+    //
+    // Departures spawn stacked at ONE threshold point per field
+    // (W generator gate point; ATL (144,124) etc.), so several
+    // records can share iconCentre to the pixel.  The original
+    // cursor scan ($2B89) tests records in pool-slot order with a
+    // +-4 px gate test and takes the FIRST match; re-clicking the
+    // same spot therefore walks the stack.  Mirror that here:
+    // among records tied at the best distance (within 1 px), if
+    // the currently selected one is in the tie group, pick the
+    // NEXT one cyclically in slot order; otherwise the first.
+    let bd = 26;
+    const tied: Aircraft[] = [];
     for (const a of this.aircraft) {
       if (!iconVisible(a)) continue;
       const c = iconCenter(a);
       const d = Math.hypot(c.x - x, c.y - y);
-      if (d < bd) { bd = d; best = a; }
+      if (d < bd - 1) { bd = d; tied.length = 0; tied.push(a); }
+      else if (d <= bd + 1 && tied.length) tied.push(a);
     }
-    return best;
+    if (!tied.length) return null;
+    if (tied.length === 1) return tied[0];
+    const si = tied.findIndex(a => a.id === this.selectedId);
+    return si >= 0 ? tied[(si + 1) % tied.length] : tied[0];
   }
 }

@@ -2307,3 +2307,33 @@ a sv68=10 arrival landing there is EL).  Boot spawn records
 slot3/slot4 sit exactly at the NYC gate11 point (b0=74,b1=84).
 Dwell rule re-verified at $40A1: SV72=60 iff SV68==10 exactly
 ($8B2A carry iff SV68-9==1), else 240 - port unchanged.
+
+## Parked-stack spawn point + cursor selection (2026-12-28, user report)
+
+User: departures seem all stacked at once ("nie wiadomo którego się
+naciska, glify zlewają się w dwie plamy"); in the original, cursor
+over the EMPTY airport highlights the first-from-left plane on the
+purple strip (X at ALT) and gives it alt+heading 0. Verified in W:
+
+- Spawn point IS a single threshold point per field (generator gate
+  point; ATL (144,124) = east end of the westbound strip). No
+  de-stack spacing exists in W — the 24px queue was invented and
+  walked off the strip end; stacking is original behaviour.
+- Records are told apart by BAR COLUMN + detail letter (detail
+  in row 4, $46B2), selected column WHITE. Gate-busy allocator
+  ($3FC1) applies only to gates <= 9; gate 10/11 departures are
+  unlimited (port already matches) — the stack genuinely grows.
+- Cursor scan ($2B89, serve loop): tests records in POOL-SLOT
+  order (DEX DEX from $19 down), |b0*2 − gateX| port-side ±4 px
+  gate test on X, then proj-vs-cursor Y test ±4 px; FIRST match
+  wins. Re-clicking the same spot therefore walks the stack in
+  slot order. Slot 0 is the engine cursor record ($90E4: no main
+  icon blit); $902D stamps parked b10=$80 records too (no row
+  clip; bar redraw happens BEFORE stamps, $902F order).
+
+Port fix (this commit): pickNearest tie-breaking mirrors the scan —
+records tied within 1 px of best distance cycle in slot order,
+next-after-selected on re-click (check_stackpick: 1,2,3,4,1).
+Selected aircraft is drawn LAST (tops the stack); unselected
+records keep pool order. Spawn points, generator, dwell and the
+gate-busy rule unchanged.
