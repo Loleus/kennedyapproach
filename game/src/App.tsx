@@ -339,7 +339,8 @@ export default function App() {
     // $FB seed is raster-dependent at power-on in the original:
     // a live shift draws a random byte; replays pass the byte
     // recorded in the shift (legacy files fall back to $FF).
-    const seedByte = opts?.seedByte ?? (demo || opts?.replayEvents ? undefined : Math.floor(Math.random() * 256));
+    const seedByte = opts?.seedByte ?? (demo || opts?.replayEvents ? undefined
+      : (window.crypto?.getRandomValues(new Uint8Array(1))?.[0] ?? Math.floor(Math.random() * 256)));
     const r = new KennedyRadar(RADARS[idx], sk, demo, seedByte);
     r.onEvent = (e) => {
       if (e === 'land') sid.land();

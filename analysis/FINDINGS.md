@@ -1998,3 +1998,25 @@ shape (hold ~0, decay 0.51 s) instead of the provisional
 unmeasured (no $849A/$448A hits unattended) -- provisional
 short gates kept.  Audio tests green (BLIPS/LEVELS/CLICKS/
 KEYREL).  Awaiting user audition of the longer decay.
+
+## User follow-ups: transit counting root; layout sameness explained
+
+- Transits at 4000-5000 ft uncounted (user correction to the
+  alt<1000 theory): the missing flights are destIsAirport
+  arrivals (sv68==10) crossing the sector and leaving
+  without landing -- port classified them badExits only.
+  W $36D5 INCs CP (SV$06) at every boundary-verdict tail,
+  so a701557 now credits completions++ at every sector exit
+  (EX/EE kept).  Node sim (full ATL shift, seeds 0/255):
+  no zombie aircraft, exits credit CP+EX as coded.
+- Layout identical across refreshes (user): player seed is
+  random per shift (crypto byte now).  Measured ATL skill-1
+  burst distribution over all 256 seeds: only 8 distinct
+  POSITION layouts exist (D=10 table: gates [10x5,2,3,1,3,1]
+  -> AIR at 3 gate points, GRD always at field point);
+  top layout (AIR north+south + 2 GRD) = 73/256, and it is
+  also the fixed DEMO seed-0 layout.  Callsigns/kinds vary
+  per seed (10/10 distinct in sample).  Original tables
+  verbatim -- same clustered variety at skill 1.  If the
+  sameness persists in a NEW GAME (not demo), suspect a
+  cached bundle (hard refresh Ctrl+Shift+R).
