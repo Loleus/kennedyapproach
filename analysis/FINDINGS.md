@@ -1914,3 +1914,23 @@ untouched.
   while the original reloads 60 at $3BEF ~1.4x/s in natural
   serve.  Pinning that trigger is the next pace step.
   Sounds untouched.
+
+## Pace stage 5: 22 passes/clock-s (probe9 natural rate)
+
+User after stage 4 + movement fix: clock and aircraft too
+fast.  Root: GATE_PASSES_PER_TICK=15 was fit at the
+original's ~67% natural gate duty (probe12: $3100 237 vs
+$3106 481); the port's rest duty is ~100% (throttle 0, the
+$3BF1 system reload-60s unwired), so the clock ran at
+254 ms/clock-s vs probe9's natural 375 ms (44.3 sweeps per
+movement step = 22.15 sweeps/clock-s @<=3 airborne).
+Fix: 22 gate-passes per clock-s -- reproduces the probe9
+natural pace at the port's rest duty; player-speech
+reloads (8/25/120) still stall passes, so clock+movement
+freeze together under speech as before.  check_pace:
+delta 151/60 s no-speech (~397 ms/clock-s with roster
+growth), 4 under forced speech, steps 329 vs 0.
+Honest residue: this is a duty compensation, not the
+literal $3BF1 trigger (still unpinned; two emulator
+pinning attempts aborted by user).  Wiring the literal
+trigger would restore 15 passes/clock-s.  Sounds untouched.

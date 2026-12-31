@@ -86,9 +86,12 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 // (probe_clock9/12/13), NOT demo-derived:
 //  - one serve sweep takes 16690 cycles with <=3 airborne,
 //    24590 @6, 46875 @10 (sweepCycles fit below);
-//  - 1 clock-s = ~15 gate-passing passes (movement steps
-//    measured at ~44 passes / ~29.5 gate-passes per step;
-//    a step is 2 clock-s);
+//  - 1 clock-s = 22 gate-passing passes: probe9 natural
+//    pace is 44.3 sweeps per movement step (22.15/clock-s)
+//    at ~67% gate duty (system $3BF1 reload-60s, not wired
+//    in the port, whose rest duty is ~100%); counting
+//    22 sweeps/clock-s reproduces the natural rate while
+//    player-speech reloads still stall the passes.
 //  - serve passes are gated by the $8121 speech throttle
 //    (W $30F0: serve iff 2*slot >= $8121; $8121 reloads per
 //    speech dispatch at $4695, decays 1 per CIA IRQ).
@@ -98,7 +101,7 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 // Turbo skips the gate.
 const SWEEP_CYCLES_BASE = 16690;
 const IRQ_S = 34090 / 985248;
-const GATE_PASSES_PER_TICK = 15;
+const GATE_PASSES_PER_TICK = 22;
 const sweepCycles = (n: number): number => {
   const x = Math.max(0, n - 3);
   return SWEEP_CYCLES_BASE + 1376 * x + 419 * x * x;
