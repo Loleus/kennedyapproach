@@ -84,8 +84,12 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 // original.
 // Serve-cadence clock law — player-mode emulator measurements
 // (probe_clock9/12/13), NOT demo-derived:
-//  - one serve sweep takes 16690 cycles with <=3 airborne,
-//    24590 @6, 46875 @10 (sweepCycles fit below);
+//  - one serve sweep takes 16690 INSTRUCTIONS with <=3
+//    airborne (24590 @6, 46875 @10; probe9 counts, long
+//    mislabeled cycles).  Probe17/18 opcode mix over the
+//    steady serve loop: 3.63 base cycles/instr (6502 table)
+//    + branch/page penalties ~= SWEEP_K below, so a sweep
+//    is ~61.8k cycles ~= 62.7 ms and clock-s ~1.38 s;
 //  - 1 clock-s = 22 gate-passing passes: probe9 natural
 //    pace is 44.3 sweeps per movement step (22.15/clock-s)
 //    at ~67% gate duty (system $3BF1 reload-60s, not wired
@@ -102,9 +106,10 @@ const CS_NAMES = ['UN', 'AM', 'DL', 'AF', 'N'];
 const SWEEP_CYCLES_BASE = 16690;
 const IRQ_S = 34090 / 985248;
 const GATE_PASSES_PER_TICK = 22;
+const SWEEP_K = 3.7; // measured cycles per instruction (probe17/18 mix)
 const sweepCycles = (n: number): number => {
   const x = Math.max(0, n - 3);
-  return SWEEP_CYCLES_BASE + 1376 * x + 419 * x * x;
+  return (SWEEP_CYCLES_BASE + 1376 * x + 419 * x * x) * SWEEP_K;
 };
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
 const CLOCK_PER_TICK = 1; // game seconds per tick

@@ -1934,3 +1934,29 @@ Honest residue: this is a duty compensation, not the
 literal $3BF1 trigger (still unpinned; two emulator
 pinning attempts aborted by user).  Wiring the literal
 trigger would restore 15 passes/clock-s.  Sounds untouched.
+
+## Pace stage 6 (retraction): probe "cycles" were instructions
+
+User: clock still races, planes too fast.  Root found:
+probe9/12 measured CPU STEP counts (instructions executed)
+and every pace entry since called them cycles.  The rig
+fires IRQ every 34090 steps and counts nothing else, so
+all "seconds" derived from steps/985248 are instruction
+time, ~SWEEP_K too small.
+- Probe17/18: opcode mix over steady serve (1.2M/1.0M
+  instr sampled): 3.63 base cycles/instr by the 6502
+  table (top: LDA abs,Y / INY / LDA (zp),Y copy loops;
+  branches 10.4%).  With taken-branch and page-cross
+  penalties ~= 3.7 cycles/instr.
+- Real law: sweep @<=3 airb = 16690 instr ~= 61.8k cycles
+  ~= 62.7 ms; natural step = 44.3 sweeps ~= 2.8 s;
+  clock-s = 22 sweeps ~= 1.38 s (user: original tick >1 s).
+  Port sweepCycles now multiplies the instruction fit by
+  SWEEP_K=3.7.  check_pace: clock delta 43/60 s (1.40 s/s),
+  steps 77 (per-plane step ~3.3 s vs rig-derived 2.8 s --
+  visit quantization on the 26-slot grid, noted).
+- Retracts the absolute-second readings in the probe9
+  table and stages 1-5 (intervals in instructions stand;
+  duty/pass counts stand; only the time unit was wrong).
+  Turbo tick (5-IRQ latch cycles) unaffected.
+  Sounds untouched.
