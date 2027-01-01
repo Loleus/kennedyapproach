@@ -2927,3 +2927,20 @@ DEN/DCA clones, 6c/7 storm cadence):
   original file data; port `routes.ts` paths are vestigial (mode
   ROUTE is never engaged; HOLD is a continuous turn), so no straight
   corridor segment is flown by the port.
+
+## CLEAR-LAND latch removed (user report, 2026-12-28)
+
+User report: ordering landing once in flight locked the aircraft
+(only turning possible) and was trivially triggered by accident.
+Root cause: the port-only `landCommitted` latch (added 0b80fa7 on an
+earlier user order; already noted there as absent from W) engaged the
+moment ANY altitude order reached 0 for a dest-field aircraft —
+stick-down walks the order 1000 ft per serve visit to 0 under the
+rate law, so a brief accidental drag latched it. Re-verified in
+original: stick path $31A5->$31F4 has no SV$20==0 gate; $2F67 treats
+SV$20==0 as phrase 39 only. There is NO latch in the original: order
+0 is a plain altitude order, re-orderable at any time until the
+touchdown verdict. Port: `landCommitted` field and all sets/reads
+removed (stick, keys, setAlt, LAND, HOLD guards, touchdown/EXIT
+clears); rules text corrected. `check_descent` updated (climb after
+0 works via keys/setAlt/stick-up; LAND re-orders 0). MANUAL-LAND-OK.

@@ -143,7 +143,6 @@ export interface Aircraft {
   holding: boolean;          // true once circling the airport-hold oval
   routeBeforeHold: [number, number][] | null; // corridor route saved on entering the hold
   landing: boolean;
-  landCommitted: boolean; // CLEAR->LAND commit (user order): altitude orders up are ignored, only turning remains, until touchdown
   rollT: number;             // ticks spent in ROLLOUT/TAXI ground states
   takeoffCleared: boolean;   // departure roll starts only after a TRANSMITTED climb order (stick release / keys), never from live drag-aim alone
   stage: number;             // W $333E b10 countdown: burst 0; timed arrival 5..1 (letter, no icon), 0 = active
@@ -836,7 +835,7 @@ export class KennedyRadar {
       // (MANUAL): the engine record steers by heading byte only —
       // no auto-corridor, no auto-hold.  The demo film's autopilot
       // steered by heading orders; that stand-in is deleted.
-      mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, landCommitted: false, rollT: 0, takeoffCleared: false,
+      mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0, takeoffCleared: false,
       parked: !destIsAirport, // GRD records are created dormant (b10=$80)
       stage: timed && destIsAirport ? 5 : 0, stageT: 0, sched: 160, schedT: 0,
       lastStepClock: this.clockSec, // movement step due 2 clock-s later
@@ -1160,12 +1159,10 @@ export class KennedyRadar {
       const dir = effDy < 0 ? 1 : -1;
       const cur = sa.cmdAlt ?? this.fireBaseAlt;
       let next = cur + dir * 1000;
-      if (sa.landCommitted && next > 0) next = 0; // CLEAR LAND commit: turn only
       next = Math.max(0, Math.min(9500, Math.round(next / 500) * 500));
       if (next !== sa.cmdAlt) this.onBlip?.('fire'); // fx pip per 1000 ft step
       sa.landing = false;
       sa.cmdAlt = next;
-      if (next === 0 && sa.destIsAirport) sa.landCommitted = true;
     }
     this.stickAltSteps = 0;
   }
@@ -1345,7 +1342,7 @@ export class KennedyRadar {
             // touchdown point ($464E sets b10=$FF, blits, deselects)
             // — landed aircraft disappear mid-strip with ALT 0
             // (user-verified original); there is no visible rollout.
-            a.state = 'DONE'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false; a.landCommitted = false;
+            a.state = 'DONE'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false;
             a.landGate = fg;
             touchedDown = true;
             this.creditLanding(a);
@@ -2107,25 +2104,19 @@ export class KennedyRadar {
   altitudeSelected(deltaFt: number): void {
     this.record('alt', [deltaFt]);
     const a = this.selected(); if (!a) return;
-    // CLEAR LAND commit (user order): after the landing order only
-    // turning remains possible — climb orders are ignored.
-    if (a.landCommitted && deltaFt > 0) return;
     a.cmdAlt = snap500(snap500(a.cmdAlt ?? a.alt) + deltaFt);
     this.onBlip?.('fire');
     this.keyDirty = true;
     a.takeoffCleared = a.cmdAlt > 0;
     if (a.cmdAlt > 0) a.parked = false;
-    if (a.cmdAlt === 0 && a.destIsAirport) a.landCommitted = true;
   }
   setAltitudeSelected(ft: number): void {
     this.record('setAlt', [ft]);
     const a = this.selected(); if (!a) return;
-    if (a.landCommitted && ft > 0) return;
     a.cmdAlt = snap500(ft);
     a.takeoffCleared = a.cmdAlt > 0;
     if (a.cmdAlt > 0) a.parked = false;
     this.keyDirty = true;
-    if (a.cmdAlt === 0 && a.destIsAirport) a.landCommitted = true;
   }
   // W $2B01 adjust loop: while the stick is deflected the serve
   // loop speaks ESS phrase 8 per iteration ($4695 plain speak in
@@ -2234,7 +2225,6 @@ export class KennedyRadar {
   private transmitStickHold(): boolean {
     const a = this.selected();
     if (!a || a.alt <= 0 || a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'DONE') return false;
-    if (a.landCommitted) return false; // after CLEAR LAND only turning remains
     if (a.holding) { this.holdSent = true; return true; }
     this.enterHold(a);
     a.landing = false; a.cmdHd = null; a.cmdAlt = null;
@@ -2283,7 +2273,6 @@ export class KennedyRadar {
     if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
     a.mode = 'MANUAL'; a.landing = false;
     a.cmdAlt = 0;
-    if (a.destIsAirport) a.landCommitted = true; // committed: only turning remains (user order)
     this.sayLand(a);
   }
   // HOLD: send an inbound aircraft to hold at the airport fix/VOR
@@ -2329,7 +2318,6 @@ export class KennedyRadar {
   holdSelected(): void {
     this.record('hold', []);
     const a = this.selected(); if (!a || !a.destIsAirport) return;
-    if (a.landCommitted) return; // after CLEAR LAND only turning remains
     if (a.state === 'ROLLOUT' || a.state === 'TAXI') return;
     // toggle for H key / HOLD button (extra to the stick): pressing
     // it on an already-circling aircraft releases it to the route
@@ -2348,7 +2336,6 @@ export class KennedyRadar {
     // this; Backspace/EXIT is a keyboard adaptation of that.
     a.cmdHd = a.hd;
     a.cmdAlt = 4000; // manual: aircraft exit the area at 4000 ft
-    a.landCommitted = false;
     a.takeoffCleared = true;
     a.destIsAirport = false;
     this.ack(a, true);
