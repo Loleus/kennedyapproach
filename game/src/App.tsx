@@ -226,7 +226,7 @@ function savedCareer(): SavedCareer {
 // Locomotion MenuBoard: the selected airport's board is built and rendered
 // ONCE behind the menu card (never stepped — the game has not started
 // until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill }: { airportIdx: number; skill: number }) {
+export function MenuBoard({ airportIdx, skill, wallpaperVisible }: { airportIdx: number; skill: number; wallpaperVisible: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -253,9 +253,15 @@ export function MenuBoard({ airportIdx, skill }: { airportIdx: number; skill: nu
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
   }, [airportIdx, skill]);
   return (
-    <div className="menuBoardViewport"><div className="menuBoardSurface">
-      <canvas ref={ref} className="menuBoard" aria-hidden="true" />
-    </div></div>
+    <div className={`menuBoardViewport menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}
+      style={{
+        '--menu-circle-pattern': `url("/menu-circle-tile.png")`,
+        '--menu-circle-size': `${96 / Math.max(0.1, window.devicePixelRatio || 1)}px`,
+      } as React.CSSProperties}>
+      <div className="menuBoardSurface">
+        <canvas ref={ref} className="menuBoard" aria-hidden="true" />
+      </div>
+    </div>
   );
 }
 
@@ -276,7 +282,83 @@ export default function App() {
   phaseRef.current = phase;
   const introImgsRef = useRef<HTMLImageElement[]>([]);
   const introStartRef = useRef(0);
-  const [menuLeaving, setMenuLeaving] = useState(false);
+  // Locomotion menu motion (build 50i240), copied: the card parks
+  // off-right, the MenuBoard wallpaper parks off-left. openMenuMotion
+  // (= loco je) opens both after a double-rAF; menuTransition (= loco B)
+  // closes them — card right, wallpaper left — and fires the action
+  // after Pc=500ms (closeWallpaper) or Fc=480ms (swap).
+  const MENU_PC = 500, MENU_FC = 480;
+  const [motionOpen, setMotionOpen] = useState(false);
+  const [motionSwap, setMotionSwap] = useState(false);
+  const [wallpaperVisible, setWallpaperVisible] = useState(false);
+  const [wallpaperExiting, setWallpaperExiting] = useState(false);
+  const motionSwapRef = useRef(false);
+  const motionRaf1 = useRef<number | null>(null);
+  const motionRaf2 = useRef<number | null>(null);
+  const motionTimer = useRef<number | null>(null);
+  const swapTimer = useRef<number | null>(null);
+  const menuBusyRef = useRef(false);
+  const cancelMotionRafs = useCallback(() => {
+    if (motionRaf1.current !== null) { cancelAnimationFrame(motionRaf1.current); motionRaf1.current = null; }
+    if (motionRaf2.current !== null) { cancelAnimationFrame(motionRaf2.current); motionRaf2.current = null; }
+  }, []);
+  const setSwap = useCallback((v: boolean) => { motionSwapRef.current = v; setMotionSwap(v); }, []);
+  const openMenuMotion = useCallback((openWallpaper: boolean) => { // loco je()
+    cancelMotionRafs();
+    motionRaf1.current = requestAnimationFrame(() => {
+      motionRaf1.current = null;
+      motionRaf2.current = requestAnimationFrame(() => {
+        motionRaf2.current = null;
+        setMotionOpen(true);
+        if (openWallpaper) setWallpaperVisible(true);
+        if (motionSwapRef.current) {
+          if (swapTimer.current !== null) window.clearTimeout(swapTimer.current);
+          swapTimer.current = window.setTimeout(() => { swapTimer.current = null; setSwap(false); }, MENU_FC);
+        }
+      });
+    });
+  }, [cancelMotionRafs, setSwap]);
+  const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean } = {}) => { // loco B()
+    if (menuBusyRef.current) return;
+    menuBusyRef.current = true;
+    setMotionOpen(false);
+    if (opts.swap) setSwap(true);
+    if (opts.closeWallpaper) { setWallpaperVisible(false); setWallpaperExiting(true); }
+    if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
+    motionTimer.current = window.setTimeout(() => {
+      motionTimer.current = null;
+      menuBusyRef.current = false;
+      if (opts.closeWallpaper) setWallpaperExiting(false);
+      action();
+      if (opts.swap) openMenuMotion(false);
+    }, opts.swap ? MENU_FC : MENU_PC);
+  }, [setSwap, openMenuMotion]);
+  // loco mount: je(true) once (there, gated on the boot cover)
+  useEffect(() => { openMenuMotion(true); }, [openMenuMotion]);
+  // loco screen-change effect: entering 'game' resets every motion flag;
+  // returning to the menu re-opens (wallpaper slides back in from the left)
+  const prevPhaseRef = useRef(phase);
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    if (prev === phase) return;
+    prevPhaseRef.current = phase;
+    if (phase !== 'menu') {
+      cancelMotionRafs();
+      setMotionOpen(false); setSwap(false); setWallpaperVisible(false); setWallpaperExiting(false);
+      if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; menuBusyRef.current = false; }
+      if (swapTimer.current !== null) { window.clearTimeout(swapTimer.current); swapTimer.current = null; }
+      return;
+    }
+    openMenuMotion(prev !== 'menu');
+  }, [phase, openMenuMotion, cancelMotionRafs, setSwap]);
+  useEffect(() => () => { // loco mount cleanup
+    cancelMotionRafs();
+    if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
+    if (swapTimer.current !== null) window.clearTimeout(swapTimer.current);
+  }, [cancelMotionRafs]);
+  const switchMenuView = useCallback((v: MenuView) => { // loco B(..., {swap:true})
+    menuTransition(() => setMenuView(v), { swap: true });
+  }, [menuTransition]);
   const startIntro = () => {
     void Promise.all(INTRO_SRC.map((src) => {
       const im = new Image();
@@ -454,7 +536,6 @@ export default function App() {
   // it — the level is locked to RK and cannot silently reset MN;
   // a new career starts only via the explicit Nowa gra choice (l722).
   const startFromMenu = useCallback((ap1: number) => {
-    if (menuLeaving) return;
     if (!careerActiveRef.current) {
       const sk = skillDigit;
       rkRef.current = sk; setRk(sk);
@@ -464,11 +545,9 @@ export default function App() {
       saveCareer(sk, 0, true);
     }
     setOfferSel(ap1);
-    // exit transition: logo flees left, prerendered background slides
-    // right (.app.ka-leaving in App.css, 650ms), then the game appears
-    setMenuLeaving(true);
-    window.setTimeout(() => { setMenuLeaving(false); startShift(ap1 - 1); }, 650);
-  }, [skillDigit, startShift, menuLeaving]);
+    // loco Qe: B(() => onStartBankLevel(...), {closeWallpaper:true})
+    menuTransition(() => startShift(ap1 - 1), { closeWallpaper: true });
+  }, [skillDigit, startShift, menuTransition]);
 
   const exitDemo = useCallback(() => {
     // demo film ends / is interrupted -> back to the menu (l252)
@@ -615,7 +694,7 @@ export default function App() {
         if (menuView !== 'main') {
           if (e.code === 'Escape' || e.code === 'Backspace') {
             e.preventDefault();
-            setMenuView('main');
+            switchMenuView('main');
             sid.move();
           }
           return;
@@ -912,7 +991,7 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}${menuLeaving ? ' ka-leaving' : ''}`} ref={appRef}>
+    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className="ka-screenwrap">
         <canvas
@@ -936,8 +1015,8 @@ export default function App() {
 
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
-      <div className="wwrap">
-        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} />}
+      <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}`}>
+        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} />}
         {phase === 'menu' && menuView === 'main' && (
           <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
             <div className="ka-logowrap">
@@ -1014,15 +1093,15 @@ export default function App() {
             </div>
 
             <div className="wrow ka-btnrow">
-              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
-              <button type="button" className="wbtn on-cyan" onClick={click(() => { setMenuDrop(null); setMenuView('rules'); })}>{T('ZASADY')}</button>
-              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); switchMenuView('graphics'); })}>{T('GRAFIKA')}</button>
+              <button type="button" className="wbtn on-cyan" onClick={click(() => { setMenuDrop(null); switchMenuView('rules'); })}>{T('ZASADY')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); switchMenuView('audio'); })}>{T('DŹWIĘK')}</button>
             </div>
 
             <div className="wrow ka-btnrow">
-              <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
+              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
-              <button type="button" className="wbtn" onClick={click(() => startIntro())}>{T('TITLE')}</button>
+              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startIntro(), { closeWallpaper: true }))}>{T('TITLE')}</button>
             </div>
 
             <div className="wrow">
@@ -1036,7 +1115,7 @@ export default function App() {
             <div className="whead">
               <h1 style={{ flex: 1 }}>{T('ZASADY')}</h1>
               <div className="wheadBtns">
-                <button type="button" className="wbtn small" onClick={click(() => setMenuView('main'))}>{T('Wstecz')}</button>
+                <button type="button" className="wbtn small" onClick={click(() => switchMenuView('main'))}>{T('Wstecz')}</button>
               </div>
             </div>
             <div className="ka-rules">
@@ -1067,7 +1146,7 @@ export default function App() {
             <div className="whead">
               <h1 style={{ flex: 1 }}>AUDIO</h1>
               <div className="wheadBtns">
-                <button type="button" className="wbtn small" onClick={click(() => setMenuView('main'))}>{T('Wstecz')}</button>
+                <button type="button" className="wbtn small" onClick={click(() => switchMenuView('main'))}>{T('Wstecz')}</button>
               </div>
             </div>
             <ToggleRow language={settings.language} label={T('Efekty dźwiękowe')} value={!settings.muted}
@@ -1121,7 +1200,7 @@ export default function App() {
             <div className="whead">
               <h1 style={{ flex: 1 }}>{T('GRAFIKA')}</h1>
               <div className="wheadBtns">
-                <button type="button" className="wbtn small" onClick={click(() => { setMenuView('main'); })}>{T('Wstecz')}</button>
+                <button type="button" className="wbtn small" onClick={click(() => { switchMenuView('main'); })}>{T('Wstecz')}</button>
               </div>
             </div>
             <ToggleRow language={settings.language} label={T('Pełny ekran')} value={isFs}

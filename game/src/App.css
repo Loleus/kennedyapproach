@@ -78,14 +78,22 @@ body { margin: 0; }
    grey backdrop sampled from the VC64 title shot surround (#222) */
 .app.ka-inmenu { background: #222222; }
 .app.ka-inmenu .ka-screenwrap { display: none; }
-/* Locomotion MenuBoard prerender behind the menu card */
+/* Locomotion (locomotionpwa build 50i240) menu motion, copied 1:1:
+   the MenuBoard wallpaper pattern parks off-left; START (closeWallpaper)
+   flies the card off-right while the wallpaper exits left (Pc=500ms). */
 .menuBoardViewport{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
-.menuBoardSurface{position:relative;line-height:0;transition:transform .65s ease-in}
+.menuBoardSurface{position:relative;line-height:0}
 .menuBoard{display:block}
-/* START exit: logo flees left, prerendered background slides right */
-.app.ka-leaving .wcard{overflow:visible;pointer-events:none}
-.app.ka-leaving .ka-logowrap{transform:translateX(-110vw)}
-.app.ka-leaving .menuBoardSurface{transform:translateX(110vw)}
+.menuBoardViewport.menuBoardWallpaper{--menu-backdrop-color:#777;background-color:transparent}
+.menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);background-image:var(--menu-circle-pattern);background-repeat:repeat;background-size:var(--menu-circle-size,96px) var(--menu-circle-size,96px);image-rendering:pixelated;opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
+.menuBoardViewport.menuBoardWallpaperVisible:before{transform:translate(0,0)}
+.wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before{transform:translate(calc(-100% - 32px))}
+.wwrap.menuWallpaperStatic .menuBoardViewport.menuBoardWallpaper:before{transition:none;transform:translate(0,0)}
+.wwrap.menuMotionClosed{pointer-events:none}
+.wwrap.menuMotionOpen{pointer-events:auto}
+.wwrap.menuMotionClosed .wcard{pointer-events:none}
+.wwrap.menuMotionSwap .wcard{transition-duration:.48s}
+.wwrap.menuMotionOpen .wcard{transform:translate(0,0)}
 .ka-btnrow .wbtn { flex: 1; min-height: 34px; }
 
 .ka-screenwrap {
@@ -151,6 +159,9 @@ body { margin: 0; }
   flex-direction: column;
   gap: 7px;
   position: relative;
+  will-change: transform;
+  transition: transform .5s ease-in;
+  transform: translate(calc(50vw + 50% + 56px));
 }
 .wcard>* { flex-shrink: 0; }
 .wcard::-webkit-scrollbar { width: 10px; }
@@ -279,7 +290,6 @@ body { margin: 0; }
   margin: -11px -11px 4px;
   padding: 16px 22px 12px;
   text-align: center;
-  transition: transform .65s ease-in;
 }
 /* active-career strip: rank + total MN, explicit new-game choice */
 .ka-career { align-items: center; gap: 10px; margin: 2px 0 8px; }
