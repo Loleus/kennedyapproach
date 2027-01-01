@@ -2944,3 +2944,11 @@ touchdown verdict. Port: `landCommitted` field and all sets/reads
 removed (stick, keys, setAlt, LAND, HOLD guards, touchdown/EXIT
 clears); rules text corrected. `check_descent` updated (climb after
 0 works via keys/setAlt/stick-up; LAND re-orders 0). MANUAL-LAND-OK.
+
+## Mountains threshold corroborated (Grokipedia, user-supplied)
+Grokipedia KA page (citing the manual): non-landing aircraft exit
+at exactly 4000 ft; mountains require minimum 4000 ft. Matches the
+recovered law (DEN box alt b2<63 crashes; 4000 ft safe). Rules
+TEREN clarified: 4000 ft is the normal exit altitude, so the DEN
+range is no obstacle at standard altitude — only descending below
+4000 ft in the western band is fatal.
