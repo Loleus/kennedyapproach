@@ -964,6 +964,8 @@ export default function App() {
               <p className="wnote">{T('OCZEKIWANIE: samolot, który ma lądować, sam krąży nad wieżą VOR, aż dostanie zgodę na lądowanie. Rozkaz HOLD (mocne przytrzymanie skrętu w bok lub klawisz H) każe maszynie krążyć w miejscu wydania rozkazu, dopóki nie dostanie nowego kursu.')}</p>
               <p className="wnote">{T('LOTNISKA: ATL — płaski teren, dobra pogoda, sama komunikacja odrzutowa. DEN — góry i zła pogoda. FTW — bardzo duży ruch i lekkie samoloty z Love Field. DCA — strefa zakazana i wszystkie klasy prędkości. NYC — dwa lotniska i ciężki ruch tranzytowy.')}</p>
               <p className="wnote">{T('OCENA: CP — obsłużony lot, EL — lądowanie awaryjne, EX/EE — złe wyjście z sektora, CR — kolizja, CF — konflikt, FP — opóźnienie. Premia końcowa = 100 × (CP − FP + 2 × EL). Zwolnienie dyscyplinarne: dowolna katastrofa lub złe wyjście, CF powyżej 1 minuty albo FP co najmniej 45 minut.')}</p>
+              <p className="wnote">{T('INSTRUKCJA PDF:')} <a href="https://drive.google.com/uc?export=download&id=1uE5LkBCQ_tdHGLwhJTOJ23BO4y4Uq3Mw" target="_blank" rel="noreferrer" style={{ color: '#ffd297', textDecoration: 'underline' }}>{T('Kennedy_Approach_org_papers.pdf')}</a></p>
+              <p className="wnote">{T('INSTRUKCJA SKRÓCONA PDF:')} <a href="https://drive.google.com/uc?export=download&id=1PZagVp2j_BLBpIvBQa68Yv0QLKN4dSJ4" target="_blank" rel="noreferrer" style={{ color: '#ffd297', textDecoration: 'underline' }}>{T('Instructions_condensed.pdf')}</a></p>
             </div>
           </div>
         )}

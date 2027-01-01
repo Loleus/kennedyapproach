@@ -50,6 +50,10 @@ const COPY: Record<string, readonly [string, string]> = {
   'OCENA: CP — obsłużony lot, EL — lądowanie awaryjne, EX/EE — złe wyjście z sektora, CR — kolizja, CF — konflikt, FP — opóźnienie. Premia końcowa = 100 × (CP − FP + 2 × EL). Zwolnienie dyscyplinarne: dowolna katastrofa lub złe wyjście, CF powyżej 1 minuty albo FP co najmniej 45 minut.':
     ['OCENA: CP — obsłużony lot, EL — lądowanie awaryjne, EX/EE — złe wyjście z sektora, CR — kolizja, CF — konflikt, FP — opóźnienie. Premia końcowa = 100 × (CP − FP + 2 × EL). Zwolnienie dyscyplinarne: dowolna katastrofa lub złe wyjście, CF powyżej 1 minuty albo FP co najmniej 45 minut.',
      'SCORING: CP — completed flight, EL — emergency landing, EX/EE — bad sector exit, CR — collision, CF — conflict, FP — delay. Final bonus = 100 x (CP - FP + 2 x EL). Dismissal: any crash or bad exit, CF over 1 minute, or FP of 45 minutes or more.'],
+  'INSTRUKCJA PDF:': ['INSTRUKCJA PDF:', 'MANUAL PDF:'],
+  'INSTRUKCJA SKRÓCONA PDF:': ['INSTRUKCJA SKRÓCONA PDF:', 'CONDENSED MANUAL PDF:'],
+  'Kennedy_Approach_org_papers.pdf': ['Kennedy_Approach_org_papers.pdf', 'Kennedy_Approach_org_papers.pdf'],
+  'Instructions_condensed.pdf': ['Instructions_condensed.pdf', 'Instructions_condensed.pdf'],
   'RUCH: skręt wynosi 45° na krok, a wznoszenie i opadanie 1000 ft na krok; samolot stopniowo dochodzi do rozkazanej wysokości i kursu.':
     ['RUCH: skręt wynosi 45° na krok, a wznoszenie i opadanie 1000 ft na krok; samolot stopniowo dochodzi do rozkazanej wysokości i kursu.',
      'MOTION: turns are 45 degrees per step, climb and descent 1000 ft per step; the aircraft gradually reaches the ordered heading and altitude.'],
