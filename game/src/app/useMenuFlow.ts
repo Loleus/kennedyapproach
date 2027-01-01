@@ -7,7 +7,7 @@ export type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 // INTRO intro (locomotion C64IntroPlayer behaviour): only the last
 // two screens — the preloaded colour title card, then the live
 // TITLE_PIC frame; any click / Esc / Space returns to the menu.
-export const INTRO_SRC = [`${'${import.meta.env.BASE_URL}'}intro/title_v2.png`];
+export const INTRO_SRC = [`${import.meta.env.BASE_URL}intro/title_v2.png`];
 export const INTRO_STEP_MS = 3000;
 
 export function randomSeedByte(): number {
