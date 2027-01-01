@@ -359,7 +359,7 @@ export default function App() {
       });
     });
   }, [cancelMotionRafs, setSwap]);
-  const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean } = {}) => { // loco B()
+  const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean; revealBoard?: boolean } = {}) => { // loco B()
     if (menuBusyRef.current) return;
     menuBusyRef.current = true;
     cancelMotionRafs();
@@ -367,7 +367,7 @@ export default function App() {
     if (opts.swap) setSwap(true);
     if (opts.closeWallpaper) {
       setWallpaperVisible(false); setWallpaperExiting(true);
-      if (!introUnderlayRef.current) setBoardHidden(false);
+      if (opts.revealBoard) setBoardHidden(false);
     }
     if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
     motionTimer.current = window.setTimeout(() => {
@@ -465,6 +465,7 @@ export default function App() {
   useEffect(() => {
     let live = true;
     void Promise.all([preloadIntro(), document.fonts.ready])
+      .then(([imgs]) => { introImgsRef.current = imgs; })
       .then(() => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res()))))
       .then(() => { if (live) { setBootReady(true); openMenuMotion(true); } });
     return () => { live = false; };
@@ -702,7 +703,7 @@ export default function App() {
     }
     setOfferSel(ap1);
     // loco Qe: B(() => onStartBankLevel(...), {closeWallpaper:true})
-    menuTransition(() => startShift(ap1 - 1), { closeWallpaper: true });
+    menuTransition(() => startShift(ap1 - 1), { closeWallpaper: true, revealBoard: true });
   }, [skillDigit, startShift, menuTransition]);
 
   const exitDemo = useCallback(() => {
@@ -1241,10 +1242,11 @@ export default function App() {
             </div>
 
             <div className="wrow ka-btnrow">
-              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true }))}>{T('DEMO')}</button>
+              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true, revealBoard: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
               <button type="button" className="wbtn" onClick={click(() => {
-              void preloadIntro().then((imgs) => {
+              if (menuBusyRef.current) return;
+              const begin = (imgs: HTMLImageElement[]) => {
                 introImgsRef.current = imgs;
                 setBoardHidden(true);
                 setIntroUnderlay(true);
@@ -1252,7 +1254,9 @@ export default function App() {
                 presentFirstIntroFrame(imgs);
                 setStageGate(true);
                 menuTransition(() => startIntro(), { closeWallpaper: true });
-              });
+              };
+              if (introImgsRef.current.length) begin(introImgsRef.current);
+              else void preloadIntro().then(begin);
             })}>{T('TITLE')}</button>
             </div>
 
