@@ -74,6 +74,11 @@ body { margin: 0; }
   color: var(--panel);
 }
 .app:fullscreen { background: #000; }
+/* menu phase (locomotion behaviour): game canvas hidden, solid
+   grey backdrop sampled from ka_title_live.png surround (#222) */
+.app.ka-inmenu { background: #222222; }
+.app.ka-inmenu .ka-screenwrap { display: none; }
+.ka-btnrow .wbtn { flex: 1; min-height: 34px; }
 
 .ka-screenwrap {
   position: relative;

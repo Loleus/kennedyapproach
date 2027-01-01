@@ -43,7 +43,12 @@ import { sid } from './audio/sid';
 import { translate, chooseLanguage, type Language } from './i18n';
 import './App.css';
 
-type Phase = 'menu' | 'radar' | 'eval';
+type Phase = 'menu' | 'radar' | 'eval' | 'title';
+// TITLE intro (locomotion C64IntroPlayer behaviour): preloaded PNG
+// cards played in sequence on the raster, then the live title
+// frame; any click / Esc / Space returns to the menu.
+const INTRO_SRC = ['/intro/ka_title_live.png', '/intro/game_frame_normal_mcm.png', '/intro/title_v2.png'];
+const INTRO_STEP_MS = 3000;
 type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
 
@@ -231,6 +236,19 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>('menu');
   const phaseRef = useRef<Phase>('menu');
   phaseRef.current = phase;
+  const introImgsRef = useRef<HTMLImageElement[]>([]);
+  const introStartRef = useRef(0);
+  const startIntro = () => {
+    void Promise.all(INTRO_SRC.map((src) => {
+      const im = new Image();
+      im.src = src;
+      return im.decode().then(() => im).catch(() => im);
+    })).then((imgs) => {
+      introImgsRef.current = imgs;
+      introStartRef.current = performance.now();
+      setPhase('title');
+    });
+  };
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   // career state (6.PRG: RK/MN in memory only)
@@ -546,6 +564,10 @@ export default function App() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'KeyM') { toggleMute(); return; }
       const ph = phaseRef.current;
+      if (ph === 'title') {
+        if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); setPhase('menu'); }
+        return;
+      }
       if (ph === 'menu') {
         if (menuView !== 'main') {
           if (e.code === 'Escape' || e.code === 'Backspace') {
@@ -674,8 +696,26 @@ export default function App() {
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const r = radarRef.current;
+      let drewIntro = false;
       try {
-        if (phaseRef.current === 'radar' && r) {
+        if (phaseRef.current === 'title') {
+          const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
+          if (step >= 4) {
+            setPhase('menu');
+          } else if (step < 3) {
+            const im = introImgsRef.current[step];
+            if (im && im.complete && im.naturalWidth) {
+              offCtx.fillStyle = '#000';
+              offCtx.fillRect(0, 0, W, H);
+              offCtx.drawImage(im, 0, 0, W, H);
+              drewIntro = true;
+            } else {
+              renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+            }
+          } else {
+            renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+          }
+        } else if (phaseRef.current === 'radar' && r) {
           if (!r.paused) {
             palAcc += dt;
             let n = 0;
@@ -698,7 +738,7 @@ export default function App() {
       } catch (err) {
         if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
       }
-      offCtx.putImageData(img, 0, 0);
+      if (!drewIntro) offCtx.putImageData(img, 0, 0);
       const st = settingsRef.current;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
@@ -742,6 +782,7 @@ export default function App() {
   };
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     sid.ensure();
+    if (phase === 'title') { setPhase('menu'); return; } // loco intro: any press exits to menu
     if (phase !== 'radar') return; // menus are DOM buttons
     const r = radarRef.current;
     if (!r) return;
@@ -828,7 +869,7 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className="app" ref={appRef}>
+    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className="ka-screenwrap">
         <canvas
@@ -928,16 +969,20 @@ export default function App() {
               </div>
             </div>
 
-            <div className="wrow">
-              <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
+            <div className="wrow ka-btnrow">
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
+              <button type="button" className="wbtn on-cyan" onClick={click(() => { setMenuDrop(null); setMenuView('rules'); })}>{T('ZASADY')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
             </div>
 
-            <div className="wrows ka-colmenu">
-              <button type="button" className="wbtn on-cyan" onClick={click(() => { setMenuDrop(null); setMenuView('rules'); })}>{T('ZASADY')}</button>
-              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('graphics'); })}>{T('GRAFIKA')}</button>
-              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); setMenuView('audio'); })}>{T('DŹWIĘK')}</button>
+            <div className="wrow ka-btnrow">
               <button type="button" className="wbtn" onClick={click(() => startShift(0, { demo: true }))}>{T('DEMO')}</button>
-              <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj powtórkę z pliku')}</button>
+              <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
+              <button type="button" className="wbtn" onClick={click(() => startIntro())}>{T('TITLE')}</button>
+            </div>
+
+            <div className="wrow">
+              <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
             </div>
           </div>
         )}
