@@ -127,7 +127,6 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   text-align: center;
   letter-spacing: 0.14em;
   color: var(--black);
-  text-shadow: 1px 2px 2px var(--bg);
   font-size: 16px;
   font-weight: 800;
 }
