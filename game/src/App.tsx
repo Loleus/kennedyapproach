@@ -445,6 +445,7 @@ export default function App() {
       presentFirstIntroFrame(imgs);
       introStartRef.current = performance.now();
       setIntroUnderlay(false);
+      introUnderlayRef.current = false;
       setPhase('title');
     });
   };
@@ -1247,6 +1248,7 @@ export default function App() {
                 introImgsRef.current = imgs;
                 setBoardHidden(true);
                 setIntroUnderlay(true);
+                introUnderlayRef.current = true;
                 presentFirstIntroFrame(imgs);
                 setStageGate(true);
                 menuTransition(() => startIntro(), { closeWallpaper: true });
