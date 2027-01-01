@@ -74,12 +74,11 @@ body { margin: 0; }
   color: var(--panel);
 }
 .app:fullscreen { background: #000; }
-/* menu phase: game canvas hidden. Stage bg is BLACK like loco's —
-   the grey backdrop is the sliding wallpaper layer itself (original
-   C64 KA menu grey, VIC color 12 = rgb(123,123,123)); eval keeps the
-   plain grey stage because it has no wallpaper layer */
-.app.ka-inmenu { background: #000; }
-.app.ka-ineval { background: #7b7b7b; }
+/* menu/eval phase: game canvas hidden. Stage bg is the dark grey
+   sampled from the original KA title surround (#222); the sliding
+   wallpaper layer is the original C64 menu grey (VIC color 12) */
+.app.ka-inmenu { background: #222222; }
+.menuBoardViewport.ka-boardoff{display:none}
 .app.ka-inmenu .ka-screenwrap { display: none; }
 /* TITLE underlay (loco menuTransitionUnderlay): the intro's first
    frame is already rendered beneath the exiting menu card */

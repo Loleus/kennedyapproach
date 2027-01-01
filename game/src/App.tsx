@@ -226,14 +226,22 @@ function savedCareer(): SavedCareer {
 // Locomotion MenuBoard: the selected airport's board is built and rendered
 // ONCE behind the menu card (never stepped — the game has not started
 // until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
-  airportIdx: number; skill: number; wallpaperVisible: boolean; boardVisible: boolean;
+export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
+  airportIdx: number; skill: number; wallpaperVisible: boolean; boardVisible: boolean; active: boolean;
   crtEnabled: boolean; crtPalette: Settings['crtPalette']; crtAntialiasing: boolean;
   crtColorMode: Settings['crtColorMode']; crtRasterWidth: number; crtIntensity: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const crtInst = useRef<CrtRenderer | null>(null);
+  const offBoard = useRef<HTMLCanvasElement | null>(null);
+  const drawRef = useRef<(() => void) | null>(null);
+  const crtOptsRef = useRef({ crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity });
+  crtOptsRef.current = { crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity };
+  // Build the prerender ONCE per airport/skill. The component stays
+  // mounted across menu entries (display:none off-phase) — remounting
+  // per entry re-created the engine and recompiled the CRT shader,
+  // which showed as hangs/black flashes (loco caches its rasters).
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -246,8 +254,10 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, c
     const oimg = octx.createImageData(W, H);
     renderFrame(r.work, r.color, r.regs, r.sprites(), oimg.data);
     octx.putImageData(oimg, 0, 0);
+    offBoard.current = off;
     const draw = () => {
-      const vp = canvas.closest('.menuBoardViewport'); if (!vp) return;
+      const vp = canvas.closest('.menuBoardViewport'); if (!vp || vp.clientWidth < 1) return;
+      const o = crtOptsRef.current;
       const scale = Math.max(1, Math.min(vp.clientWidth / W, vp.clientHeight / H, 6));
       canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
       const ctx = canvas.getContext('2d'); if (!ctx) return;
@@ -255,34 +265,39 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, c
       ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
       // same CRT pass as the game stage (loco MenuBoard crt prop)
       const crt = crtInst.current;
-      const master = crtEnabled || crtPalette !== 'current';
-      const crtActive = crtEnabled && (crtIntensity > 0.005 || crtColorMode !== 'color');
-      const paletteActive = crtPalette !== 'current' && crtColorMode === 'color';
+      const master = o.crtEnabled || o.crtPalette !== 'current';
+      const crtActive = o.crtEnabled && (o.crtIntensity > 0.005 || o.crtColorMode !== 'color');
+      const paletteActive = o.crtPalette !== 'current' && o.crtColorMode === 'color';
       if (crt && gl && crt.available && master && (crtActive || paletteActive)) {
         gl.style.display = 'block';
         crt.draw(off, {
-          enabled: crtEnabled || crtPalette !== 'current',
-          effectsEnabled: crtEnabled,
-          antialiasing: crtAntialiasing,
-          colorMode: crtColorMode,
-          palette: crtPalette,
-          rasterWidth: crtRasterWidth,
-          intensity: crtIntensity,
+          enabled: o.crtEnabled || o.crtPalette !== 'current',
+          effectsEnabled: o.crtEnabled,
+          antialiasing: o.crtAntialiasing,
+          colorMode: o.crtColorMode,
+          palette: o.crtPalette,
+          rasterWidth: o.crtRasterWidth,
+          intensity: o.crtIntensity,
           c64PixelSize: scale,
         });
       } else {
         if (gl) gl.style.display = 'none';
-        canvas.style.filter = crt?.available ? '' : crtFallbackFilter(master, crtColorMode);
+        canvas.style.filter = crt?.available ? '' : crtFallbackFilter(master, o.crtColorMode);
       }
     };
+    drawRef.current = draw;
     draw();
-    const onResize = () => requestAnimationFrame(() => requestAnimationFrame(draw));
+    const onResize = () => requestAnimationFrame(() => requestAnimationFrame(() => drawRef.current?.()));
     window.addEventListener('resize', onResize);
     document.addEventListener('fullscreenchange', onResize);
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
-  }, [airportIdx, skill, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
+  }, [airportIdx, skill]);
+  // Redraw (no rebuild) when the menu becomes active or CRT settings change
+  useEffect(() => {
+    if (active) drawRef.current?.();
+  }, [active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
   return (
-    <div className={`menuBoardViewport${boardVisible ? '' : ' menuBoardInactive'} menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
+    <div className={`menuBoardViewport${active ? '' : ' ka-boardoff'}${boardVisible ? '' : ' menuBoardInactive'} menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
       <div className="menuBoardSurface">
         <canvas ref={ref} className="menuBoard" aria-hidden="true" />
         <canvas ref={glRef} className="ka-crt-gl" aria-hidden="true" />
@@ -1132,7 +1147,7 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${phase === 'eval' ? ' ka-ineval' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
+    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className={`ka-screenwrap${(stageReady && !hud?.paused) || introUnderlay ? '' : ' ka-stagehidden'}`}>
         <canvas
@@ -1157,7 +1172,7 @@ export default function App() {
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}${hud?.paused ? ' ka-pausewrap' : ''}`}>
-        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden}
+        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden} active={phase === 'menu'}
           crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
           crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
