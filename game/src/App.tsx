@@ -226,11 +226,19 @@ function savedCareer(): SavedCareer {
 // Locomotion MenuBoard: the selected airport's board is built and rendered
 // ONCE behind the menu card (never stepped — the game has not started
 // until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill, wallpaperVisible }: { airportIdx: number; skill: number; wallpaperVisible: boolean }) {
+export function MenuBoard({ airportIdx, skill, wallpaperVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
+  airportIdx: number; skill: number; wallpaperVisible: boolean;
+  crtEnabled: boolean; crtPalette: Settings['crtPalette']; crtAntialiasing: boolean;
+  crtColorMode: Settings['crtColorMode']; crtRasterWidth: number; crtIntensity: number;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const glRef = useRef<HTMLCanvasElement>(null);
+  const crtInst = useRef<CrtRenderer | null>(null);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
+    const gl = glRef.current;
+    if (gl && !crtInst.current) crtInst.current = new CrtRenderer(gl);
     const r = new KennedyRadar(RADARS[airportIdx], skill, false, 0xFF);
     r.prepareFrame(); // stamp labels/bar once; never stepped
     const off = document.createElement('canvas'); off.width = W; off.height = H;
@@ -245,17 +253,39 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible }: { airportIdx:
       const ctx = canvas.getContext('2d'); if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+      // same CRT pass as the game stage (loco MenuBoard crt prop)
+      const crt = crtInst.current;
+      const master = crtEnabled || crtPalette !== 'current';
+      const crtActive = crtEnabled && (crtIntensity > 0.005 || crtColorMode !== 'color');
+      const paletteActive = crtPalette !== 'current' && crtColorMode === 'color';
+      if (crt && gl && crt.available && master && (crtActive || paletteActive)) {
+        gl.style.display = 'block';
+        crt.draw(off, {
+          enabled: crtEnabled || crtPalette !== 'current',
+          effectsEnabled: crtEnabled,
+          antialiasing: crtAntialiasing,
+          colorMode: crtColorMode,
+          palette: crtPalette,
+          rasterWidth: crtRasterWidth,
+          intensity: crtIntensity,
+          c64PixelSize: scale,
+        });
+      } else {
+        if (gl) gl.style.display = 'none';
+        canvas.style.filter = crt?.available ? '' : crtFallbackFilter(master, crtColorMode);
+      }
     };
     draw();
     const onResize = () => requestAnimationFrame(() => requestAnimationFrame(draw));
     window.addEventListener('resize', onResize);
     document.addEventListener('fullscreenchange', onResize);
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
-  }, [airportIdx, skill]);
+  }, [airportIdx, skill, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
   return (
     <div className={`menuBoardViewport menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
       <div className="menuBoardSurface">
         <canvas ref={ref} className="menuBoard" aria-hidden="true" />
+        <canvas ref={glRef} className="ka-crt-gl" aria-hidden="true" />
       </div>
     </div>
   );
@@ -287,9 +317,9 @@ export default function App() {
   // closes them — card right, wallpaper left — and fires the action
   // after Pc=500ms (closeWallpaper) or Fc=480ms (swap).
   const MENU_PC = 500, MENU_FC = 480;
-  const [motionOpen, setMotionOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(true);
   const [motionSwap, setMotionSwap] = useState(false);
-  const [wallpaperVisible, setWallpaperVisible] = useState(false);
+  const [wallpaperVisible, setWallpaperVisible] = useState(true);
   const [wallpaperExiting, setWallpaperExiting] = useState(false);
   // stage gate (loco waits for the render): the canvas stack stays
   // hidden until the loop has presented the first frame of radar/title
@@ -337,8 +367,9 @@ export default function App() {
       if (opts.swap) openMenuMotion(false);
     }, opts.swap ? MENU_FC : MENU_PC);
   }, [setSwap, openMenuMotion]);
-  // loco mount: je(true) once (there, gated on the boot cover)
-  useEffect(() => { openMenuMotion(true); }, [openMenuMotion]);
+  // first load: motionOpen/wallpaperVisible start true and the boot
+  // gate (below) reveals the already-set menu — no slide at the very
+  // beginning; every later entry slides in via je() as in loco
   // loco screen-change effect: entering 'game' resets every motion flag;
   // returning to the menu re-opens (wallpaper slides back in from the left)
   const prevPhaseRef = useRef(phase);
@@ -346,6 +377,7 @@ export default function App() {
     const prev = prevPhaseRef.current;
     if (prev === phase) return;
     prevPhaseRef.current = phase;
+    if (phase === 'eval') { openMenuMotion(false); return; }
     if (phase !== 'menu') {
       cancelMotionRafs();
       setMotionOpen(false); setSwap(false); setWallpaperVisible(false); setWallpaperExiting(false);
@@ -393,6 +425,17 @@ export default function App() {
       setPhase('title');
     });
   };
+  // Full boot preload (loco: everything waits for app-ready): intro
+  // assets + fonts decoded, then the menu appears with backdrop and
+  // MenuBoard already set — no slide-in on the very first load.
+  const [bootReady, setBootReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void Promise.all([preloadIntro(), document.fonts.ready])
+      .then(() => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res()))))
+      .then(() => { if (live) setBootReady(true); });
+    return () => { live = false; };
+  }, [preloadIntro]);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   // Present the offscreen frame on the visible canvas (+ CRT pass).
@@ -448,6 +491,11 @@ export default function App() {
   const [careerActive, setCareerActive] = useState(saved.active); // UI mirror of careerActiveRef
   const [offerSel, setOfferSel] = useState(1);     // highlighted offer (1-based airport)
   const [hud, setHud] = useState<HudSnap | null>(null);
+  useEffect(() => { // pause: the modal slides in (and hides the game)
+    if (phase !== 'radar') return;
+    if (hud?.paused) openMenuMotion(false);
+    else setMotionOpen(false);
+  }, [phase, hud?.paused, openMenuMotion]);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
@@ -729,11 +777,11 @@ export default function App() {
     if (idx === 1) {
       if (d.continueCareer) {
         // l751 ZV=1, AA=1 -> GOTO 500 (offers, career continues)
-        enterMenu('continue');
         sid.confirm();
+        menuTransition(() => enterMenu('continue'), { swap: true });
       } else {
         // l750: AA=0, ZV=1 -> ZV=4 -> GOTO 100 (options = the menu)
-        enterMenu('new');
+        menuTransition(() => enterMenu('new'), { swap: true });
       }
     } else if (idx === 2) {
       // l800 INSTANT REPLAY
@@ -746,9 +794,9 @@ export default function App() {
       saveReplay();
     } else if (idx === 4) {
       // RESTART ENTIRE GAME -> GOTO 100
-      enterMenu('new');
+      menuTransition(() => enterMenu('new'), { swap: true });
     }
-  }, [evalData, enterMenu, saveReplay, startShift]);
+  }, [evalData, enterMenu, saveReplay, startShift, menuTransition]);
 
   // ---- keyboard shortcuts mirroring the native menu buttons ----
   useEffect(() => {
@@ -1039,9 +1087,9 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}`} ref={appRef}>
+    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
-      <div className={`ka-screenwrap${stageReady ? '' : ' ka-stagehidden'}`}>
+      <div className={`ka-screenwrap${stageReady && !hud?.paused ? '' : ' ka-stagehidden'}`}>
         <canvas
           ref={canvasRef}
           className="game-screen"
@@ -1063,8 +1111,10 @@ export default function App() {
 
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
-      <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}`}>
-        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} />}
+      <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}${hud?.paused ? ' ka-pausewrap' : ''}`}>
+        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting}
+          crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
+          crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
           <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
             <div className="ka-logowrap">
@@ -1303,7 +1353,7 @@ export default function App() {
         )}
 
         {phase === 'eval' && ev && (
-          <div className="wcard ka-evalcard">
+          <div className="wcard">
             <h1>{T('Ocena')}</h1>
             <div className="ka-verdict">{evVerdictText}</div>
             {ev.promotedToRk !== null && (
@@ -1341,6 +1391,12 @@ export default function App() {
                 </button>
               )}
             </div>
+          </div>
+        )}
+        {phase === 'radar' && hud?.paused && (
+          <div className="wcard">
+            <h1>{T('PAUZA')}</h1>
+            <button type="button" className="wbtn on-cyan" onClick={click(togglePause)}>{T('WRÓĆ DO GRY')}</button>
           </div>
         )}
       <div className="ka-corner">
