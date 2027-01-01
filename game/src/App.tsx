@@ -26,7 +26,7 @@
 //   per shift.  Nothing persists between runs — the original
 //   keeps the career in memory only.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TITLE_PIC, RADARS } from './port/assets';
 import { KennedyRadar, SHIFT_LEN_SEC, type ReplayEvent } from './port/sim';
 import {
@@ -242,7 +242,8 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
   // mounted across menu entries (display:none off-phase) — remounting
   // per entry re-created the engine and recompiled the CRT shader,
   // which showed as hangs/black flashes (loco caches its rasters).
-  useEffect(() => {
+  // Layout effect like loco's MenuBoard: the (re)draw lands before paint.
+  useLayoutEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
     const gl = glRef.current;
@@ -293,7 +294,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
   }, [airportIdx, skill]);
   // Redraw (no rebuild) when the menu becomes active or CRT settings change
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (active) drawRef.current?.();
   }, [active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
   return (
@@ -425,9 +426,11 @@ export default function App() {
     }
     if (prev === 'title') {
       // intro stays rendered beneath the entering menu (loco underlay)
-      // until the wallpaper has fully covered it; the live title frame
-      // is the last intro picture, so present that during re-entry
-      introUnderlayModeRef.current = 'frame';
+      // until the wallpaper has fully covered it — the picture that was
+      // on screen at the press (forcing the last/live frame here made
+      // the first title screen jump to the second on exit)
+      const exitStep = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
+      introUnderlayModeRef.current = exitStep < INTRO_SRC.length ? 'img' : 'frame';
       setIntroUnderlay(true);
       introUnderlayRef.current = true;
       if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
@@ -1004,6 +1007,7 @@ export default function App() {
     let loopErrShown = false;
     let last = performance.now();
     let palAcc = 0;
+    let staticKey: string | null = null; // last painted static (title/underlay) frame
     const token = {};
     radarLoopToken = token;
     const loop = (t: number) => {
@@ -1011,24 +1015,34 @@ export default function App() {
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const r = radarRef.current;
+      let paint = false; // present this frame (hidden phases paint nothing)
       let drewIntro = false;
+      const crtSig = () => {
+        const st = settingsRef.current;
+        return `${st.crtEnabled}|${st.crtPalette}|${st.crtAntialiasing}|${st.crtColorMode}|${st.crtRasterWidth}|${st.crtIntensity}|${canvas.clientWidth}`;
+      };
       try {
         if (phaseRef.current === 'title') {
           const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
           if (step > INTRO_SRC.length) {
-            setPhase('menu');
-          } else if (step < INTRO_SRC.length) {
-            const im = introImgsRef.current[step];
-            if (im && im.complete && im.naturalWidth) {
-              offCtx.fillStyle = '#000';
-              offCtx.fillRect(0, 0, W, H);
-              offCtx.drawImage(im, 0, 0, W, H);
-              drewIntro = true;
-            } else {
-              renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
-            }
+            setPhase('menu'); // last painted intro frame stays under the entering menu
           } else {
-            renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+            // loco C64IntroPlayer: a static picture is painted ONCE per
+            // step change, not on every animation frame
+            const key = `${step < INTRO_SRC.length ? 'img' : 'frame'}|${crtSig()}`;
+            if (key !== staticKey) {
+              staticKey = key;
+              const im = step < INTRO_SRC.length ? introImgsRef.current[step] : undefined;
+              if (im && im.complete && im.naturalWidth) {
+                offCtx.fillStyle = '#000';
+                offCtx.fillRect(0, 0, W, H);
+                offCtx.drawImage(im, 0, 0, W, H);
+                drewIntro = true;
+              } else {
+                renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+              }
+              paint = true;
+            }
           }
         } else if (phaseRef.current === 'radar' && r) {
           if (!r.paused) {
@@ -1045,27 +1059,50 @@ export default function App() {
             if (r.demo) exitDemoRef.current();
             else endShiftRef.current();
           }
-          r.prepareFrame();
-          renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
-        } else if (phaseRef.current === 'eval') {
-          // frozen last game frame under the sliding curtain (no repaint)
-        } else if (introUnderlayRef.current) {
-          const im = introUnderlayModeRef.current === 'img' ? introImgsRef.current[0] : undefined;
-          if (im && im.complete && im.naturalWidth) {
-            offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
-            offCtx.drawImage(im, 0, 0, W, H);
-            drewIntro = true;
+          if (r.paused) {
+            // frozen frame under the pause curtain: present once per
+            // settings/size change, not 60x/s (CPU burn)
+            const key = `paused|${crtSig()}`;
+            if (key !== staticKey) {
+              staticKey = key;
+              r.prepareFrame();
+              renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
+              paint = true;
+            }
           } else {
-            renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+            staticKey = null;
+            r.prepareFrame();
+            renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
+            paint = true;
+          }
+        } else if (phaseRef.current === 'eval') {
+          // frozen last game frame under the sliding curtain: paint nothing
+        } else if (introUnderlayRef.current) {
+          const key = `u-${introUnderlayModeRef.current}|${crtSig()}`;
+          if (key !== staticKey) {
+            staticKey = key;
+            const im = introUnderlayModeRef.current === 'img' ? introImgsRef.current[0] : undefined;
+            if (im && im.complete && im.naturalWidth) {
+              offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
+              offCtx.drawImage(im, 0, 0, W, H);
+              drewIntro = true;
+            } else {
+              renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+            }
+            paint = true;
           }
         } else {
-          renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+          // menu without underlay: the canvas stack is display:none.
+          // VIC-rendering + CRT-presenting it every rAF was pure CPU
+          // burn, and that stale title picture flashed at transitions.
         }
       } catch (err) {
         if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
       }
-      if (!drewIntro) offCtx.putImageData(img, 0, 0);
-      presentFrame();
+      if (paint) {
+        if (!drewIntro) offCtx.putImageData(img, 0, 0);
+        presentFrame();
+      }
       if ((phaseRef.current === 'radar' || phaseRef.current === 'title') && !stageReadyRef.current) setStageGate(true);
       raf = requestAnimationFrame(loop);
     };
@@ -1193,7 +1230,7 @@ export default function App() {
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}`}>
-        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden && phase === 'menu'} active={phase === 'menu' || phase === 'eval' || !!hud?.paused}
+        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rkBasis, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden && phase === 'menu'} active={phase === 'menu' || phase === 'eval' || !!hud?.paused}
           crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
           crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
