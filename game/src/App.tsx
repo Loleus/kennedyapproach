@@ -26,7 +26,7 @@
 //   per shift.  Nothing persists between runs — the original
 //   keeps the career in memory only.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TITLE_PIC, RADARS } from './port/assets';
 import { KennedyRadar, SHIFT_LEN_SEC, type ReplayEvent } from './port/sim';
 import {
@@ -39,8 +39,9 @@ import {
   crtFallbackFilter, crtFallbackBackgrounds,
 } from './port/crt';
 import { sid } from './audio/sid';
-import { platform } from './platform';
 import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, type Settings } from './app/settings';
+import { useMenuFlow, INTRO_SRC, INTRO_STEP_MS, type Phase, type MenuView } from './app/useMenuFlow';
+import { useIntroPaint } from './app/useIntroPaint';
 import { savedCareer, saveCareer } from './app/career';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { ToggleRow } from './components/ToggleRow';
@@ -48,18 +49,6 @@ import { MenuBoard } from './menu/MenuBoard';
 import { translate } from './i18n';
 import './App.css';
 
-type Phase = 'menu' | 'radar' | 'eval' | 'title';
-// TITLE intro (locomotion C64IntroPlayer behaviour): only the last
-// two screens — the preloaded colour title card, then the live
-// TITLE_PIC frame; any click / Esc / Space returns to the menu.
-const INTRO_SRC = [`${import.meta.env.BASE_URL}intro/title_v2.png`];
-const INTRO_STEP_MS = 3000;
-type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
-
-
-function randomSeedByte(): number {
-  return window.crypto?.getRandomValues(new Uint8Array(1))?.[0] ?? Math.floor(Math.random() * 256);
-}
 
 interface HudSnap { paused: boolean; demo: boolean; turbo: boolean }
 
@@ -110,279 +99,12 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>('menu');
   const phaseRef = useRef<Phase>('menu');
   phaseRef.current = phase;
-  const introImgsRef = useRef<HTMLImageElement[]>([]);
-  const introCanvasRef = useRef<HTMLCanvasElement>(null);
-  const introGlCanvasRef = useRef<HTMLCanvasElement>(null);
-  const introCrtRef = useRef<CrtRenderer | null>(null);
-  const introOffRef = useRef<HTMLCanvasElement | null>(null);
-  const [introGlOk, setIntroGlOk] = useState(false);
-  const introImgDataRef = useRef<ImageData | null>(null);
-  const introStepRef = useRef(0);
-  const introPromiseRef = useRef<Promise<HTMLImageElement[]> | null>(null);
-  const introStartRef = useRef(0);
-  // Locomotion menu motion (build 50i240), copied: the card parks
-  // off-right, the MenuBoard wallpaper parks off-left. openMenuMotion
-  // (= loco je) opens both after a double-rAF; menuTransition (= loco B)
-  // closes them — card right, wallpaper left — and fires the action
-  // after Pc=500ms (closeWallpaper) or Fc=480ms (swap).
-  const MENU_PC = 500, MENU_FC = 480;
-  const [motionOpen, setMotionOpen] = useState(false);
-  const [motionSwap, setMotionSwap] = useState(false);
-  const [wallpaperVisible, setWallpaperVisible] = useState(false);
-  const [wallpaperExiting, setWallpaperExiting] = useState(false);
-  // stage gate (loco waits for the render): the canvas stack stays
-  // hidden until the loop has presented the first frame of radar/title
-  const [stageReady, setStageReady] = useState(false);
-  const stageReadyRef = useRef(false);
-  const setStageGate = useCallback((v: boolean) => { stageReadyRef.current = v; setStageReady(v); }, []);
-  const motionSwapRef = useRef(false);
-  const motionRaf1 = useRef<number | null>(null);
-  const motionRaf2 = useRef<number | null>(null);
-  const motionTimer = useRef<number | null>(null);
-  const swapTimer = useRef<number | null>(null);
-  const menuBusyRef = useRef(false);
-  // Around TITLE the prerendered game board must never show (loco:
-  // boardVisible=false while the destination sits in the underlay)
-  const [boardHidden, setBoardHidden] = useState(false);
-  const boardTimer = useRef<number | null>(null);
-  const [introUnderlay, setIntroUnderlay] = useState(false);
-  const [introStep, setIntroStep] = useState(0);
-  // One random $FB byte per menu visit, shared by the MenuBoard
-  // preview and the START that follows from it: with the preview
-  // pinned to seed 0xFF and START drawing a fresh byte, the revealed
-  // preview board and the first game frame showed different planes
-  const [previewSeed, setPreviewSeed] = useState(() => randomSeedByte());
-  const introUnderlayRef = useRef(false);
-  const introUnderlayModeRef = useRef<'img' | 'frame'>('img');
-  useEffect(() => { introUnderlayRef.current = introUnderlay; }, [introUnderlay]);
-  const exitTitle = useCallback(() => {
-    const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
-    introUnderlayModeRef.current = step < INTRO_SRC.length ? 'img' : 'frame';
-    introUnderlayRef.current = true;
-    setIntroUnderlay(true);
-    if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
-    boardTimer.current = window.setTimeout(() => {
-      boardTimer.current = null;
-      setIntroUnderlay(false);
-      introUnderlayRef.current = false;
-    }, MENU_PC + 100);
-    setPhase('menu');
-  }, []);
-  const cancelMotionRafs = useCallback(() => {
-    if (motionRaf1.current !== null) { cancelAnimationFrame(motionRaf1.current); motionRaf1.current = null; }
-    if (motionRaf2.current !== null) { cancelAnimationFrame(motionRaf2.current); motionRaf2.current = null; }
-  }, []);
-  const setSwap = useCallback((v: boolean) => { motionSwapRef.current = v; setMotionSwap(v); }, []);
-  const openMenuMotion = useCallback((openWallpaper: boolean) => { // loco je()
-    cancelMotionRafs();
-    motionRaf1.current = requestAnimationFrame(() => {
-      motionRaf1.current = null;
-      motionRaf2.current = requestAnimationFrame(() => {
-        motionRaf2.current = null;
-        setMotionOpen(true);
-        if (openWallpaper) setWallpaperVisible(true);
-        if (motionSwapRef.current) {
-          if (swapTimer.current !== null) window.clearTimeout(swapTimer.current);
-          swapTimer.current = window.setTimeout(() => { swapTimer.current = null; setSwap(false); }, MENU_FC);
-        }
-      });
-    });
-  }, [cancelMotionRafs, setSwap]);
-  const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean; revealBoard?: boolean } = {}) => { // loco B() (no busy guard: a repeat call replaces the pending timer, as in loco)
-    menuBusyRef.current = true;
-    cancelMotionRafs();
-    setMotionOpen(false);
-    if (opts.swap) setSwap(true);
-    if (opts.closeWallpaper) {
-      setWallpaperVisible(false); setWallpaperExiting(true);
-      if (opts.revealBoard) {
-        setBoardHidden(false);
-        if (boardTimer.current !== null) { window.clearTimeout(boardTimer.current); boardTimer.current = null; }
-        setIntroUnderlay(false);
-        introUnderlayRef.current = false;
-      }
-    }
-    if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
-    motionTimer.current = window.setTimeout(() => {
-      motionTimer.current = null;
-      menuBusyRef.current = false;
-      if (opts.closeWallpaper) setWallpaperExiting(false);
-      action();
-      if (opts.swap) openMenuMotion(false);
-    }, opts.swap ? MENU_FC : MENU_PC);
-  }, [setSwap, openMenuMotion, cancelMotionRafs]);
-  // first load: the boot gate (below) holds the wrap hidden until the
-  // preload finishes, then je() slides menu+wallpaper in — as in loco,
-  // EVERY entry slides in, the first one included (just not before
-  // the preload is done)
-  // loco screen-change effect: entering 'game' resets every motion flag;
-  // returning to the menu re-opens (wallpaper slides back in from the left)
-  const prevPhaseRef = useRef(phase);
-  useEffect(() => {
-    const prev = prevPhaseRef.current;
-    if (prev === phase) return;
-    prevPhaseRef.current = phase;
-    if (phase === 'eval') { openMenuMotion(true); return; }
-    if (phase !== 'menu') {
-      cancelMotionRafs();
-      setMotionOpen(false); setSwap(false); setWallpaperVisible(false); setWallpaperExiting(false);
-      if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; }
-      menuBusyRef.current = false;
-      if (swapTimer.current !== null) { window.clearTimeout(swapTimer.current); swapTimer.current = null; }
-      if (phase === 'radar') {
-        setIntroUnderlay(false); introUnderlayRef.current = false; setBoardHidden(false);
-        if (boardTimer.current !== null) { window.clearTimeout(boardTimer.current); boardTimer.current = null; }
-      }
-      return;
-    }
-    if (prev === 'title') {
-      // intro stays rendered beneath the entering menu (loco underlay)
-      // until the wallpaper has fully covered it — the picture that was
-      // on screen at the press (forcing the last/live frame here made
-      // the first title screen jump to the second on exit)
-      const exitStep = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
-      introUnderlayModeRef.current = exitStep < INTRO_SRC.length ? 'img' : 'frame';
-      setIntroUnderlay(true);
-      introUnderlayRef.current = true;
-      if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
-      boardTimer.current = window.setTimeout(() => {
-        boardTimer.current = null;
-        setIntroUnderlay(false);
-        introUnderlayRef.current = false;
-      }, MENU_PC + 100);
-    } else if (prev !== 'menu') {
-      setBoardHidden(false);
-    }
-    if (prev !== 'menu') setPreviewSeed(randomSeedByte());
-    openMenuMotion(prev !== 'menu');
-  }, [phase, openMenuMotion, cancelMotionRafs, setSwap]);
-  useEffect(() => {
-    document.documentElement.dataset.screen = phase === 'radar' ? 'game' : phase;
-    window.dispatchEvent(new Event('kennedyapproach:screen'));
-    if (phase === 'radar') platform.gameplayStart();
-    else platform.gameplayStop();
-  }, [phase]);
-  useEffect(() => () => { // loco mount cleanup
-    cancelMotionRafs();
-    if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
-    if (swapTimer.current !== null) window.clearTimeout(swapTimer.current);
-  }, [cancelMotionRafs]);
-  const switchMenuView = useCallback((v: MenuView) => { // loco B(..., {swap:true})
-    menuTransition(() => setMenuView(v), { swap: true });
-  }, [menuTransition]);
-  // Preload starts at the TITLE click (parallel to the 500ms menu
-  // exit), so at the phase switch the first frame renders instantly —
-  // no exposed MenuBoard gap while images decode (loco preloads its
-  // intro phases before mounting the player).
-  const preloadIntro = useCallback(() => {
-    if (!introPromiseRef.current) {
-      introPromiseRef.current = Promise.all(INTRO_SRC.map((src) => {
-        const im = new Image();
-        im.src = src;
-        return im.decode().then(() => im).catch(() => im);
-      }));
-    }
-    return introPromiseRef.current;
-  }, []);
-  const startIntro = () => {
-    void preloadIntro().then((imgs) => {
-      introImgsRef.current = imgs;
-      introStartRef.current = performance.now();
-      introStepRef.current = 0;
-      setIntroStep(0);
-      setIntroUnderlay(false);
-      introUnderlayRef.current = false;
-      setPhase('title');
-    });
-  };
-  // Press during the TITLE exit (underlay already rendered): finish
-  // the transition immediately instead of ignoring the input
-  const skipIntroTransition = useCallback(() => {
-    if (!introUnderlayRef.current) return;
-    if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; }
-    menuBusyRef.current = false;
-    setWallpaperExiting(false);
-    startIntro();
-  }, []);
-  // Full boot preload (loco: everything waits for app-ready): intro
-  // assets + fonts decoded while the wrap is hidden, then the gate
-  // lifts and je() slides menu + wallpaper in — always, also first time.
-  const [bootReady, setBootReady] = useState(false);
-  // Locomotion loader: the black #boot cover (index.html) stays up while
-  // the credit shows and every asset group preloads (progress bar);
-  // reveal only when all groups are done AND the credit has been up for
-  // 400 ms — then the menu slides in as before. Failsafe: 6 s.
-  useEffect(() => {
-    let live = true;
-    let introPct = 0, fontPct = 0, logoPct = 0;
-    let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
-    const hideBootDom = () => {
-      const b = document.getElementById('boot');
-      if (b) b.style.display = 'none';
-      const sp = document.getElementById('loading-spinner');
-      if (sp) sp.style.display = 'none';
-      const lb = document.getElementById('loadbar');
-      if (lb) lb.style.display = 'none';
-    };
-    const reveal = () => {
-      revealed = true;
-      platform.loadingFinished();
-      requestAnimationFrame(() => {
-        hideBootDom();
-        if (live) { setBootReady(true); openMenuMotion(true); }
-      });
-    };
-    const applyBootPct = () => {
-      const pct = (introPct + fontPct + logoPct) / 3;
-      const bar = document.getElementById('loadbar-fill');
-      if (bar) bar.style.width = `${Math.round(pct * 100)}%`;
-      if (pct >= 1 && creditShown && !revealed && live) {
-        const hold = Math.max(0, 400 - (performance.now() - creditShownAt));
-        if (hold > 0) {
-          if (!revealTimer) revealTimer = window.setTimeout(() => { revealTimer = 0; applyBootPct(); }, hold);
-          return;
-        }
-        reveal();
-      }
-    };
-    const startPreloads = () => {
-      void preloadIntro().then((imgs) => {
-        introImgsRef.current = imgs;
-        introPct = 1; applyBootPct();
-      }, () => { introPct = 1; applyBootPct(); });
-      const fontLoads = [
-        document.fonts.load('16px "Chelsea Market"', 'Aa'),
-        document.fonts.load('16px "Chelsea Market"', 'ąćęłńóśźż'),
-        document.fonts.load('1em "Yarin"', '©2026 LUKAMI'),
-      ];
-      let done = 0;
-      for (const p of fontLoads) {
-        const bump = () => { done++; fontPct = done / fontLoads.length; applyBootPct(); };
-        p.then(bump, bump);
-      }
-      const logo = new Image();
-      logo.onload = logo.onerror = () => { logoPct = 1; applyBootPct(); };
-      logo.src = `${import.meta.env.BASE_URL}logo-wordmark.png`;
-    };
-    const onLoaderCreditShown = () => {
-      if (creditShown) return;
-      creditShown = true;
-      creditShownAt = performance.now();
-      startPreloads();
-      applyBootPct();
-    };
-    window.addEventListener('lukami-shown', onLoaderCreditShown, { once: true });
-    if (document.documentElement.dataset.lukamiShown === '1') onLoaderCreditShown();
-    const failsafe = window.setTimeout(() => {
-      if (!revealed && live) reveal();
-    }, 6000);
-    return () => {
-      live = false;
-      window.removeEventListener('lukami-shown', onLoaderCreditShown);
-      if (revealTimer) window.clearTimeout(revealTimer);
-      window.clearTimeout(failsafe);
-    };
-  }, [preloadIntro, openMenuMotion]);
+  const flow = useMenuFlow({ phase, setPhase });
+  const { stageReady, stageReadyRef, setStageGate, motionOpen, setMotionOpen, motionSwap, wallpaperVisible, wallpaperExiting,
+    boardHidden, introUnderlay, introUnderlayModeRef, introStep, setIntroStep, previewSeed,
+    introImgsRef, introStartRef, introStepRef, introUnderlayRef,
+    openMenuMotion, menuTransition,
+    bootReady, beginIntro, skipIntroTransition, exitTitle } = flow;
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   // Present the offscreen frame on the visible canvas (+ CRT pass).
@@ -446,6 +168,7 @@ export default function App() {
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
+  const switchMenuView = useCallback((v: MenuView) => { menuTransition(() => setMenuView(v), { swap: true }); }, [menuTransition]);
   const [menuDrop, setMenuDrop] = useState<'level' | 'airport' | null>(null);
   const [glOk, setGlOk] = useState(false);
   const [fbStyle, setFbStyle] = useState<{ backgroundImage: string; backgroundSize: string; backgroundPosition: string } | null>(null);
@@ -458,69 +181,10 @@ export default function App() {
   const replayFromFileRef = useRef(false); // loaded from disk -> back to menu after (l217)
 
   const titleFrame = useMemo(() => buildTitleFrame(), []);
-
-  useLayoutEffect(() => {
-    const gl = introGlCanvasRef.current;
-    if (gl && !introCrtRef.current) {
-      introCrtRef.current = new CrtRenderer(gl);
-      setIntroGlOk(introCrtRef.current.available);
-    }
-  }, []);
-
-  // TITLE picture (loco C64IntroPlayer): ONE dedicated canvas, painted
-  // in layout effect when the step/mode/CRT settings change — the
-  // colour card PNG, then the live TITLE_PIC frame. Never the game
-  // canvas stack (no second GL canvas, no game showing around TITLE).
-  useLayoutEffect(() => {
-    if (phase !== 'title' && !introUnderlay) return;
-    const c = introCanvasRef.current;
-    const ctx = c?.getContext('2d');
-    if (!c || !ctx) return;
-    if (!introOffRef.current) {
-      const off = document.createElement('canvas'); off.width = W; off.height = H;
-      introOffRef.current = off;
-    }
-    const off = introOffRef.current;
-    const octx = off.getContext('2d');
-    if (!octx) return;
-    ctx.imageSmoothingEnabled = false;
-    octx.imageSmoothingEnabled = false;
-    const useImg = phase === 'title' ? introStep < INTRO_SRC.length : introUnderlayModeRef.current === 'img';
-    const im = useImg ? introImgsRef.current[0] : undefined;
-    if (im && im.complete && im.naturalWidth) {
-      octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H);
-      octx.drawImage(im, 0, 0, W, H);
-    } else {
-      if (!introImgDataRef.current) introImgDataRef.current = octx.createImageData(W, H);
-      renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], introImgDataRef.current.data);
-      octx.putImageData(introImgDataRef.current, 0, 0);
-    }
-    ctx.drawImage(off, 0, 0);
-    // identical CRT pass as the game stage (loco retargets its one
-    // overlay between menu/game/intro canvases — same effect everywhere)
-    const st = settings;
-    const crt = introCrtRef.current;
-    const glCanvas = introGlCanvasRef.current;
-    const master = st.crtEnabled || st.crtPalette !== 'current';
-    const crtActive = st.crtEnabled && (st.crtIntensity > 0.005 || st.crtColorMode !== 'color');
-    const paletteActive = st.crtPalette !== 'current' && st.crtColorMode === 'color';
-    if (crt && glCanvas && crt.available && master && (crtActive || paletteActive)) {
-      glCanvas.style.display = 'block';
-      glCanvas.style.imageRendering = st.crtAntialiasing ? 'auto' : 'pixelated';
-      crt.draw(off, {
-        enabled: st.crtEnabled || st.crtPalette !== 'current',
-        effectsEnabled: st.crtEnabled,
-        antialiasing: st.crtAntialiasing,
-        colorMode: st.crtColorMode,
-        palette: st.crtPalette,
-        rasterWidth: st.crtRasterWidth,
-        intensity: st.crtIntensity,
-        c64PixelSize: Math.max(2, (c.clientWidth || 960) / 320),
-      });
-    } else if (glCanvas) {
-      glCanvas.style.display = 'none';
-    }
-  }, [phase, introUnderlay, introStep, titleFrame, settings]);
+  const { introCanvasRef, introGlCanvasRef, introGlOk } = useIntroPaint({
+    phase, introUnderlay, introStep, introUnderlayModeRef,
+    introImgsRef, titleFrame, settings,
+  });
 
   const pollHud = useCallback(() => {
     const r = radarRef.current;
@@ -1241,20 +905,7 @@ export default function App() {
             <div className="wrow ka-btnrow">
               <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true, seedByte: offerSel === 1 ? previewSeed : undefined }), { closeWallpaper: true, revealBoard: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
-              <button type="button" className="wbtn" onClick={click(() => {
-              if (menuBusyRef.current) return;
-              const begin = (imgs: HTMLImageElement[]) => {
-                introImgsRef.current = imgs;
-                if (boardTimer.current !== null) { window.clearTimeout(boardTimer.current); boardTimer.current = null; }
-                introUnderlayModeRef.current = 'img';
-                setBoardHidden(true);
-                setIntroUnderlay(true);
-                introUnderlayRef.current = true;
-                menuTransition(() => startIntro(), { closeWallpaper: true });
-              };
-              if (introImgsRef.current.length) begin(introImgsRef.current);
-              else void preloadIntro().then(begin);
-            })}>{T('INTRO')}</button>
+              <button type="button" className="wbtn" onClick={click(() => beginIntro())}>{T('INTRO')}</button>
             </div>
 
             <div className="wrow">
