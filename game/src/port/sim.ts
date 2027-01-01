@@ -1428,20 +1428,20 @@ export class KennedyRadar {
             const dirX = Math.sin(gfld.hd * Math.PI / 180), dirY = -Math.cos(gfld.hd * Math.PI / 180);
             const alongRoll = ((a.x + 12) - gfld.x) * dirX + (a.y - gfld.y) * dirY;
             if (a.state === 'TAKEOFF') {
-              // rotate near the far strip end (board-measured strip
-              // half-length), lifting off at 125 ft STRAIGHT along
-              // the runway heading — no snap toward the destination
-              // corridor point (that snap was a port invention from
-              // demo-film tracing; user report: plane veers toward
-              // its destination the instant it lifts off, then
-              // flies straight).  A heading ordered on the ground
-              // engages only now, via the airborne turn law.
-              const stripEnd = gfld.half - 6;
-              if (alongRoll >= stripEnd) {
-                a.state = 'OUTBOUND'; a.alt = 125;
-                a.hd = gfld.hd;
-                a.turnAcc = 0;
-              }
+              // Liftoff (W $434C): the ground record's alt byte
+              // converges toward the ordered altitude (b7) from
+              // the FIRST ground step — alt>0 is airborne (icon
+              // floats by trim, turn law engages).  Demo record:
+              // b2 0->2 at x160->158 (one b-unit), then climbing
+              // along b3.  There is no roll to the strip end:
+              // the port's half-6 rotation made departures cross
+              // the whole field before lifting (user report).
+              // Heading stays the field heading until airborne;
+              // an ordered heading engages via the turn law after.
+              a.state = 'OUTBOUND';
+              a.alt = Math.min(125, Math.max(0, a.cmdAlt ?? 125)); // b2=2 just airborne
+              a.hd = gfld.hd;
+              a.turnAcc = 0;
             } else if (a.state === 'ROLLOUT') {
               // Roll out straight along the runway heading to the
               // far strip end (W ground records keep stepping b3;

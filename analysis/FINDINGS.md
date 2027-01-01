@@ -2375,3 +2375,23 @@ never synthesis per 45°/1000 ft step. Decoded in W/K:
   the deflection crossing defers its readback to release too
   (holdSpeechPending). Pips reuse the confirmed 'fire' blip timbre;
   no sound laws changed.
+
+## Takeoff roll = first-step liftoff (2026-12-28, user report)
+
+User: departures in the original have a SHORT roll and lift off
+almost from mid-strip; the port rolled across the whole field
+(rotate at alongRoll >= half-6). Decoded W $434C: the ground
+record's alt byte (SV$64) converges toward the ordered altitude
+(SV$6E=b7) on every $434C step (type-scaled), and alt>0 IS
+airborne (serve $36E8 touchdown tests run only at alt==0; icon
+floats by trim). Demo record: b2 0->2 at x160->158 — liftoff
+after ONE b-unit step, then climbing along b3 (turn law engages
+only airborne, $3545). Port: TAKEOFF rotates on its first ground
+step to OUTBOUND alt=125 at the field heading (moved=2px in test);
+no strip-end rotation point exists in W. Also: the press point now
+always moves the rectangle cursor there (App pointerdown calls
+setCursorFree before picking) — the original joystick cursor
+(T $83DB/$842A sprite0) stands where the player put it, airport
+included. All-airport: fieldInfo(gate) per-field logic is generic
+(gate10+gate11, DEN north, FTW/DCA/NYC second strips);
+check_allfields liftoff headings pass per airport.

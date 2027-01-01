@@ -737,6 +737,7 @@ export default function App() {
     if (!r) return;
     if (r.demo) { exitDemo(); return; }
     const { x, y } = canvasPos(e);
+    r.setCursorFree(x, y); // the rectangle cursor stands exactly at the press point (original joystick cursor, T $83DB) — incl. the empty airport
     const pick = r.pickNearest(x, y) ?? r.pickParkedAt(x, y);
     if (!pick) { r.select(null); r.setCursorFree(x, y); pollHud(); return; }
     r.select(pick);
