@@ -2,22 +2,22 @@
    Locomotion PWA (Loleus/locomotionpwa, built CSS
    assets/index-Bifh2hv_.css), because Locomotion descends
    from Kennedy Approach and its menu system is the reference:
-     :root         --bg:#6d1703; --panel:#d6d3c1; --panel2:#e79041;
+     :root (01-base) --bg:#6d1703; --panel:#d6d3c1; --panel2:#e79041;
                    --ink:#6d1703; --dim:#373737; --accent:#c65a11;
                    --good:#51cd18; --mono:"Chelsea Market",Arial
-     .wcard        bg #23594fc7, square corners (user order), max-width 520px,
-                   padding 11px, text-shadow 1px 2px 2px #000,
-                   box-shadow -10px 9px 8px 2px #000000a0,
-                   scrollbar-color #c65a11 #ffd297 (thin)
+     .wcard        bg var(--card), square corners (user order), max-width 520px,
+                   padding 11px, text-shadow 1px 2px 2px var(--bg),
+                   box-shadow -10px 9px 8px 2px var(--shadow-lg),
+                   scrollbar-color var(--accent) var(--sand) (thin)
      .panelbox h1  color --good, letter-spacing 6px,
-                   bg #105746ae, radius 14px, font-size 25px
-     .wbtn         bg #bbb, color --dim, 800, 15px, ls .07em,
+                   bg var(--card-deep-a68), radius 14px, font-size 25px
+     .wbtn         bg var(--btn), color --dim, 800, 15px, ls .07em,
                    hover --panel2, active scale(.98)
      .wbtn.on-cyan color --ink, bg --panel2, border --accent
      .wopt         row option: transparent, radius 8px,
                    padding 8px 10px, 700, hover --panel2;
                    .sel bg --panel2, color --dim
-     .wselBtn      cream --panel, 1px #000 border, radius 10px,
+     .wselBtn      cream --panel, 1px var(--bg) border, radius 10px,
                    padding 12px, 800; .wlist cream, radius 10px
      .toggle       button group; .toggle button.on = ink on
                    --panel2 with --accent border
@@ -36,7 +36,7 @@
 .menuBoardViewport{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
 .menuBoardSurface{position:relative;line-height:0}
 .menuBoard{display:block}
-.menuBoardViewport.menuBoardWallpaper{--menu-backdrop-color:#eee;background-color:transparent}
+.menuBoardViewport.menuBoardWallpaper{--menu-backdrop-color:var(--paper);background-color:transparent}
 .menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
 .menuBoardViewport.menuBoardWallpaperVisible:before{transform:translate(0,0)}
 .wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before{transform:translate(calc(-100% - 32px))}
@@ -76,12 +76,12 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: #c65a11 #ffd297;
+  scrollbar-color: var(--accent) var(--sand);
   scrollbar-width: thin;
-  text-shadow: 1px 2px 2px #000;
-  background: rgba(35, 89, 79, 0.78);
+  text-shadow: 1px 2px 2px var(--bg);
+  background: var(--card);
   padding: 11px;
-  box-shadow: -10px 9px 8px 2px rgba(0, 0, 0, 0.63);
+  box-shadow: -10px 9px 8px 2px var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -92,19 +92,19 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 }
 .wcard>* { flex-shrink: 0; }
 .wcard::-webkit-scrollbar { width: 10px; }
-.wcard::-webkit-scrollbar-track { background: #ffd297; border-radius: 8px; }
-.wcard::-webkit-scrollbar-thumb { background: #c65a11; border: 2px solid #ffd297; border-radius: 8px; }
+.wcard::-webkit-scrollbar-track { background: var(--sand); border-radius: 8px; }
+.wcard::-webkit-scrollbar-thumb { background: var(--accent); border: 2px solid var(--sand); border-radius: 8px; }
 
 .wcard h1 {
   color: var(--good);
   letter-spacing: 6px;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
-  background: rgba(16, 87, 70, 0.68);
+  text-shadow: 0 0 2px var(--shadow-md);
+  background: var(--card-deep-a68);
   border-radius: 14px;
   margin: 0 0 15px;
   font-size: 25px;
   font-weight: 400;
-  box-shadow: 0 0 3px 1px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 0 3px 1px var(--shadow-h1);
   font-family: var(--mono);
   text-align: center;
   padding: 6px 4px;
@@ -121,7 +121,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 
 .wsub {
   letter-spacing: 0.1em;
-  color: #6d1703;
+  color: var(--ink);
   margin-top: 16px;
   font-size: 16px;
   font-weight: 700;
@@ -129,8 +129,8 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 .wgroupTitle {
   text-align: center;
   letter-spacing: 0.14em;
-  color: #dfdfdf;
-  text-shadow: 1px 2px 2px #000;
+  color: var(--paper);
+  text-shadow: 1px 2px 2px var(--bg);
   font-size: 16px;
   font-weight: 800;
 }
@@ -141,7 +141,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   color: var(--dim);
   letter-spacing: 0.07em;
   cursor: pointer;
-  background: #bbb;
+  background: var(--btn);
   border: none;
   display: flex;
   align-items: center;
@@ -154,18 +154,18 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   line-height: 1.2;
   transition: background 0.15s, border-color 0.15s;
 }
-.wbtn:hover { background: #e79041; }
+.wbtn:hover { background: var(--panel2); }
 .wbtn:active { transform: scale(0.98); }
-.wbtn.on-cyan { color: #6d1703; background: #e79041; border-color: #c65a11; }
-.wbtn.on-cyan:hover { background: #efb06a; }
+.wbtn.on-cyan { color: var(--ink); background: var(--panel2); border-color: var(--accent); }
+.wbtn.on-cyan:hover { background: var(--panel2-lt); }
 .wbtn.on-green { background: var(--good); color: var(--dim); }
-.wbtn.on-green:hover { color: #6d1703; background: #e79041; }
-.wbtn.muted { color: var(--dim); border-color: #6d170359; }
+.wbtn.on-green:hover { color: var(--ink); background: var(--panel2); }
+.wbtn.muted { color: var(--dim); border-color: var(--ink-a35); }
 .wbtn.small { border-radius: 6px; padding: 3px 5px; font-size: 13px; line-height: 1; }
 
 /* ---------- .toggle button group (On/Off, skill levels) ---------- */
 .toggle { gap: 6px; display: flex; flex-wrap: wrap; }
-.toggle button.on { color: #6d1703; background: #e79041; border-color: #c65a11; }
+.toggle button.on { color: var(--ink); background: var(--panel2); border-color: var(--accent); }
 .toggle .ka-skillbtn { flex: 1 1 auto; }
 .toggle .ka-skillbtn small { font-size: 11px; font-weight: 400; opacity: 0.75; }
 
@@ -188,9 +188,9 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-size: 15px;
   font-weight: 700;
   color: var(--panel);
-  text-shadow: 1px 2px 2px #000;
+  text-shadow: 1px 2px 2px var(--bg);
 }
-.wopt:hover { background: #e79041; color: var(--dim); text-shadow: none; }
+.wopt:hover { background: var(--panel2); color: var(--dim); text-shadow: none; }
 .wopt.sel { background: var(--panel2); color: var(--dim); text-shadow: none; }
 .wopt .ka-meta { font-size: 12px; font-weight: 400; opacity: 0.8; }
 .wopt .ka-name { flex: 1; }
@@ -227,7 +227,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   width: 94.89%; /* 297/313 frame width fraction of the PNG */
   aspect-ratio: 297 / 49;
   margin: 0 auto;
-  background: rgb(16, 87, 70); /* solid full background behind the logo glyphs only */
+  background: var(--card-deep); /* solid full background behind the logo glyphs only */
 }
 .ka-logo {
   position: absolute;
@@ -252,7 +252,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   color: var(--dim);
   letter-spacing: 0.06em;
   cursor: pointer;
-  border: 1px solid #000;
+  border: 1px solid var(--bg);
   border-radius: 10px;
   display: flex;
   justify-content: space-between;
@@ -266,13 +266,13 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 }
 .wselBtn span:first-child { text-overflow: ellipsis; white-space: nowrap; min-width: 0; overflow: hidden; }
 .menuSel .wselBtn { border-radius: 6px; height: 100%; padding: 0 10px; font-size: 13px; font-weight: 700; }
-.wselBtn.open { border-color: #e79041; }
+.wselBtn.open { border-color: var(--panel2); }
 .wlist {
   z-index: 50;
   background: var(--panel);
-  scrollbar-color: #c65a11 var(--panel);
+  scrollbar-color: var(--accent) var(--panel);
   scrollbar-width: thin;
-  border: 3px solid #0000;
+  border: 3px solid transparent;
   max-height: 240px;
   margin-top: 4px;
   padding: 4px;
@@ -281,10 +281,10 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   left: 0;
   right: 0;
   overflow-y: auto;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 10px 24px var(--shadow-md);
 }
-.wlist .wopt { color: green; text-shadow: none; }
-.wlist .wopt:hover { background: #e79041; }
+.wlist .wopt { color: var(--list-ink); text-shadow: none; }
+.wlist .wopt:hover { background: var(--panel2); }
 .wlist .wopt.sel { background: var(--panel2); color: var(--dim); }
 .menuSel .wlist { max-height: 152px; padding: 2px; }
 .menuSel .wopt { border-radius: 5px; padding: 2px 8px; font-size: 12.5px; }
@@ -293,11 +293,11 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 .ka-rowlabel { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: 0.05em; color: var(--panel); }
 .ka-sliderrow { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .ka-sliderrow input[type='range'] { flex: 1; accent-color: var(--accent); }
-.ka-valuetext { font-size: 13px; color: #ffd297; min-width: 38px; text-align: right; }
+.ka-valuetext { font-size: 13px; color: var(--sand); min-width: 38px; text-align: right; }
 
 /* evaluation */
 .ka-verdict { font-size: 17px; color: var(--panel); }
-.ka-verdict.sub { font-size: 13px; color: #ffd297; }
+.ka-verdict.sub { font-size: 13px; color: var(--sand); }
 .ka-stats { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 6px; }
 .ka-stats > div {
   display: flex;
@@ -308,4 +308,4 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-size: 14px;
   color: var(--panel);
 }
-.ka-stats b { color: #ffd297; font-weight: 800; }
+.ka-stats b { color: var(--sand); font-weight: 800; }

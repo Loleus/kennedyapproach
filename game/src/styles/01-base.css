@@ -1,3 +1,36 @@
+/* colour tokens: loco core (--bg..--mono, values copied from
+   Locomotion) + extended palette. Every colour in styles/ resolves
+   to a var below; near-duplicates merged (user order): .63/.66
+   shadows, .5/.55 shadows, flag .2/.22, #dfdfdf text into --paper. */
+:root {
+  --bg: #000;
+  --panel: #d6d3c1;
+  --panel2: #e79041;
+  --ink: #6d1703;
+  --dim: #373737;
+  --accent: #c65a11;
+  --good: #51cd18;
+  --mono: 'Chelsea Market', Arial, sans-serif;
+  --paper: #eee;
+  --sand: #ffd297;
+  --btn: #bbb;
+  --card: rgba(35, 89, 79, 0.78);
+  --card-deep: rgb(16, 87, 70);
+  --card-deep-a68: rgba(16, 87, 70, 0.68);
+  --sky: #80b0f0;
+  --sky-a22: rgba(136, 187, 255, 0.22);
+  --credit: #c3cff5;
+  --glow: #8bf;
+  --panel2-lt: #efb06a;
+  --panel2-a85: rgba(231, 144, 65, 0.85);
+  --ink-a35: rgba(109, 23, 3, 0.35);
+  --list-ink: green;
+  --shadow-lg: rgba(0, 0, 0, 0.63);
+  --shadow-md: rgba(0, 0, 0, 0.55);
+  --shadow-h1: rgba(0, 0, 0, 0.78);
+  --shadow-flag: rgba(0, 0, 0, 0.22);
+}
+
 /* 01-base: document roots, fonts, .app frame/vars, game stage
    canvas stack + CRT fallback overlays. (Loader: 02-loading.css;
    menu/modals: 03-menu.css; INTRO player: 04-intro.css; corner
@@ -26,14 +59,6 @@ body { margin: 0; }
 }
 
 .app {
-  --bg: #000000; /* frame/letterbox: black (loco --bg is #6d1703 burgundy) */
-  --panel: #d6d3c1;
-  --panel2: #e79041;
-  --ink: #6d1703;
-  --dim: #373737;
-  --accent: #c65a11;
-  --good: #51cd18;
-  --mono: 'Chelsea Market', Arial, sans-serif;
   --screen-w: min(100vw, calc(100vh * 1.6)); /* viewport-fill: 100vh desktop/landscape, 100vw portrait (8/5) */
 
   position: relative;
@@ -49,12 +74,12 @@ body { margin: 0; }
   font-family: var(--mono);
   color: var(--panel);
 }
-.app:fullscreen { background: #000; }
+.app:fullscreen { background: var(--bg); }
 /* Stage bg is BLACK letterbox (like the game/intro surround); the
    menu backdrop (#eee, user order) is ONLY the sliding wallpaper
    layer. A grey stage showed as grey bars beside the canvas while
    the wallpaper slid out at START/DEMO */
-.app.ka-inmenu { background: #000; }
+.app.ka-inmenu { background: var(--bg); }
 .app.ka-inmenu .ka-screenwrap { display: none; }
 
 .ka-screenwrap.ka-stagehidden{visibility:hidden}
@@ -73,7 +98,7 @@ body { margin: 0; }
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   touch-action: none;
-  background: #000;
+  background: var(--bg);
   cursor: pointer;
 }
 
