@@ -15,6 +15,9 @@ const revealLoaderCredit = () => {
   document.documentElement.dataset.lukamiShown = '1';
   const credits = document.getElementById('credits');
   if (credits) credits.style.visibility = 'visible';
+  // loader appearance order: SVG animation (always) -> logo -> bar last
+  const bar = document.getElementById('loadbar');
+  if (bar) window.setTimeout(() => { bar.style.visibility = 'visible'; }, 250);
   window.dispatchEvent(new Event('lukami-shown'));
 };
 void document.fonts.load('1em Yarin', '©2026 LUKAMI').then(revealLoaderCredit, revealLoaderCredit);

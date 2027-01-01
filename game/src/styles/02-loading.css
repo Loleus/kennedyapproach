@@ -8,18 +8,17 @@
   inset: 0;
   z-index: 200;
   background: var(--bg);
-  /* stack order (user order): SVG animation, LUKAMI logo, bar */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(14px, 3vmin, 28px);
 }
 @font-face {
   font-family: "Yarin";
   src: url("../fonts/Yarin-Regular.woff2") format("woff2");
 }
 #credits {
+  position: fixed;
+  right: 0;
+  bottom: clamp(20px, 3vmin, 20px);
+  left: 0;
+  z-index: 100;
   text-align: center;
   line-height: 1;
   pointer-events: none;
@@ -37,6 +36,14 @@
 }
 #credits a:hover { opacity: 0.8; }
 #loadbar {
+  /* appears LAST in the loader sequence (SVG -> logo -> bar);
+     main.tsx unhides it right after the credit shows */
+  visibility: hidden;
+  position: fixed;
+  top: calc(50% + 5.5em);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 91;
   width: 40vmin;
   height: 10px;
   background: var(--sky-a22);
@@ -51,10 +58,14 @@
   border-radius: 3px;
 }
 .spinner {
-  position: relative;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 90;
   font-size: clamp(6px, 2vmin, 16px);
   width: 6em;
   height: 6em;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 .spinner::before,
