@@ -2812,3 +2812,67 @@ gained STREFA ZAKAZANA + KORYTARZE paragraphs (corridors are
 preferred routes, not mandatory lanes; constraints are exit
 fix@4000, separation, terrain, restricted zone, fuel) and a full
 LOTNISKA paragraph.  Text only, no mechanics change.
+
+## Special-object collision law decoded + ported (2026-12-28, user order: port it, don't just describe it)
+
+Static decode (W $3BEF-$3DBB end-of-sweep routine, K $8D97/$8E03,
+$4407 record loader, $448A crash tail) + BASIC 6.PRG l933-l940
+(decoded listing /tmp/basic6.txt this session) + emulator probes
+/tmp/probe_objects6.py (6a unit grid of $8D97+$8E03, 6b live
+DEN/DCA clones, 6c/7 storm cadence):
+
+- Two subjects scanned once per serve sweep, candidates = pool
+  records 0..25 with b10==0 (port: stage 0, non-ground states):
+  LOOP_A ($3CB7) subject = pool slot26 = airport page obj0 at
+  $95A0 (storm band); LOOP_B ($3D09) subject = slot27 = page obj1
+  (static box), loaded via $4407 idx27 after the (SV$0C&6) gate.
+- Box law ($8E03 point test vs subject SV$60/62/64, extents
+  SV$66/68 = subject bytes 3/4; $8D97 Y=1): candidate crashes iff
+  b10==0 AND lo<=b<hi per axis (lo = centre-extent clamped at 0
+  on borrow; hi = centre+extent EXCLUSIVE) AND 0<=b2<centre_b2+16
+  AND NOT exact centre (b0,b1,b2 all equal -> $8E03 returns 2 ->
+  $8B40 result==1 fails). Crash: SV$1C++ (CR, BASIC V14), $448A
+  tail erases candidate (b10=$FF store at $44EE-$44F4 in the
+  traced path). Port: crashes+1, DONE (pair-crash tail filters).
+- Geometry: DEN obj1 [16,120,47,15,118] -> x[1,31) y[2,238)
+  alt b2<63 (3875 ft crashes on the port grid, 4000 ft safe).
+  DCA obj1 [120,120,64,7,7] -> x[113,127) y[113,127) alt b2<80
+  (5000 ft entry altitude is SAFE over the zone — code law, the
+  manual's "any height / shot down" overstates it). Storm obj0
+  [0, b1, 64, 9, 17]: x[b0-9,b0+9) y[b1-17,b1+17) alt b2<80.
+  All 37 unit edges verified directly against real $8D97/$8E03
+  code in the emulator (probe6a, all OK); live clones crashed
+  at $3D69 with CR 0->1 (probe6b DEN+DCA). Note WSH strip
+  centreline x=228 sits inside the DCA box x-range: a WSH
+  departure flown straight north below 5000 ft enters the box
+  (y<127) and is shot down; the corridor route turns west at
+  y=140, outside the box. That is the original law.
+- Activation (BASIC l933-l940 pokes on the loaded page):
+  obj1 b10 ($95BA): 255, then 0 iff M==3 (DEN) or M==4 (DCA);
+  obj2/obj3 b10 ($95CA/$95DA): 255 always (slots 28/29 never
+  subjects). obj0 b10 ($95AA): 255 unless GM odd AND NOT
+  (S<4 AND (S=1 OR M<>3)) — i.e. GM odd AND (S>=4 OR (S>1 AND
+  M==3)) — then b0=0, b1=71+INT(GM/3) (l935-936; also $976E|=6,
+  $9766/$9767=8, $9740/$9742 pokes with no collision role).
+  GM = PEEK($D012) raster byte at game start (l549) — port has
+  no raster byte; seedByte (crypto per new game, recorded in
+  replays) is the equivalent per-shift timing byte.
+- Storm motion (W $3C7B): byte0 increments BEFORE the scan, once
+  per two sweeps ((SV$0C&2) gate); emulator probe7: +1 per
+  exactly 2 movement steps of a tracked record = +1 per 4
+  clock-s. b0>173 -> deactivate for the shift ($3C5D-$3C71).
+  Port: stormB0 starts 1, +1 per 4 clock-s in clockStep().
+- Side bytes noted, not ported: storm setup writes VIC sprite
+  1/2 X = (b0+1)*2 ($3C91-$3C98 via $8D0A); no Y-reg writer for
+  sprites 1/2 exists in W/K/T asm (only the cursor setter $8106
+  writes $D001), so the storm sprite Y/stamp path is undecided
+  — no visual invented. Port sprites 1/2 currently always off
+  (STATIONS carry only slots 3-7 from dumps).
+- Port implementation: sim.ts obj1Box/obj1Active/storm fields,
+  ctor BASIC-l933-940 activation, clockStep storm advance,
+  checkConflicts special scan after the pair loop (DONE/ground/
+  stage>0 skipped, exact-centre exclusion). check_special.ts
+  29 assertions OK (boxes, edges, alt thresholds, exact centre,
+  stage/ground immunity, activation matrix, storm cadence).
+  ZASADY TEREN/STREFA paragraphs corrected to the code law
+  (storm + restricted: below 5000 ft; at 5000 ft safe).

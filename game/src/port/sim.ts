@@ -416,6 +416,23 @@ export class KennedyRadar {
   selectedId: number | null = null;
   gateBusy: number[] = []; // $9739 gate expiry stamps in SV0C units ($3FC1 allocator)
   sv0cStart = 601;         // SVAR$0C countdown start (BASIC l939: (10-5*(S>2))*60+1)
+  // Special-object collision subjects (W $3BEF-$3D8A end-of-sweep
+  // scans; K $8D97 bounds + $8E03 point test; BASIC 6.PRG l933-940
+  // activation pokes).  Pool slot 26 ($95A0, airport-page obj0) is
+  // the storm band; slot 27 (page obj1) is the static DEN-mountains
+  // / DCA-restricted box.  Box law ($8E03 result==1): candidate
+  // airborne (b10==0) with lo<=b<hi per axis (lo clamped at 0,
+  // hi = centre+extent exclusive), altitude 0<=b2<centre_b2+16,
+  // and NOT the exact centre point (result==2 never crashes).
+  // Crash branch ($3CD6/$3D69): CR++ (SV$1C), candidate erased.
+  obj1Active = false; // BASIC l940: POKE $95BA,0 iff M==3 (DEN) or M==4 (DCA)
+  obj1Box = { u0: 0, u1: 0, u2: 0, e0: 0, e1: 0 }; // page bytes 16..20
+  stormActive = false; // BASIC l934-935: GM odd AND (S>=4 OR (S>1 AND M==3))
+  stormB0 = 1; // record byte0: 0 at load, +1 before first scan ($3C7B)
+  stormB1 = 71; // record byte1 = 71+INT(GM/3) (BASIC l936 POKE $95A1)
+  stormU2 = 64; // record byte2 (4000 ft ref; box alt hi = +16 units)
+  stormE0 = 9; stormE1 = 17; // record bytes 3/4 (extents)
+  stormT = 0; // clock-s toward the next +1 (every 4 clock-s; probe7)
   clockStartSec = 6600;    // clockSec at shift start (SV0C epoch)
   genTickS = GEN_TICK_S; // this shift's generator interval: 2*INT(160/DN) clock-s
   nextGenClock = 6600 + GEN_TICK_S; // clockSec of the next timetable flight
@@ -593,6 +610,26 @@ export class KennedyRadar {
     this.genTickS = 2 * Math.max(1, Math.floor(160 / dn));
     this.airportPage = AIRPORT_PAGES[M] ?? AIRPORT_PAGES[1];
     this.sv0cStart = S > 2 ? 301 : 601; // BASIC l939
+    // Special objects (BASIC l933-l940, decoded 6.PRG listing):
+    // obj1 byte10 ($95BA) = 255 always, then =0 iff M==3 or M==4
+    // (l940) — the DEN mountains / DCA restricted subject.  obj0
+    // byte10 ($95AA) = 255 unless (GM&1)=1 AND NOT(S<4 AND
+    // (S==1 OR M<>3)), i.e. GM odd AND (S>=4 OR (S>1 AND M==3))
+    // (l934-935); then b0=0, b1=71+INT(GM/3) (l936).  GM is the
+    // raster byte PEEK($D012) at game start (l549) — the port has
+    // no raster byte; the per-shift seedByte (crypto per new game)
+    // is the equivalent timing byte.  Geometry bytes 0..4 / 16..20
+    // are verbatim from the airport page records.
+    {
+      const pg = this.airportPage;
+      this.obj1Box = { u0: pg[16], u1: pg[17], u2: pg[18], e0: pg[19], e1: pg[20] };
+      this.obj1Active = (M === 3 || M === 4);
+      this.stormU2 = pg[2]; this.stormE0 = pg[3]; this.stormE1 = pg[4];
+      const gm = this.seedByte & 0xFF;
+      this.stormActive = (gm & 1) === 1 && !(S < 4 && (S === 1 || M !== 3));
+      this.stormB1 = 71 + Math.floor(gm / 3);
+      this.stormB0 = 1; this.stormT = 0;
+    }
     // $9739 gate-busy expiries start free ($7F7F): the $25CF
     // segment rewrites $7F bytes through the table every main-loop
     // pass, neutralizing the airport page's init words — emulator
@@ -1154,6 +1191,18 @@ export class KennedyRadar {
   private clockStep(): void {
     this.tickCount++;
     this.clockSec += CLOCK_PER_TICK;
+    // Storm band advance (W $3C7B): record byte0 increments once
+    // per two end-of-sweep passes — emulator probe7 (ATL S5):
+    // +1 per exactly 2 movement steps = 4 clock-s.  At byte0>173
+    // the $3C5D-$3C71 test deactivates the band for this shift.
+    if (this.stormActive) {
+      this.stormT += CLOCK_PER_TICK;
+      if (this.stormT >= 4) {
+        this.stormT -= 4;
+        this.stormB0++;
+        if (this.stormB0 > 173) this.stormActive = false;
+      }
+    }
     // timetable generator: one flight every GEN_TICK_S clock seconds
     if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(true)) this.nextGenClock += this.genTickS;
     // No speech while the stick is deflected (user-verified
@@ -1540,6 +1589,43 @@ export class KennedyRadar {
         if (dDots < 0.4 && dAlt < 500) {
           a.state = 'DONE'; b.state = 'DONE';
           this.stats.crashes += 2; this.onEvent?.('crash');
+        }
+      }
+    }
+    // Special-object crashes (W $3CB7 LOOP_A = slot26 storm band,
+    // $3D09 LOOP_B = slot27 static box; end-of-sweep, after the
+    // serve).  Same $8E03 point test as conflicts: candidate must
+    // be airborne (b10==0 — port: stage 0, not a ground state),
+    // inside [centre-extent, centre+extent) per axis (low bound
+    // clamped at 0 by $8D97's borrow clamp), altitude
+    // 0<=b2<centre_b2+16 units; the exact centre point returns 2
+    // from $8E03 and $8B40 (result==1) does NOT fire.  Crash
+    // branch: SV$1C++ (CR), candidate record erased — crashes+1.
+    // DEN box: x[1,31) y[2,238) alt<63 units (4000 ft safe).
+    // DCA box: x[113,127) y[113,127) alt<80 units (5000 ft safe).
+    // Storm: x[b0-9,b0+9) y[b1-17,b1+17) alt<80 units.
+    // All 37 box edges emulator-verified (probe_objects6a).
+    {
+      const subjects: { u0: number; u1: number; u2: number; e0: number; e1: number }[] = [];
+      if (this.obj1Active) subjects.push(this.obj1Box);
+      if (this.stormActive) subjects.push({ u0: this.stormB0, u1: this.stormB1, u2: this.stormU2, e0: this.stormE0, e1: this.stormE1 });
+      if (subjects.length) {
+        for (const a of this.aircraft) {
+          if (a.state === 'DONE' || a.stage > 0) continue;
+          if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') continue;
+          const u0 = (a.x + 12) / 2, u1 = a.y, u2 = a.alt / 62.5;
+          for (const s of subjects) {
+            const hit = u0 >= Math.max(0, s.u0 - s.e0) && u0 < s.u0 + s.e0
+              && u1 >= Math.max(0, s.u1 - s.e1) && u1 < s.u1 + s.e1
+              && u2 >= 0 && u2 < s.u2 + 16
+              && !(u0 === s.u0 && u1 === s.u1 && u2 === s.u2);
+            if (hit) {
+              a.state = 'DONE';
+              this.stats.crashes++;
+              this.onEvent?.('crash');
+              break;
+            }
+          }
         }
       }
     }
