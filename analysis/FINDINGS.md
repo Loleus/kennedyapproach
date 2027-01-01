@@ -2693,3 +2693,25 @@ Verified `check_tempo.ts` (steps 1000->5000 one per visit,
 heading target at visit cadence, no instant jump at drag start);
 manual_land/altbar/diag suites updated to drive enough visits.
 TSC 0, build OK, suite green.
+
+## Port stick regression fix (2026-12-28): visit cadence is time-based
+
+User report after the tempo change: joystick dead vertically,
+altitude cannot be set, sounds still choppy.  Cause: gating
+integration to the port's slot opportunities made the cadence
+collapse with aircraft count (sweepS grows ~quadratically;
+measured 1.64 s between altitude steps in `check_tempo` at
+moderate load) — a short vertical drag often produced no visit
+before release, so no order (and no dispatch).  The original
+$31A5 visit cadence is ~0.375 s at 3 airborne (probe13) and
+slows only via the $8121 speech throttle.  Fix: the visit gate
+is time-based in sim time (`stickClock`, advanced by update(dt)
+and by CLOCK_PER_TICK in stepTick): one integrated visit per
+0.375 s while FIRE is held, first visit immediate on press
+(beginFire presets the timer), one 1000 ft / 45° step per visit
+toward the drag target as before.  `check_tempo` now shows
+steps at updates 0/19/38/57/76 (0.38 s spacing).
+FX: the FIRE pip decay shape changed from exponential to linear
+(SID decay steps are roughly linear in level) — the exponential
+tail read as a click/knock; linear 22 ms decay reads as a beep.
+Frequencies/levels unchanged.  TSC 0, build OK, suite green.

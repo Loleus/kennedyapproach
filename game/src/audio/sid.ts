@@ -434,9 +434,9 @@ class SidVoice {
   // every envelope ends at absolute 0.
   private blipVoices = new Map<string, {
     osc: OscillatorNode; gain: GainNode;
-    t0: number; from: number; level: number; hold: number; decay: number;
+    t0: number; from: number; level: number; hold: number; decay: number; shape: 'exp' | 'lin';
   }>();
-  private voiceBlip(key: string, freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
+  private voiceBlip(key: string, freqHz: number, type: OscillatorType, level: number, hold: number, decay: number, shape: 'exp' | 'lin' = 'exp'): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
     const t = this.ctx.currentTime;
     let v = this.blipVoices.get(key);
@@ -446,7 +446,9 @@ class SidVoice {
       const dt = t - v.t0;
       if (dt < 0.002) cur = v.from + (v.level - v.from) * Math.max(0, dt / 0.002);
       else if (dt <= v.hold) cur = v.level;
-      else if (dt < v.hold + v.decay) cur = v.level * Math.pow(0.001 / v.level, (dt - v.hold) / v.decay);
+      else if (dt < v.hold + v.decay) cur = v.shape === 'lin'
+        ? v.level * (1 - (dt - v.hold) / v.decay)
+        : v.level * Math.pow(0.001 / v.level, (dt - v.hold) / v.decay);
       else cur = 0;
     } else {
       const osc = this.ctx.createOscillator();
@@ -456,7 +458,7 @@ class SidVoice {
       gain.gain.value = 0;
       osc.connect(gain); gain.connect(this.master);
       osc.start();
-      v = { osc, gain, t0: t, from: 0, level, hold, decay };
+      v = { osc, gain, t0: t, from: 0, level, hold, decay, shape };
       this.blipVoices.set(key, v);
     }
     const g = v.gain.gain;
@@ -464,9 +466,12 @@ class SidVoice {
     g.setValueAtTime(cur, t);
     g.linearRampToValueAtTime(level, t + 0.002);
     if (hold > 0.002) g.setValueAtTime(level, t + hold);
-    g.exponentialRampToValueAtTime(0.001, t + hold + decay);
-    g.linearRampToValueAtTime(0, t + hold + decay + 0.004);
-    v.t0 = t; v.from = cur; v.level = level; v.hold = hold; v.decay = decay;
+    if (shape === 'lin') g.linearRampToValueAtTime(0, t + hold + decay);
+    else {
+      g.exponentialRampToValueAtTime(0.001, t + hold + decay);
+      g.linearRampToValueAtTime(0, t + hold + decay + 0.004);
+    }
+    v.t0 = t; v.from = cur; v.level = level; v.hold = hold; v.decay = decay; v.shape = shape;
   }
   private blipTone(freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
     this.voiceBlip(`${freqHz}|${type}`, freqHz, type, level, hold, decay);
@@ -474,7 +479,9 @@ class SidVoice {
   // Fire pip (T $849A): the stick-step tick — same persistent
   // voice, A0 D1 S0 envelope (~2 ms attack, ~24 ms decay).
   private fireVoice(): void {
-    this.voiceBlip('fire', 887, 'square', 0.12, 0.002, 0.022);
+    // SID decay steps are roughly linear in level: a linear
+    // 22 ms decay reads as a beep, the exponential tail as a click.
+    this.voiceBlip('fire', 887, 'square', 0.12, 0.002, 0.022, 'lin');
   }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {

@@ -112,6 +112,7 @@ const sweepCycles = (n: number): number => {
   return (SWEEP_CYCLES_BASE + 1376 * x + 419 * x * x) * SWEEP_K;
 };
 const TURBO_TICK_S = 5 * 0x852A / 985248; // SPACE-turbo: 5-IRQ tick (~173 ms)
+const STICK_VISIT_S = 0.375; // W $31A5 serve-visit cadence (probe13)
 const CLOCK_PER_TICK = 1; // game seconds per tick
 const FT_PER_UNIT = 125; // altitude step per engine step event: 2 b2-units (b2-unit = 62.5 ft)
 
@@ -435,6 +436,8 @@ export class KennedyRadar {
   // first axis to dominate (1.3x) owns the drag until both axes
   // return to the dead zone.
   stickAxis: 'x' | 'y' | null = null;
+  stickClock = 0;       // sim-time accumulator for stick visit cadence
+  lastStickVisit = -1;  // stickClock of the last integrated visit
   stickSteps = 0;    // quantized heading steps with hysteresis (see integrateStick)
   stickAltSteps = 0; // quantized altitude steps with hysteresis (500 ft each)
   landLatch = false; // landing guidance already engaged for this FIRE hold
@@ -946,6 +949,7 @@ export class KennedyRadar {
     // last message until the next one replaces it, like the engine's
     // staging buffer (printed via $8C93, never blanked between calls).
     this.animT += dt;
+    this.stickClock += dt;
     // HOLD accumulation runs at input rate (mouse adaptation
     // below); heading/altitude ORDERS step per serve visit in
     // integrateStick (W $31A5 natural tempo).
@@ -976,6 +980,7 @@ export class KennedyRadar {
         this.stickHAcc = Math.abs(this.stickHAcc) <= dec ? 0 : this.stickHAcc - Math.sign(this.stickHAcc) * dec;
       }
     }
+    this.integrateStick();
     if (this.turbo) {
       // SPACE-turbo skips the $8121 gate: 5-IRQ tick (original law).
       this.tickAcc += dt;
@@ -1009,12 +1014,6 @@ export class KennedyRadar {
       this.slotCursor = (this.slotCursor + 1) % 26;
       const pass = 2 * slot >= this.throttle;
       const a = this.aircraft.find((x) => x.slot === slot);
-      // W $31A5: the joystick is processed once per serve VISIT of
-      // the selected record (slot loop $3106), not per frame —
-      // altitude/heading orders step at that cadence (see
-      // integrateStick).  Runs whether or not the pass gates a
-      // movement tick, as in the $3106 loop body.
-      if (a && a.id === this.selectedId) this.integrateStick();
       if (a && a.state !== 'DONE' && a.stage === 0) {
         // movement step every 2 clock-s on a gate-passing
         // visit (serveStep stamps lastStepClock)
@@ -1051,6 +1050,14 @@ export class KennedyRadar {
   // to order 0 on an inbound engages landing guidance once (latched).
   integrateStick(): void {
     if (this.fireBaseHd === null || this.fireBaseAlt === null) return;
+    // W $31A5 cadence: one integrated visit per serve-visit period
+    // (natural ~0.375 s at 3 airborne, probe13).  The port's slot
+    // opportunity cadence slows far more with aircraft count than
+    // the original sweep (user report: vertical felt dead), so the
+    // visit gate is time-based here — per visit: one 1000 ft / 45°
+    // step toward the drag target.
+    if (this.stickClock - this.lastStickVisit < STICK_VISIT_S) return;
+    this.lastStickVisit = this.stickClock;
     const sa = this.selected();
     // ground taxi states after landing are excluded; taxi-out /
     // takeoff accept the orders (they apply once airborne)
@@ -1133,6 +1140,7 @@ export class KennedyRadar {
   // one engine tick: clock +1 game-second, aircraft move
   stepTick(): void {
     this.clockStep();
+    this.stickClock += CLOCK_PER_TICK;
     this.integrateStick(); // one selected-serve visit per tick
     for (const a of this.aircraft) this.serveStep(a, 1);
     this.checkConflicts();
@@ -2065,6 +2073,7 @@ export class KennedyRadar {
     // artifact is the attack transient — tick render in sid.
     this.onBlip?.('fire');
     const a = this.selected(); if (!a) return;
+    this.lastStickVisit = this.stickClock - STICK_VISIT_S; // first visit steps at once
     this.fireBaseHd = a.cmdHd ?? a.hd;
     this.fireBaseAlt = snap500(a.cmdAlt ?? a.alt);
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
