@@ -99,6 +99,10 @@ function loadSettings(): Settings {
   }
 }
 
+function randomSeedByte(): number {
+  return window.crypto?.getRandomValues(new Uint8Array(1))?.[0] ?? Math.floor(Math.random() * 256);
+}
+
 interface HudSnap { paused: boolean; demo: boolean; turbo: boolean }
 
 interface ShiftMeta { airportIdx: number; skill: number; rk: number; seedByte?: number }
@@ -226,8 +230,8 @@ function savedCareer(): SavedCareer {
 // Locomotion MenuBoard: the selected airport's board is built and rendered
 // ONCE behind the menu card (never stepped — the game has not started
 // until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
-  airportIdx: number; skill: number; wallpaperVisible: boolean; boardVisible: boolean; active: boolean;
+export function MenuBoard({ airportIdx, skill, seedByte, wallpaperVisible, boardVisible, active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
+  airportIdx: number; skill: number; seedByte: number; wallpaperVisible: boolean; boardVisible: boolean; active: boolean;
   crtEnabled: boolean; crtPalette: Settings['crtPalette']; crtAntialiasing: boolean;
   crtColorMode: Settings['crtColorMode']; crtRasterWidth: number; crtIntensity: number;
 }) {
@@ -248,7 +252,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
     if (!canvas) return;
     const gl = glRef.current;
     if (gl && !crtInst.current) crtInst.current = new CrtRenderer(gl);
-    const r = new KennedyRadar(RADARS[airportIdx], skill, false, 0xFF);
+    const r = new KennedyRadar(RADARS[airportIdx], skill, false, seedByte);
     r.prepareFrame(); // stamp labels/bar once; never stepped
     const off = document.createElement('canvas'); off.width = W; off.height = H;
     const octx = off.getContext('2d'); if (!octx) return;
@@ -293,7 +297,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
     window.addEventListener('resize', onResize);
     document.addEventListener('fullscreenchange', onResize);
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
-  }, [airportIdx, skill]);
+  }, [airportIdx, skill, seedByte]);
   // Redraw (no rebuild) when the menu becomes active or CRT settings
   // change — but only while the surface is actually shown: at
   // eval/pause curtain entry the surface is visibility:hidden, and
@@ -362,6 +366,11 @@ export default function App() {
   const boardTimer = useRef<number | null>(null);
   const [introUnderlay, setIntroUnderlay] = useState(false);
   const [introStep, setIntroStep] = useState(0);
+  // One random $FB byte per menu visit, shared by the MenuBoard
+  // preview and the START that follows from it: with the preview
+  // pinned to seed 0xFF and START drawing a fresh byte, the revealed
+  // preview board and the first game frame showed different planes
+  const [previewSeed, setPreviewSeed] = useState(() => randomSeedByte());
   const introUnderlayRef = useRef(false);
   const introUnderlayModeRef = useRef<'img' | 'frame'>('img');
   useEffect(() => { introUnderlayRef.current = introUnderlay; }, [introUnderlay]);
@@ -463,6 +472,7 @@ export default function App() {
     } else if (prev !== 'menu') {
       setBoardHidden(false);
     }
+    if (prev !== 'menu') setPreviewSeed(randomSeedByte());
     openMenuMotion(prev !== 'menu');
   }, [phase, openMenuMotion, cancelMotionRafs, setSwap]);
   useEffect(() => () => { // loco mount cleanup
@@ -770,8 +780,8 @@ export default function App() {
     }
     setOfferSel(ap1);
     // loco Qe: B(() => onStartBankLevel(...), {closeWallpaper:true})
-    menuTransition(() => startShift(ap1 - 1), { closeWallpaper: true, revealBoard: true });
-  }, [skillDigit, startShift, menuTransition]);
+    menuTransition(() => startShift(ap1 - 1, { seedByte: previewSeed }), { closeWallpaper: true, revealBoard: true });
+  }, [skillDigit, startShift, menuTransition, previewSeed]);
 
   const exitDemo = useCallback(() => {
     // demo film ends / is interrupted -> back to the menu (l252)
@@ -1250,7 +1260,7 @@ export default function App() {
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}`}>
-        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rkBasis, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden && phase === 'menu'} active={phase === 'menu' || phase === 'eval' || !!hud?.paused}
+        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rkBasis, offerSel) ?? 1} seedByte={previewSeed} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden && phase === 'menu'} active={phase === 'menu' || phase === 'eval' || !!hud?.paused}
           crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
           crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
@@ -1335,7 +1345,7 @@ export default function App() {
             </div>
 
             <div className="wrow ka-btnrow">
-              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true, revealBoard: true }))}>{T('DEMO')}</button>
+              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true, seedByte: offerSel === 1 ? previewSeed : undefined }), { closeWallpaper: true, revealBoard: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
               <button type="button" className="wbtn" onClick={click(() => {
               if (menuBusyRef.current) return;
