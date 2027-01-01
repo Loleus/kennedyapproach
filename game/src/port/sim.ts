@@ -1863,12 +1863,22 @@ export class KennedyRadar {
       return zB7 > -7 && zB7 < 200 && zB5 > -24 && zB5 < 320;
     })();
     if (hover && hoverOn) {
-      const trim = trimOfAlt(hover.alt);
-      const zB5 = Math.round(hover.x / 2) * 2;
-      const zB7 = Math.round(hover.y) - trim - 5;
       cursorOn = true;
-      cx = zB5 + 4 + 24;
-      cy = zB7 - 1 + 51;
+      const fld = hover.parked ? this.fieldInfo(hover.gateTbl) : null;
+      if (fld) {
+        // parked departure: no glyph is stamped, so centre the
+        // 20x7 frame on the field point itself — it then embraces
+        // the runway strip (centre of the strip for gate 10)
+        // instead of floating over the air above it.
+        cx = fld.x - 10 + 24;
+        cy = fld.y - 3 + 51;
+      } else {
+        const trim = trimOfAlt(hover.alt);
+        const zB5 = Math.round(hover.x / 2) * 2;
+        const zB7 = Math.round(hover.y) - trim - 5;
+        cx = zB5 + 4 + 24;
+        cy = zB7 - 1 + 51;
+      }
     } else {
       // free cursor: on screen at the pointer at all times — also
       // while FIRE is held (the frame tracks the pointer, the arrow

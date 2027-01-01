@@ -2480,3 +2480,13 @@ strip therefore frames the parked record at its field point
 (`check_cursor.ts`): hoverId = parked id over the ATL field,
 sprite0 rect covers the record point; sky hover unchanged
 (free frame at pointer).  TSC 0, build OK, suite green.
+
+## Port cursor tweak (2026-12-28): parked-hover frame centres on the strip
+
+User: the cursor frame should embrace the airport, not the air
+above it.  For a parked hover the frame now centres on the field
+point (`fieldInfo(gateTbl)`, the strip centre for gate 10):
+rect = (fld.x-10, fld.y-3) 20x7 — ATL (122,121) inside the strip
+(cols 120-151, rows 120-127); DEN centred on the vertical strip.
+Visible-aircraft glue unchanged.  `check_cursor` asserts the
+rect centre equals the field point.  TSC 0, build OK, suite green.
