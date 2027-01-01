@@ -215,17 +215,19 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
    sit OUTSIDE the frame and are clipped by the crop container. */
 .ka-logowrap {
   margin: -11px -11px 4px;
-  padding: 16px 22px 12px;
+  /* 11px side padding == card padding, so the wrap content box is
+     exactly the button-row width (START etc.); the logo fills it */
+  padding: 16px 11px 12px;
   text-align: center;
+  container-type: inline-size; /* cqw basis for the credit sizing */
 }
 /* GS rank (l503: GS=RK+6) + career earnings MN ride ON the
    KONTYNUUJ button label; NOWA GRA sits under START (user order) */
 .ka-logocrop {
   position: relative;
   overflow: hidden;
-  width: 94.89%; /* 297/313 frame width fraction of the PNG */
+  width: 100%; /* full button-row width, like the START row (user order) */
   aspect-ratio: 297 / 49;
-  margin: 0 auto;
   background: var(--card-deep); /* solid full background behind the logo glyphs only */
 }
 .ka-logo {
@@ -236,18 +238,19 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   height: auto;
   image-rendering: pixelated;
 }
-/* plain port credit under the logo (loco .wsubLink placement, stripped
-   of its hover frills per user order): game font (Chelsea Market via
-   --mono), centred in a half-window-wide line, #eee via --paper */
+/* plain port credit ABOVE the logo (user order): KA's recovered
+   charset font, centred in a half-window-wide line, #eee via --paper */
 .ka-ported {
   display: block;
   width: 50%;
-  margin: 4px auto 0;
-  /* KA's recovered charset font (1em per cell): 25 chars at F px =
-     25F px wide, and the box is 50% of the <=520px card, so F =
-     1.9vw / max 10px keeps the credit on one line filling the box */
+  margin: 0 auto 6px;
+  /* KA font advance is 1em per cell: 25 chars at F px = 25F px wide.
+     The box is 50% of the wrap content, so F = 1.9cqw puts the text
+     at 47.5% of the content — on one line, filling the box at any
+     window width (vw line is the pre-cqw fallback) */
   font-family: 'Kennedy Approach', var(--mono);
-  font-size: clamp(6px, 1.9vw, 10px);
+  font-size: clamp(5px, 1.9vw, 9.5px);
+  font-size: clamp(5px, 1.9cqw, 9.5px);
   line-height: 1.1;
   letter-spacing: 0;
   text-align: center;

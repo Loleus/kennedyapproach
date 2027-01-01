@@ -44,10 +44,10 @@ export function MainView(p: {
   return (
   <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
     <div className="ka-logowrap">
+      <a className="ka-ported" href="https://loleus.github.io/" target="_blank" rel="noreferrer">{T('Ported by LUKAMI (c)2026')}</a>
       <div className="ka-logocrop">
         <img className="ka-logo" src={`${import.meta.env.BASE_URL}logo-wordmark.png`} alt="Kennedy Approach" />
       </div>
-      <a className="ka-ported" href="https://loleus.github.io/" target="_blank" rel="noreferrer">{T('Ported by LUKAMI (c)2026')}</a>
     </div>
     <div className="wrow ka-pickrow">
       <div className="ka-pick">
