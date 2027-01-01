@@ -2508,3 +2508,24 @@ which deselects) and is unchanged.  Stick orders still speak on
 release (mouse endFire / keyboard keyReleaseTransmit); pips
 421/887/60 untouched.  `check_space.ts` asserts the Space case is
 pure turbo.  TSC 0, build OK, suite green.
+
+## Port dispatch fix (2026-12-28): arrows stamp for a commanded parked departure
+
+User report: when dispatching from the airport, neither the
+altitude bar/column nor the heading arrows show — empty screen,
+rectangle cursor gone.  Cause: the icon stamp loop skipped
+`parked` records unconditionally (`if (a.parked) continue`),
+including the COMMANDING branch that stamps the heading arrow
+(ARROW_WHITE) and the sled altitude column driven by the drag
+delta.  A dormant departure under FIRE therefore showed nothing
+at the field point while being aimed.  Fix: the skip now applies
+only when the record is not commanded (`fireBaseHd !== null &&
+selected`): idle parked records still stamp nothing (airport
+empty, user-verified original), but a parked departure under
+orders stamps arrow + column at the field point like any other
+aircraft; the plane icon itself returns only after release
+transmits (parked clears in readback/endFire).  Verified
+headless (`check_dispatch.ts`): idle parked stamps nothing at
+the field; press+drag-up stamps arrow/column (108 px diff,
+cmdAlt pending 3000 mid-drag, still parked), cursor sprite on;
+release clears parked.  TSC 0, build OK, suite green.

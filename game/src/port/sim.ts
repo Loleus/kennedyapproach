@@ -1720,7 +1720,13 @@ export class KennedyRadar {
     for (let ai = 0; ai < drawOrder.length; ai++) {
       const a = drawOrder[ai];
       if (a.stage > 0) continue; // b10!=0: $902D skips the stamp until activation
-      if (a.parked) continue; // b10=$80 dormant GRD: $902F never stamps it — the airport stays empty (user-verified original)
+      // b10=$80 dormant GRD: $902F never stamps the plane icon —
+      // the airport stays empty.  But while FIRE is held on it
+      // (commanding), the arrow + altitude column DO stamp at the
+      // field point, like any other aircraft under orders (user
+      // report: dispatching from the airport showed neither the
+      // heading arrow nor the altitude bar).
+      if (a.parked && !(this.fireBaseHd !== null && a.id === this.selectedId)) continue;
       const grp = TYPE_GRP[a.type] ?? 1;
       // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
       const b3 = (((Math.round((270 - a.hd) / 45)) % 8) + 8) % 8;
