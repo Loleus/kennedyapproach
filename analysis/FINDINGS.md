@@ -2715,3 +2715,26 @@ FX: the FIRE pip decay shape changed from exponential to linear
 (SID decay steps are roughly linear in level) — the exponential
 tail read as a click/knock; linear 22 ms decay reads as a beep.
 Frequencies/levels unchanged.  TSC 0, build OK, suite green.
+
+## Delay/conflict geometry Q&A (2026-12-28, code-derived, no code change)
+
+Delay minutes: ONLY increment site W $349A-$34A4 (SV$28 = BASIC
+V20); FP=INT((V20+29)/30) l982.  b12 (SV$78) = 160 at creation for
+every record; per movement-step visit (2 clock-s; LIGHT 4 via
+$3464 budget gate) b12--, at 0 V20++ per visit until the flight
+completes.  Parked/on-ground/airborne all burn the budget — no
+departure window/gate exists; only completing the flight stops
+accrual.  160 steps ~= 320 clock-s ~= 120 s natural tempo
+(step 0.75 s); LIGHT ~= 240 s.  FP minute per 30 raw units
+(first minute at raw 1 due to +29 rounding).
+
+Conflict box (K $8D97 bounds from $8D8F table 23/24/23/24, alt
+-15/+16; $8E03 half-open window tests): |db0|<=23, |db1|<=23,
+|db2|<=15 around the subject = |dx|<=46 px, |dy|<=23 px,
+|dalt|<=937.5 ft.  C2++ per subject visit ($3924),
+CF=INT((C2+29)/30).  Ground/entry records skipped ($8E16 b10!=0).
+Crash only on exact b0=b1=b2 equality ($8E40-$8E55).
+45-degree trail (U8 diag step db0=db1=+/-1 per 2 clock-s): box
+catches a same-altitude follower up to 23 steps behind; safe at
+24 steps (dx=48 px, dy=24 px, ~53.7 px ground distance, ~18 s
+behind at 0.75 s/step) or with |dalt|>=16 b2 units (1000 ft).
