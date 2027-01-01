@@ -335,6 +335,10 @@ export default function App() {
   phaseRef.current = phase;
   const introImgsRef = useRef<HTMLImageElement[]>([]);
   const introCanvasRef = useRef<HTMLCanvasElement>(null);
+  const introGlCanvasRef = useRef<HTMLCanvasElement>(null);
+  const introCrtRef = useRef<CrtRenderer | null>(null);
+  const introOffRef = useRef<HTMLCanvasElement | null>(null);
+  const [introGlOk, setIntroGlOk] = useState(false);
   const introImgDataRef = useRef<ImageData | null>(null);
   const introStepRef = useRef(0);
   const introPromiseRef = useRef<Promise<HTMLImageElement[]> | null>(null);
@@ -605,6 +609,14 @@ export default function App() {
 
   const titleFrame = useMemo(() => buildTitleFrame(), []);
 
+  useLayoutEffect(() => {
+    const gl = introGlCanvasRef.current;
+    if (gl && !introCrtRef.current) {
+      introCrtRef.current = new CrtRenderer(gl);
+      setIntroGlOk(introCrtRef.current.available);
+    }
+  }, []);
+
   // TITLE picture (loco C64IntroPlayer): ONE dedicated canvas, painted
   // in layout effect when the step/mode/CRT settings change — the
   // colour card PNG, then the live TITLE_PIC frame. Never the game
@@ -614,18 +626,51 @@ export default function App() {
     const c = introCanvasRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx) return;
+    if (!introOffRef.current) {
+      const off = document.createElement('canvas'); off.width = W; off.height = H;
+      introOffRef.current = off;
+    }
+    const off = introOffRef.current;
+    const octx = off.getContext('2d');
+    if (!octx) return;
     ctx.imageSmoothingEnabled = false;
+    octx.imageSmoothingEnabled = false;
     const useImg = phase === 'title' ? introStep < INTRO_SRC.length : introUnderlayModeRef.current === 'img';
     const im = useImg ? introImgsRef.current[0] : undefined;
     if (im && im.complete && im.naturalWidth) {
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-      ctx.drawImage(im, 0, 0, W, H);
+      octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H);
+      octx.drawImage(im, 0, 0, W, H);
     } else {
-      if (!introImgDataRef.current) introImgDataRef.current = ctx.createImageData(W, H);
+      if (!introImgDataRef.current) introImgDataRef.current = octx.createImageData(W, H);
       renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], introImgDataRef.current.data);
-      ctx.putImageData(introImgDataRef.current, 0, 0);
+      octx.putImageData(introImgDataRef.current, 0, 0);
     }
-  }, [phase, introUnderlay, introStep, titleFrame, settings.crtEnabled, settings.crtPalette, settings.crtAntialiasing, settings.crtColorMode, settings.crtRasterWidth, settings.crtIntensity]);
+    ctx.drawImage(off, 0, 0);
+    // identical CRT pass as the game stage (loco retargets its one
+    // overlay between menu/game/intro canvases — same effect everywhere)
+    const st = settings;
+    const crt = introCrtRef.current;
+    const glCanvas = introGlCanvasRef.current;
+    const master = st.crtEnabled || st.crtPalette !== 'current';
+    const crtActive = st.crtEnabled && (st.crtIntensity > 0.005 || st.crtColorMode !== 'color');
+    const paletteActive = st.crtPalette !== 'current' && st.crtColorMode === 'color';
+    if (crt && glCanvas && crt.available && master && (crtActive || paletteActive)) {
+      glCanvas.style.display = 'block';
+      glCanvas.style.imageRendering = st.crtAntialiasing ? 'auto' : 'pixelated';
+      crt.draw(off, {
+        enabled: st.crtEnabled || st.crtPalette !== 'current',
+        effectsEnabled: st.crtEnabled,
+        antialiasing: st.crtAntialiasing,
+        colorMode: st.crtColorMode,
+        palette: st.crtPalette,
+        rasterWidth: st.crtRasterWidth,
+        intensity: st.crtIntensity,
+        c64PixelSize: Math.max(2, (c.clientWidth || 960) / 320),
+      });
+    } else if (glCanvas) {
+      glCanvas.style.display = 'none';
+    }
+  }, [phase, introUnderlay, introStep, titleFrame, settings]);
 
   const pollHud = useCallback(() => {
     const r = radarRef.current;
@@ -1241,21 +1286,20 @@ export default function App() {
         )}
       </div>
       <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onReplayFile} />
-      {(phase === 'title' || introUnderlay) && (
-        <div className="ka-intro-shell" onPointerDown={() => {
+      <div className={`ka-intro-shell${phase === 'title' || introUnderlay ? '' : ' ka-intro-off'}`} onPointerDown={() => {
           sid.ensure();
           if (phase === 'title') exitTitle(); // loco intro: any press exits to menu
           else if (phase === 'menu' && introUnderlayRef.current) skipIntroTransition();
         }}>
           <div className="ka-intro-frame">
             <canvas ref={introCanvasRef} className="ka-intro-canvas" width={320} height={200} aria-hidden="true"
-              style={{ filter: crtFallbackFilter(settings.crtEnabled || settings.crtPalette !== 'current', settings.crtColorMode) }} />
-            {(settings.crtEnabled || settings.crtPalette !== 'current') && fbStyle && (
+              style={{ filter: introGlOk ? '' : crtFallbackFilter(settings.crtEnabled || settings.crtPalette !== 'current', settings.crtColorMode) }} />
+            <canvas ref={introGlCanvasRef} className="ka-crt-gl" style={{ display: 'none' }} aria-hidden="true" />
+            {!introGlOk && (settings.crtEnabled || settings.crtPalette !== 'current') && fbStyle && (
               <div className="ka-intro-fallback" style={fbStyle} aria-hidden="true" />
             )}
           </div>
         </div>
-      )}
 
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
