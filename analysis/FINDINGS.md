@@ -2552,3 +2552,27 @@ original $888F draw scheme (most common 73/256 — the old demo
 layout), so live ATL S1 openings still repeat often; higher
 skills/airports vary far more (ATL S5: 72, NYC S3: 119 distinct
 position layouts).  TSC 0, build OK, suite green.
+
+## Port stick fix (2026-12-28): diagonal drag orders heading + altitude together
+
+User report: a departure cannot be raised from the airport and
+given a heading in one operation; airborne planes allow both in
+one drag but it works jerkily.  Cause: `integrateStick` locked
+the drag to a single axis (`stickAxis`): with axis 'y' the
+heading block never ran, with axis 'x' the altitude block never
+ran, and the other axis stayed frozen until the 1.8x surrender
+ratio — a diagonal drag therefore ordered climb XOR turn
+(departures: a turn-only drag even left cmdAlt null, so release
+did not dispatch at all).  The original joystick bits are
+independent (left/right and up/down read separately in the
+serve), so a diagonal orders both at once.  Fix: both axes
+integrate simultaneously in `integrateStick`, each gated by its
+own dead zone / step-settling (deflected, or returning from a
+nonzero step), so straight drags leave the other order untouched
+exactly as before; `stickAxis` now only gates HOLD arming in
+update() (unchanged).  Verified headless (`check_diag.ts`):
+parked departure diagonal drag -> cmdAlt 2500 AND cmdHd turned
+in the same press, release dispatches with the heading kept;
+airborne diagonal -> heading + descent together; straight
+climb leaves heading untouched.  TSC 0, build OK, suite green
+(incl. hold tests).

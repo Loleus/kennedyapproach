@@ -1063,8 +1063,16 @@ export class KennedyRadar {
     // 180° orders (engine shortest-way alone would go right).
     // Dead zone: pressing and holding still must not issue orders
     // from a couple of px of press offset.
-    if (this.stickAxis !== 'y') {
-      const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+    // Both axes integrate SIMULTANEOUSLY (original joystick bits
+    // are independent): a diagonal drag orders heading AND
+    // altitude in one press.  The previous single-axis lock made
+    // a departure climb-only or turn-only per drag (user report)
+    // and froze the other axis until the 1.8x surrender (jerky).
+    // Each axis is touched only when deflected past its dead zone
+    // (or settling back from a nonzero step), so a straight drag
+    // still leaves the other order untouched.
+    const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+    if (effDx !== 0 || this.stickSteps !== 0) {
       // Quantize with hysteresis: retain the current step until
       // the drag passes its centre by >6 px, so hand jitter at a
       // round(dx/8) boundary cannot flip the arrow back and forth.
@@ -1085,10 +1093,8 @@ export class KennedyRadar {
         sa.cmdTurnDir = 0;
       }
     }
-    // x-locked drag: altitude order untouched (no drift steps from
-    // a slightly diagonal hand path).
-    if (this.stickAxis !== 'x') {
-      const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
+    const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
+    if (effDy !== 0 || this.stickAltSteps !== 0) {
       const upPx = -effDy; // + = climb
       let altSteps = this.stickAltSteps;
       while (altSteps < 19 && upPx > altSteps * 8 + 6) altSteps++;
