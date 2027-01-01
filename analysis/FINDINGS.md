@@ -2738,3 +2738,25 @@ Crash only on exact b0=b1=b2 equality ($8E40-$8E55).
 catches a same-altitude follower up to 23 steps behind; safe at
 24 steps (dx=48 px, dy=24 px, ~53.7 px ground distance, ~18 s
 behind at 0.75 s/step) or with |dalt|>=16 b2 units (1000 ft).
+
+## Rules panel expanded to the full manual (2026-12-28, user request)
+
+ZASADY was 5 short paragraphs.  Expanded in App.tsx/i18n.ts (PL+EN)
+from the full Kennedy Approach manual (Project 64 etext KENNAP10,
+Lemon64 doc 329 — the link the user provided points at this manual
+family; the PDF scans on the user's Drive were not found among his
+Drive PDFs, only the PRG folder "kennedy approach"): added RUCH
+(45deg/step, 1000 ft/step), KONFLIKT (code box |dx|<=46px,
+|dy|<=23px, |dalt|<=937ft; practical 1000 ft or ~3 mi/24 steps),
+TEREN (mountains >=4000 ft; storms avoid entirely; DCA restricted
+zone avoid at any height; rivers/buildings are scenery with no
+floor), OPONIENIA (160-visit budget, FP minutes, firing at >=45),
+PALIWO (15/60 min, <8 emergency), WYJCIA (exit fix at 4000 ft),
+OCZEKIWANIE (auto VOR hold; HOLD order), LOTNISKA one-liners;
+OCENA extended (bonus 100*(CP-FP+2EL), dismissal law).
+Caveats kept explicit: terrain crash enforcement (storm/restricted
+object searches W $3CB7/$3D09) and the fuel countdown/voice ($41F3)
+are NOT yet decoded/implemented in the port — the panel documents
+the original game's law; mountain threshold 4000 ft is the
+manual's number (no #$40 altitude compare found in W; enforcement
+site undecoded).  TSC 0, build OK, dev 200.
