@@ -317,9 +317,9 @@ export default function App() {
   // closes them — card right, wallpaper left — and fires the action
   // after Pc=500ms (closeWallpaper) or Fc=480ms (swap).
   const MENU_PC = 500, MENU_FC = 480;
-  const [motionOpen, setMotionOpen] = useState(true);
+  const [motionOpen, setMotionOpen] = useState(false);
   const [motionSwap, setMotionSwap] = useState(false);
-  const [wallpaperVisible, setWallpaperVisible] = useState(true);
+  const [wallpaperVisible, setWallpaperVisible] = useState(false);
   const [wallpaperExiting, setWallpaperExiting] = useState(false);
   // stage gate (loco waits for the render): the canvas stack stays
   // hidden until the loop has presented the first frame of radar/title
@@ -367,9 +367,10 @@ export default function App() {
       if (opts.swap) openMenuMotion(false);
     }, opts.swap ? MENU_FC : MENU_PC);
   }, [setSwap, openMenuMotion]);
-  // first load: motionOpen/wallpaperVisible start true and the boot
-  // gate (below) reveals the already-set menu — no slide at the very
-  // beginning; every later entry slides in via je() as in loco
+  // first load: the boot gate (below) holds the wrap hidden until the
+  // preload finishes, then je() slides menu+wallpaper in — as in loco,
+  // EVERY entry slides in, the first one included (just not before
+  // the preload is done)
   // loco screen-change effect: entering 'game' resets every motion flag;
   // returning to the menu re-opens (wallpaper slides back in from the left)
   const prevPhaseRef = useRef(phase);
@@ -426,16 +427,16 @@ export default function App() {
     });
   };
   // Full boot preload (loco: everything waits for app-ready): intro
-  // assets + fonts decoded, then the menu appears with backdrop and
-  // MenuBoard already set — no slide-in on the very first load.
+  // assets + fonts decoded while the wrap is hidden, then the gate
+  // lifts and je() slides menu + wallpaper in — always, also first time.
   const [bootReady, setBootReady] = useState(false);
   useEffect(() => {
     let live = true;
     void Promise.all([preloadIntro(), document.fonts.ready])
       .then(() => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res()))))
-      .then(() => { if (live) setBootReady(true); });
+      .then(() => { if (live) { setBootReady(true); openMenuMotion(true); } });
     return () => { live = false; };
-  }, [preloadIntro]);
+  }, [preloadIntro, openMenuMotion]);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
   // Present the offscreen frame on the visible canvas (+ CRT pass).
