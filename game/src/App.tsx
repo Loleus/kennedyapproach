@@ -226,8 +226,8 @@ function savedCareer(): SavedCareer {
 // Locomotion MenuBoard: the selected airport's board is built and rendered
 // ONCE behind the menu card (never stepped — the game has not started
 // until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill, wallpaperVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
-  airportIdx: number; skill: number; wallpaperVisible: boolean;
+export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
+  airportIdx: number; skill: number; wallpaperVisible: boolean; boardVisible: boolean;
   crtEnabled: boolean; crtPalette: Settings['crtPalette']; crtAntialiasing: boolean;
   crtColorMode: Settings['crtColorMode']; crtRasterWidth: number; crtIntensity: number;
 }) {
@@ -282,7 +282,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, crtEnabled, crt
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
   }, [airportIdx, skill, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
   return (
-    <div className={`menuBoardViewport menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
+    <div className={`menuBoardViewport${boardVisible ? '' : ' menuBoardInactive'} menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
       <div className="menuBoardSurface">
         <canvas ref={ref} className="menuBoard" aria-hidden="true" />
         <canvas ref={glRef} className="ka-crt-gl" aria-hidden="true" />
@@ -332,6 +332,10 @@ export default function App() {
   const motionTimer = useRef<number | null>(null);
   const swapTimer = useRef<number | null>(null);
   const menuBusyRef = useRef(false);
+  // Around TITLE the prerendered game board must never show: hidden
+  // from the TITLE click until the menu wallpaper is back in place
+  const [boardHidden, setBoardHidden] = useState(false);
+  const boardTimer = useRef<number | null>(null);
   const cancelMotionRafs = useCallback(() => {
     if (motionRaf1.current !== null) { cancelAnimationFrame(motionRaf1.current); motionRaf1.current = null; }
     if (motionRaf2.current !== null) { cancelAnimationFrame(motionRaf2.current); motionRaf2.current = null; }
@@ -384,6 +388,12 @@ export default function App() {
       if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; menuBusyRef.current = false; }
       if (swapTimer.current !== null) { window.clearTimeout(swapTimer.current); swapTimer.current = null; }
       return;
+    }
+    if (prev === 'title') {
+      if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
+      boardTimer.current = window.setTimeout(() => { boardTimer.current = null; setBoardHidden(false); }, MENU_PC);
+    } else if (prev !== 'menu') {
+      setBoardHidden(false);
     }
     openMenuMotion(prev !== 'menu');
   }, [phase, openMenuMotion, cancelMotionRafs, setSwap]);
@@ -1112,7 +1122,7 @@ export default function App() {
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}${hud?.paused ? ' ka-pausewrap' : ''}`}>
-        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting}
+        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden}
           crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
           crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
@@ -1199,7 +1209,7 @@ export default function App() {
             <div className="wrow ka-btnrow">
               <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
-              <button type="button" className="wbtn" onClick={click(() => { void preloadIntro(); menuTransition(() => startIntro(), { closeWallpaper: true }); })}>{T('TITLE')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { void preloadIntro(); setBoardHidden(true); menuTransition(() => startIntro(), { closeWallpaper: true }); })}>{T('TITLE')}</button>
             </div>
 
             <div className="wrow">
