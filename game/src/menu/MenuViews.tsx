@@ -122,8 +122,7 @@ export function MainView(p: {
     </div>
 
     <div className="wrow">
-      <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{careerActive ? T('KONTYNUUJ') : T('START')}</button>
-      {careerActive && <span className="ka-careerinfo">{T('Ranga')} GS{gsOfRk(rk)} · ${careerTotal.toLocaleString()}</span>}
+      <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{careerActive ? <>{T('KONTYNUUJ')} · GS{gsOfRk(rk)} · ${careerTotal.toLocaleString()}</> : T('START')}</button>
     </div>
     {careerActive && (
       <button type="button" className="wbtn" onClick={click(() => enterMenu('new'))}>{T('Nowa gra')}</button>
