@@ -437,6 +437,34 @@ class SidVoice {
     osc.start(t);
     osc.stop(t + hold + decay + 0.05);
   }
+  // Persistent V1 fire voice (T $849A): the SID voice is
+  // RETRIGGERED per stick step, not re-created.  One-shot
+  // oscillators at the same pitch phase-cancelled into knocks
+  // during fast drags and sounded cut off by the mouse motion
+  // (user report).  Envelope A0 D1 S0: ~2 ms attack to level,
+  // ~24 ms decay to silence — while steps keep arriving the
+  // tone sustains and decays shortly after the last step.
+  private fireOsc: OscillatorNode | null = null;
+  private fireGain: GainNode | null = null;
+  private fireVoice(): void {
+    if (!this.blipGuards() || !this.ctx || !this.master) return;
+    if (!this.fireOsc || !this.fireGain) {
+      this.fireOsc = this.ctx.createOscillator();
+      this.fireOsc.type = 'square';
+      this.fireOsc.frequency.value = 887;
+      this.fireGain = this.ctx.createGain();
+      this.fireGain.gain.value = 0;
+      this.fireOsc.connect(this.fireGain);
+      this.fireGain.connect(this.master);
+      this.fireOsc.start();
+    }
+    const t = this.ctx.currentTime;
+    const g = this.fireGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0.12, t + 0.002);
+    g.exponentialRampToValueAtTime(0.001, t + 0.002 + 0.022);
+  }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {
       // $33BC: 421 Hz triangle, A0 D10 S0; gate 229 ms measured,
@@ -445,7 +473,7 @@ class SidVoice {
       this.blipTone(421, 'triangle', 0.3, 0.002, 0.51);
     } else if (kind === 'fire') {
       // T $849A: 887 Hz square, A0 D1 S0.  Was 28388 Hz (x32 err).
-      this.blipTone(887, 'square', 0.12, 0.012, 0.008);
+      this.fireVoice();
     } else {
       // $448A/$394D: 60 Hz square, A0 D0 S8.  Was 1927 Hz (x32).
       this.blipTone(60, 'square', 0.45, 0.004, 0.012);

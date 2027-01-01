@@ -2597,3 +2597,24 @@ recolour together.  The CSS (no-WebGL) fallback still mirrors
 loco (bw/mono filters only, no palette remap).  Verified by
 `check_palette.ts` (source/palette geometry), TSC 0, build OK,
 suite green.
+
+## Port FX fix (2026-12-28): FIRE pip is a retriggered SID voice, not one-shots
+
+User report: FX sounds while entering parameters are not played
+in full — cut off by mouse movement, sometimes only a knock
+instead of a beep.  Cause: every FIRE step pip created a fresh
+one-shot oscillator (887 Hz square, ~12 ms hold + 8 ms decay);
+at drag step rates the overlapping same-pitch oscillators
+phase-cancelled into knocks and each pip died after ~20 ms
+regardless of continued movement.  The original T $849A
+retriggering is a single SID voice (gate on, A0 D1 S0): the
+envelope restarts per step, so the tone sustains while steps
+arrive and decays ~24 ms after the last one.  Fix: persistent
+fire oscillator+gain in sid.ts; `blip('fire')` cancels the
+scheduled envelope, re-attacks (~2 ms to the same 0.12 level)
+and decays to silence over ~24 ms total.  Frequency (887 Hz),
+waveform and level unchanged; newplane (421 Hz) and event
+(60 Hz) one-shots unchanged.  Verified headless with a mock
+AudioContext (`check_fx.ts`): three pip calls reuse one
+oscillator, envelope retriggered per call.  TSC 0, build OK,
+suite green.
