@@ -2760,3 +2760,20 @@ are NOT yet decoded/implemented in the port — the panel documents
 the original game's law; mountain threshold 4000 ft is the
 manual's number (no #$40 altitude compare found in W; enforcement
 site undecoded).  TSC 0, build OK, dev 200.
+
+## Vertical-strip cursor frame (2026-12-28, user report: frame over the river)
+
+Parked-hover glues sprite 0 to the field point (c723d56).  For
+horizontal strips the centred 20x7 frame embraces the strip, but
+for the vertical strips (DEN gate 10 hd0, DCA gate 11 hd0) the
+8 px wide strip sat inside a 20 px wide frame hanging ~6 px over
+the scenery/river on both sides.  Fix: in sprites(), when the
+hovered parked aircraft's field heading is 0/180, patch sprite 0
+in work mem to the rotated 7x20 frame (0xFE top/bottom rows,
+0x82 sides) and centre it on the strip glyphs (DEN centre
+(164,92) = fld; DCA gate 11 glyph centre y=144 vs table point
+140, +4).  prepareFrame resets work from clean each frame, so
+the horizontal glyph restores itself elsewhere.  Diagonal NYC
+gate 11 (hd45) keeps the horizontal frame centred on fld.
+check_cursorvert: glyph centres match strip centres for
+ATL/FTW10/FTW11/DEN/DCA10/DCA11.  Suite green, TSC 0, build OK.
