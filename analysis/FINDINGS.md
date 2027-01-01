@@ -2876,3 +2876,54 @@ DEN/DCA clones, 6c/7 storm cadence):
   stage/ground immunity, activation matrix, storm cadence).
   ZASADY TEREN/STREFA paragraphs corrected to the code law
   (storm + restricted: below 5000 ft; at 5000 ft safe).
+
+## Descent fix, CLEAR-LAND commit, storm visual, board audit (user report)
+
+- **Descent stopped at ALT 1**: the port's stick vertical axis used a
+  drag-distance target (`fireBaseAlt + altSteps*1000`, 8 px/step), so a
+  moderate drag from 5000 ft ordered only ~1000 ft and the digit froze
+  at 1. W `$31F4` is rate-based (digital stick): every serve visit
+  with vertical deflection steps SV$12 by 1000 ft (16 b2 units) in the
+  deflection direction. Port `integrateStick` vertical is now
+  rate-based: held down walks the order to 0; neutral stick leaves the
+  walked order. Horizontal unchanged (press-anchored target).
+  `check_tempo` updated to the rate law; `check_descent` covers it.
+- **After CLEAR LAND only turning** (user order): `landCommitted` on
+  the aircraft, set by `landSelected()` and by any altitude order
+  reaching 0 for a dest-field aircraft (stick/keys/setAlt). While set:
+  climb orders (`altitudeSelected`/`setAltitudeSelected`/stick-up)
+  ignored, HOLD blocked (`holdSelected`/`transmitStickHold`); heading
+  orders remain. Cleared at touchdown and on EXIT. Departures are
+  never latched. (No latch was found in W `$31F4`/`$2F67` — this is
+  the user's explicit gameplay order, implemented as such.)
+- **Storm visual found in original data** (not invented): sprites 1/2
+  use S.PRG pattern ptrs 44-47 (`board_data.sprites.S` offsets
+  768-1023) — a dense 24x21 cloud blob, variants rotated by the port's
+  existing $2C+v cycling. Boot VIC state (emulator runs, all
+  airports): Y1=100+Z, Y2=121+Z (BASIC `$9740/$9742` pokes, Z =
+  stormB1-71), X1=X2=0 initially; colours $D028/$D029 = 8 at DCA,
+  7 at ATL/FTW/DEN/NYC; $D01B=$F8/$D01C=$06 (storm sprites NOT behind
+  background, NOT multicolour). X follows the storm record byte0
+  through the shared aircraft shadow prep (board left = 2*b0-12,
+  centred on the crash-box centre). Port: `sprites()` emits the two
+  cloud sprites iff `stormActive`.
+- **Board graphics audit**: static board verified exact against
+  PRG/emulator ground truth — codes == <M>.PRG body[0:1000] (all 5
+  airports); colours are a deterministic function of code (harness
+  snapshot reproduced 0-diff on a fresh run; only blank codes 0/32
+  vary contextually); bitmap expansion `CHARSET[r*256+code]` matches
+  the VirtualC64 live dump (NYC, `ka_live.bin` `$6000`) except
+  dynamic stamps (bar text/icons) — 40/1000 cells differ, all dynamic;
+  screen bytes 0xF4x200+0xF1x800 exact; sprite ptrs
+  [253,45,44,32,36,36,40,40] exact. No junk glyphs in the static
+  template. (Note: `ka_live.bin` $D800 is plain RAM shadow, not
+  colour RAM — colour truth is the engine snapshot above.)
+- **WSH paint** (DCA, from PRG codes): strip glyph code 68 (vertical
+  bar) cols 28 rows 17-18; dotted corridor (code 0 centre-dot) comes
+  from the SW diagonally (22,23)->(24,22)->(26,21) then a short
+  vertical dotted piece (28,21..23) into the airport glyphs, and from
+  the NE diagonally (34,10)->(31,11) into the horizontal dotted bar
+  at row 12 (y96) north of the field. Paint is byte-identical to the
+  original file data; port `routes.ts` paths are vestigial (mode
+  ROUTE is never engaged; HOLD is a continuous turn), so no straight
+  corridor segment is flown by the port.
