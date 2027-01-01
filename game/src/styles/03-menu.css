@@ -36,7 +36,7 @@
 .menuBoardSurface{position:relative;line-height:0}
 .menuBoard{display:block}
 .menuBoardViewport.menuBoardWallpaper{background-color:transparent}
-.menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
+.menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);background-image:url('../assets/menu-bkg.jpg');background-repeat:no-repeat;background-position:center;background-size:min(2048px,90vw,calc(90vh*1.6126)) auto;opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
 .menuBoardViewport.menuBoardWallpaperVisible:before{transform:translate(0,0)}
 .wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before{transform:translate(calc(-100% - 32px))}
 .wwrap.menuWallpaperStatic .menuBoardViewport.menuBoardWallpaper:before{transition:none;transform:translate(0,0)}
@@ -79,7 +79,6 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   scrollbar-width: thin;
   background: var(--card);
   padding: 11px;
-  box-shadow: -10px 9px 8px 2px var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: 7px;
