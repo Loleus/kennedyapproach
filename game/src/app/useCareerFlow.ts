@@ -171,39 +171,45 @@ export function useCareerFlow(p: {
       seedByte: shiftMetaRef.current.seedByte,
       events: [...r.recorded],
     };
+    if (!completed) {
+      // STOP/Esc abandon: straight back to the menu — the evaluation
+      // modal is only for a completed shift (user order, 2026-12-28).
+      // No settlement: l600 runs once, when the shift clock expires.
+      radarRef.current = null;
+      setHud(null);
+      enterMenu('keep');
+      return;
+    }
     // l982: CF=INT((C2+29)/30), FP=INT((V20+29)/30)
     const st = r.stats;
     const c2 = Math.round(st.conflictSec);
     const cf = Math.floor((c2 + 29) / 30);
     const fp = Math.floor((st.delayRaw + 29) / 30); // l982: FP=INT((V20+29)/30), V20 = SV$28 raw counter
     const slMo = salaryMoOfRk(shiftMetaRef.current.rk);
-    // l600 runs ONCE, when the shift clock expires.  The port's
-    // STOP/Esc early quit abandons the shift: no salary, no fired
-    // verdict, no promotion (user bug: stop->continue farmed a
-    // rank per quit because c2==0 always passes the l610 test).
-    let mn = careerRef.current + (completed ? slMo : 0); // l600: MN=MN+SL/12 always
+    // l600 runs ONCE, when the shift clock expires (completed=true
+    // only reaches here; the STOP/Esc abandon returned above — no
+    // salary, no fired verdict, no promotion).
+    let mn = careerRef.current + slMo; // l600: MN=MN+SL/12 always
     // l600: not fired iff CR+EE+EX=0 AND CF<=1 AND FP<45
-    const fired = completed && ((st.crashes + st.emergExits + st.badExits) !== 0 || cf > 1 || fp >= 45);
+    const fired = (st.crashes + st.emergExits + st.badExits) !== 0 || cf > 1 || fp >= 45;
     let bonus = 0;
     let promotedToRk: number | null = null;
     let newRk = rkRef.current;
-    if (completed && !fired) {
+    if (!fired) {
       if (c2 <= 30 && newRk !== 7) { newRk += 1; promotedToRk = newRk; } // l610/l615
       bonus = Math.max(0, 100 * (st.completions - fp + 2 * st.emergLandings)); // l620
       mn += bonus; // l622
     }
-    if (completed) {
-      careerRef.current = mn; setCareerTotal(mn);
-      rkRef.current = newRk; setRk(newRk);
-      saveCareer(newRk, mn, true);
-    }
+    careerRef.current = mn; setCareerTotal(mn);
+    rkRef.current = newRk; setRk(newRk);
+    saveCareer(newRk, mn, true);
     setEvalData({
       crashes: st.crashes, badExits: st.badExits, emergExits: st.emergExits,
       conflictMinInt: cf, delayMinInt: fp,
       completions: st.completions, emergLandings: st.emergLandings,
       fired, promotedToRk, rk: shiftMetaRef.current.rk,
       salaryMo: slMo, bonus, careerTotal: mn,
-      continueCareer: !fired, selected: 1, abandoned: !completed,
+      continueCareer: !fired, selected: 1, abandoned: false,
     });
     setEvalSel(1);
     radarRef.current = null;
