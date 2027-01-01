@@ -79,6 +79,10 @@ body { margin: 0; }
    VC64 access/job-offers screens), rgb(123,123,123) */
 .app.ka-inmenu { background: #7b7b7b; }
 .app.ka-inmenu .ka-screenwrap { display: none; }
+/* TITLE underlay (loco menuTransitionUnderlay): the intro's first
+   frame is already rendered beneath the exiting menu card */
+.app.ka-underlay .ka-screenwrap { display: block; }
+.menuBoardViewport.menuBoardInactive .menuBoardSurface{visibility:hidden}
 /* Locomotion (locomotionpwa build 50i240) menu motion, copied 1:1:
    the MenuBoard wallpaper pattern parks off-left; START (closeWallpaper)
    flies the card off-right while the wallpaper exits left (Pc=500ms). */

@@ -226,8 +226,8 @@ function savedCareer(): SavedCareer {
 // Locomotion MenuBoard: the selected airport's board is built and rendered
 // ONCE behind the menu card (never stepped — the game has not started
 // until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill, wallpaperVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
-  airportIdx: number; skill: number; wallpaperVisible: boolean;
+export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
+  airportIdx: number; skill: number; wallpaperVisible: boolean; boardVisible: boolean;
   crtEnabled: boolean; crtPalette: Settings['crtPalette']; crtAntialiasing: boolean;
   crtColorMode: Settings['crtColorMode']; crtRasterWidth: number; crtIntensity: number;
 }) {
@@ -282,7 +282,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, crtEnabled, crt
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
   }, [airportIdx, skill, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
   return (
-    <div className={`menuBoardViewport menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
+    <div className={`menuBoardViewport${boardVisible ? '' : ' menuBoardInactive'} menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
       <div className="menuBoardSurface">
         <canvas ref={ref} className="menuBoard" aria-hidden="true" />
         <canvas ref={glRef} className="ka-crt-gl" aria-hidden="true" />
@@ -332,6 +332,13 @@ export default function App() {
   const motionTimer = useRef<number | null>(null);
   const swapTimer = useRef<number | null>(null);
   const menuBusyRef = useRef(false);
+  // Around TITLE the prerendered game board must never show (loco:
+  // boardVisible=false while the destination sits in the underlay)
+  const [boardHidden, setBoardHidden] = useState(false);
+  const boardTimer = useRef<number | null>(null);
+  const [introUnderlay, setIntroUnderlay] = useState(false);
+  const introUnderlayRef = useRef(false);
+  useEffect(() => { introUnderlayRef.current = introUnderlay; }, [introUnderlay]);
   const cancelMotionRafs = useCallback(() => {
     if (motionRaf1.current !== null) { cancelAnimationFrame(motionRaf1.current); motionRaf1.current = null; }
     if (motionRaf2.current !== null) { cancelAnimationFrame(motionRaf2.current); motionRaf2.current = null; }
@@ -386,6 +393,12 @@ export default function App() {
       if (swapTimer.current !== null) { window.clearTimeout(swapTimer.current); swapTimer.current = null; }
       return;
     }
+    if (prev === 'title') {
+      if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
+      boardTimer.current = window.setTimeout(() => { boardTimer.current = null; setBoardHidden(false); }, MENU_PC);
+    } else if (prev !== 'menu') {
+      setBoardHidden(false);
+    }
     openMenuMotion(prev !== 'menu');
   }, [phase, openMenuMotion, cancelMotionRafs, setSwap]);
   useEffect(() => () => { // loco mount cleanup
@@ -410,19 +423,22 @@ export default function App() {
     }
     return introPromiseRef.current;
   }, []);
+  const presentFirstIntroFrame = (imgs: HTMLImageElement[]) => {
+    const off = offRef.current;
+    const im0 = imgs[0];
+    if (off && im0 && im0.complete && im0.naturalWidth) {
+      const octx = off.getContext('2d');
+      if (octx) { octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H); octx.drawImage(im0, 0, 0, W, H); presentFrame(); }
+    }
+  };
   const startIntro = () => {
     void preloadIntro().then((imgs) => {
       introImgsRef.current = imgs;
-      // loco waits for the render: present the first intro frame
-      // (with CRT) BEFORE the phase switch reveals the canvas
-      setStageGate(false);
-      const off = offRef.current;
-      const im0 = imgs[0];
-      if (off && im0 && im0.complete && im0.naturalWidth) {
-        const octx = off.getContext('2d');
-        if (octx) { octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H); octx.drawImage(im0, 0, 0, W, H); presentFrame(); }
-      }
+      // already rendered into the underlay before the exit — present
+      // once more and switch phase in the same tick (no foreign frame)
+      presentFirstIntroFrame(imgs);
       introStartRef.current = performance.now();
+      setIntroUnderlay(false);
       setPhase('title');
     });
   };
@@ -962,6 +978,15 @@ export default function App() {
           } else {
             renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
           }
+        } else if (introUnderlayRef.current) {
+          const im = introImgsRef.current[0];
+          if (im && im.complete && im.naturalWidth) {
+            offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
+            offCtx.drawImage(im, 0, 0, W, H);
+            drewIntro = true;
+          } else {
+            renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+          }
         } else if (phaseRef.current === 'radar' && r) {
           if (!r.paused) {
             palAcc += dt;
@@ -1088,9 +1113,9 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}`} ref={appRef}>
+    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
-      <div className={`ka-screenwrap${stageReady && !hud?.paused ? '' : ' ka-stagehidden'}`}>
+      <div className={`ka-screenwrap${(stageReady && !hud?.paused) || introUnderlay ? '' : ' ka-stagehidden'}`}>
         <canvas
           ref={canvasRef}
           className="game-screen"
@@ -1113,7 +1138,7 @@ export default function App() {
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}${hud?.paused ? ' ka-pausewrap' : ''}`}>
-        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting}
+        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden}
           crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
           crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
@@ -1200,7 +1225,16 @@ export default function App() {
             <div className="wrow ka-btnrow">
               <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
-              <button type="button" className="wbtn" onClick={click(() => { void preloadIntro(); menuTransition(() => startIntro(), { closeWallpaper: true }); })}>{T('TITLE')}</button>
+              <button type="button" className="wbtn" onClick={click(() => {
+              void preloadIntro().then((imgs) => {
+                introImgsRef.current = imgs;
+                setBoardHidden(true);
+                setIntroUnderlay(true);
+                presentFirstIntroFrame(imgs);
+                setStageGate(true);
+                menuTransition(() => startIntro(), { closeWallpaper: true });
+              });
+            })}>{T('TITLE')}</button>
             </div>
 
             <div className="wrow">
