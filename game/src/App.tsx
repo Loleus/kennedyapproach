@@ -362,6 +362,7 @@ export default function App() {
   const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean } = {}) => { // loco B()
     if (menuBusyRef.current) return;
     menuBusyRef.current = true;
+    cancelMotionRafs();
     setMotionOpen(false);
     if (opts.swap) setSwap(true);
     if (opts.closeWallpaper) { setWallpaperVisible(false); setWallpaperExiting(true); }
@@ -373,7 +374,7 @@ export default function App() {
       action();
       if (opts.swap) openMenuMotion(false);
     }, opts.swap ? MENU_FC : MENU_PC);
-  }, [setSwap, openMenuMotion]);
+  }, [setSwap, openMenuMotion, cancelMotionRafs]);
   // first load: the boot gate (below) holds the wrap hidden until the
   // preload finishes, then je() slides menu+wallpaper in — as in loco,
   // EVERY entry slides in, the first one included (just not before
@@ -389,8 +390,13 @@ export default function App() {
     if (phase !== 'menu') {
       cancelMotionRafs();
       setMotionOpen(false); setSwap(false); setWallpaperVisible(false); setWallpaperExiting(false);
-      if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; menuBusyRef.current = false; }
+      if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; }
+      menuBusyRef.current = false;
       if (swapTimer.current !== null) { window.clearTimeout(swapTimer.current); swapTimer.current = null; }
+      if (phase === 'radar') {
+        setIntroUnderlay(false); introUnderlayRef.current = false; setBoardHidden(false);
+        if (boardTimer.current !== null) { window.clearTimeout(boardTimer.current); boardTimer.current = null; }
+      }
       return;
     }
     if (prev === 'title') {
@@ -442,6 +448,15 @@ export default function App() {
       setPhase('title');
     });
   };
+  // Press during the TITLE exit (underlay already rendered): finish
+  // the transition immediately instead of ignoring the input
+  const skipIntroTransition = useCallback(() => {
+    if (!introUnderlayRef.current) return;
+    if (motionTimer.current !== null) { window.clearTimeout(motionTimer.current); motionTimer.current = null; }
+    menuBusyRef.current = false;
+    setWallpaperExiting(false);
+    startIntro();
+  }, []);
   // Full boot preload (loco: everything waits for app-ready): intro
   // assets + fonts decoded while the wrap is hidden, then the gate
   // lifts and je() slides menu + wallpaper in — always, also first time.
@@ -831,6 +846,7 @@ export default function App() {
         return;
       }
       if (ph === 'menu') {
+        if (introUnderlayRef.current && (e.code === 'Escape' || e.code === 'Space')) { e.preventDefault(); skipIntroTransition(); return; }
         if (menuView !== 'main') {
           if (e.code === 'Escape' || e.code === 'Backspace') {
             e.preventDefault();
@@ -978,15 +994,6 @@ export default function App() {
           } else {
             renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
           }
-        } else if (introUnderlayRef.current) {
-          const im = introImgsRef.current[0];
-          if (im && im.complete && im.naturalWidth) {
-            offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
-            offCtx.drawImage(im, 0, 0, W, H);
-            drewIntro = true;
-          } else {
-            renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
-          }
         } else if (phaseRef.current === 'radar' && r) {
           if (!r.paused) {
             palAcc += dt;
@@ -1004,6 +1011,15 @@ export default function App() {
           }
           r.prepareFrame();
           renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
+        } else if (introUnderlayRef.current) {
+          const im = introImgsRef.current[0];
+          if (im && im.complete && im.naturalWidth) {
+            offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
+            offCtx.drawImage(im, 0, 0, W, H);
+            drewIntro = true;
+          } else {
+            renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
+          }
         } else {
           renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
         }
@@ -1026,6 +1042,7 @@ export default function App() {
   };
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     sid.ensure();
+    if (phase === 'menu' && introUnderlayRef.current) { skipIntroTransition(); return; }
     if (phase === 'title') { setPhase('menu'); return; } // loco intro: any press exits to menu
     if (phase !== 'radar') return; // menus are DOM buttons
     const r = radarRef.current;
