@@ -290,6 +290,11 @@ export default function App() {
   const [motionSwap, setMotionSwap] = useState(false);
   const [wallpaperVisible, setWallpaperVisible] = useState(false);
   const [wallpaperExiting, setWallpaperExiting] = useState(false);
+  // stage gate (loco waits for the render): the canvas stack stays
+  // hidden until the loop has presented the first frame of radar/title
+  const [stageReady, setStageReady] = useState(false);
+  const stageReadyRef = useRef(false);
+  const setStageGate = useCallback((v: boolean) => { stageReadyRef.current = v; setStageReady(v); }, []);
   const motionSwapRef = useRef(false);
   const motionRaf1 = useRef<number | null>(null);
   const motionRaf2 = useRef<number | null>(null);
@@ -366,6 +371,7 @@ export default function App() {
       introImgsRef.current = imgs;
       // loco waits for the render: present the first intro frame
       // (with CRT) BEFORE the phase switch reveals the canvas
+      setStageGate(false);
       const off = offRef.current;
       const im0 = imgs[0];
       if (off && im0 && im0.complete && im0.naturalWidth) {
@@ -575,7 +581,9 @@ export default function App() {
     // (l800 -> GOTO 700), so keep its data; a fresh shift clears it
     if (!opts?.replayEvents) setEvalData(null);
     // loco waits for the render: present the first frame (with CRT)
-    // BEFORE the phase switch reveals the canvas
+    // BEFORE the phase switch reveals the canvas; the stage gate keeps
+    // it hidden until the loop's first presented frame of the new phase
+    setStageGate(false);
     r.prepareFrame();
     if (offRef.current && imgRef.current) {
       renderFrame(r.work, r.color, r.regs, r.sprites(), imgRef.current.data);
@@ -919,6 +927,7 @@ export default function App() {
       }
       if (!drewIntro) offCtx.putImageData(img, 0, 0);
       presentFrame();
+      if ((phaseRef.current === 'radar' || phaseRef.current === 'title') && !stageReadyRef.current) setStageGate(true);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -1021,7 +1030,7 @@ export default function App() {
   return (
     <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
-      <div className="ka-screenwrap">
+      <div className={`ka-screenwrap${stageReady ? '' : ' ka-stagehidden'}`}>
         <canvas
           ref={canvasRef}
           className="game-screen"
@@ -1283,7 +1292,7 @@ export default function App() {
         )}
 
         {phase === 'eval' && ev && (
-          <div className="wcard">
+          <div className="wcard ka-evalcard">
             <h1>{T('Ocena')}</h1>
             <div className="ka-verdict">{evVerdictText}</div>
             {ev.promotedToRk !== null && (

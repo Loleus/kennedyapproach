@@ -95,6 +95,12 @@ body { margin: 0; }
 .wwrap.menuMotionClosed .wcard{pointer-events:none}
 .wwrap.menuMotionSwap .wcard{transition-duration:.48s}
 .wwrap.menuMotionOpen .wcard{transform:translate(0,0)}
+/* eval = loco's in-game summary overlay: NOT part of menu motion,
+   always parked visible/clickable inside the wrap */
+.wwrap .wcard.ka-evalcard{transform:translate(0,0);pointer-events:auto}
+/* stage gate: canvas stack stays hidden until the loop has presented
+   the first frame of the new phase (loco waits for the render) */
+.ka-screenwrap.ka-stagehidden{visibility:hidden}
 .ka-btnrow .wbtn { flex: 1; min-height: 34px; }
 
 .ka-screenwrap {
