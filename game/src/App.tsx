@@ -609,7 +609,7 @@ export default function App() {
         case 'ArrowRight': case 'KeyD': if (!r.keyHoldAccum(1) && !e.repeat) r.turnSelected(45); break;
         case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
         case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
-        case 'Space': r.turbo = true; if (!e.repeat) r.fireSelected(); break;
+        case 'Space': r.turbo = true; break; // turbo hold ONLY: no fire, no synthesis (user report: it talked to the last selected aircraft at every turbo press)
         case 'Enter': if (!e.repeat) r.landSelected(); break;
         case 'KeyH': if (!e.repeat) r.holdSelected(); break;
         case 'Backspace': if (!e.repeat) r.exitSelected(); break;

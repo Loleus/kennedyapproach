@@ -908,7 +908,7 @@ export class KennedyRadar {
   // joystick fire button: transmit current commands
   fireSelected(): void {
     this.record('fire', []);
-    this.onBlip?.('fire'); // T $849A press-edge tick (Space = fire button)
+    this.onBlip?.('fire'); // T $849A press-edge tick (wheel transmit / replay 'fire' event)
     const a = this.selected(); if (!a) return;
     // FIRE press transmits the pending order: airborne aircraft
     // get the pilot readback ($2F67 — the $2B59 centre path);

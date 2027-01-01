@@ -2490,3 +2490,21 @@ rect = (fld.x-10, fld.y-3) 20x7 — ATL (122,121) inside the strip
 (cols 120-151, rows 120-127); DEN centred on the vertical strip.
 Visible-aircraft glue unchanged.  `check_cursor` asserts the
 rect centre equals the field point.  TSC 0, build OK, suite green.
+
+## Port input fix (2026-12-28): Space is turbo-only, no synthesis
+
+User report: the last selected aircraft stays marked on the top
+bar even after moving the cursor away, and Space launches the
+synthesis — Space is the turbo hold, so it talked at every turbo
+press.  Cause: the port key handler bound Space to BOTH
+`turbo = true` and `fireSelected()` (readback/contact synthesis
+to the persisted selection).  Turbo is a port-only fast-forward;
+the coupling was a port invention.  Fix: Space keydown sets
+`turbo = true` only; keyup clears it.  `fireSelected` remains for
+the mouse-wheel transmit and replay 'fire' events.  Selection
+persistence itself is original (W $456D white column; selection
+changes only on a new pick, Tab cycle, or click on empty sky
+which deselects) and is unchanged.  Stick orders still speak on
+release (mouse endFire / keyboard keyReleaseTransmit); pips
+421/887/60 untouched.  `check_space.ts` asserts the Space case is
+pure turbo.  TSC 0, build OK, suite green.
