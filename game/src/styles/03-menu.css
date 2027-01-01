@@ -243,10 +243,13 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   display: block;
   width: 50%;
   margin: 4px auto 0;
-  font-family: var(--mono);
-  font-size: clamp(6px, 2.5vw, 15px);
+  /* KA's recovered charset font (1em per cell): 25 chars at F px =
+     25F px wide, and the box is 50% of the <=520px card, so F =
+     1.9vw / max 10px keeps the credit on one line filling the box */
+  font-family: 'Kennedy Approach', var(--mono);
+  font-size: clamp(6px, 1.9vw, 10px);
   line-height: 1.1;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   text-align: center;
   white-space: nowrap;
   color: var(--paper);

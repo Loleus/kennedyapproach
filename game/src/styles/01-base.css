@@ -57,6 +57,18 @@ body { margin: 0; }
   unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB,
     U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
+/* Kennedy Approach's own recovered menu charset (OPTIONS.charset,
+   L.PRG @ $3800), built into a webfont by tools/make_ka_font.py —
+   used for the "Ported by" credit under the menu logo. Glyphs are
+   the original 8x8 bitmaps, 1em advance, lowercase mapped to the
+   uppercase forms (as on the C64). */
+@font-face {
+  font-family: 'Kennedy Approach';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/kennedy-approach.ttf') format('truetype');
+}
 
 .app {
   --screen-w: min(100vw, calc(100vh * 1.6)); /* viewport-fill: 100vh desktop/landscape, 100vw portrait (8/5) */
