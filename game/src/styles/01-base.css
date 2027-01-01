@@ -5,7 +5,7 @@
 :root {
   --bg: #000;
   --black: #000; /* pure black text (titles, port credit) */
-  --panel: #d6d3c1;
+  --panel: #c1d0d6;
   --panel2: #e79041;
   --ink: #6d1703;
   --dim: #373737;
@@ -15,8 +15,8 @@
   --good: #51cd18;
   --mono: 'Chelsea Market', Arial, sans-serif;
   --sand: #ffd297;
-  --btn: #bbb;
-  --card: rgb(244, 244, 244);
+  --btn: #c2cae5;
+  --card: rgba(255, 255, 255, 0.958);
   --card-deep-a68: rgba(16, 87, 70, 0.68);
   --sky: #80b0f0;
   --sky-a22: rgba(136, 187, 255, 0.22);
@@ -29,7 +29,7 @@
   --shadow-md: rgba(0, 0, 0, 0.55);
   --shadow-flag: rgba(0, 0, 0, 0.22);
   /* menu wallpaper tint: the :before layer paints this (loco blue) */
-  --menu-backdrop-color: var(--card);
+  --menu-backdrop-color: rgb(255, 255, 255);
   /* viewport-fill width (8/5): 100vh desktop/landscape, 100vw portrait */
   --screen-w: min(100vw, calc(100vh * 1.6));
 }

@@ -26,32 +26,109 @@
    on our light card the text tokens are the dark forms —
    --dim text, --panel2 highlights.) */
 
-.menuBoardViewport.ka-boardoff{display:none}
-.menuBoardViewport.menuBoardInactive .menuBoardSurface{visibility:hidden}
+.menuBoardViewport.ka-boardoff {
+  display: none
+}
+
+.menuBoardViewport.menuBoardInactive .menuBoardSurface {
+  visibility: hidden
+}
 
 /* Locomotion (locomotionpwa build 50i240) menu motion, copied 1:1:
    the MenuBoard wallpaper pattern parks off-left; START (closeWallpaper)
    flies the card off-right while the wallpaper exits left (Pc=500ms). */
-.menuBoardViewport{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
-.menuBoardSurface{position:relative;line-height:0}
-.menuBoard{display:block}
-.menuBoardViewport.menuBoardWallpaper{background-color:transparent}
-.menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);background-image:url('../assets/menu-bkg.jpg');background-repeat:no-repeat;background-position:center;background-size:min(2048px,90vw,calc(90vh*1.6126)) auto;opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
-.menuBoardViewport.menuBoardWallpaperVisible:before{transform:translate(0,0)}
-.wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before{transform:translate(calc(-100% - 32px))}
-.wwrap.menuWallpaperStatic .menuBoardViewport.menuBoardWallpaper:before{transition:none;transform:translate(0,0)}
-.wwrap.menuMotionClosed{pointer-events:none}
-.wwrap.menuMotionOpen{pointer-events:auto}
-.wwrap.menuMotionClosed .wcard{pointer-events:none}
-.wwrap.menuMotionSwap .wcard{transition-duration:.48s}
-.wwrap.menuMotionOpen .wcard{transform:translate(0,0)}
+.menuBoardViewport {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none
+}
+
+.menuBoardSurface {
+  position: relative;
+  line-height: 0
+}
+
+.menuBoard {
+  display: block
+}
+
+.menuBoardViewport.menuBoardWallpaper {
+  background-color: transparent
+}
+
+.menuBoardViewport.menuBoardWallpaper:before {
+  content: "";
+  z-index: 1;
+  pointer-events: none;
+  background-color: var(--menu-backdrop-color);
+  background-image: url('../assets/menu-bkg.jpg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: min(2048px, 90vw, calc(90vh*1.6126)) auto;
+  opacity: 1;
+  will-change: transform;
+  transition: transform .5s ease-in;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  transform: translate(-100%)
+}
+
+.menuBoardViewport.menuBoardWallpaperVisible:before {
+  transform: translate(0, 0)
+}
+
+.wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before {
+  transform: translate(calc(-100% - 32px))
+}
+
+.wwrap.menuWallpaperStatic .menuBoardViewport.menuBoardWallpaper:before {
+  transition: none;
+  transform: translate(0, 0)
+}
+
+.wwrap.menuMotionClosed {
+  pointer-events: none
+}
+
+.wwrap.menuMotionOpen {
+  pointer-events: auto
+}
+
+.wwrap.menuMotionClosed .wcard {
+  pointer-events: none
+}
+
+.wwrap.menuMotionSwap .wcard {
+  transition-duration: .48s
+}
+
+.wwrap.menuMotionOpen .wcard {
+  transform: translate(0, 0)
+}
+
 /* boot entry (user order): the menu slides in OVER the loader window —
    #boot (z-200) stays up as the backdrop covering the game stage,
    .wwrap is raised above it for the entry only, and the board surface
    stays hidden until the wallpaper has covered it (no game visible) */
-html.ka-bootentry .wwrap { z-index: 300; }
-html.ka-bootentry .menuBoardSurface { visibility: hidden; }
-.ka-btnrow .wbtn { flex: 1; min-height: 34px; }
+html.ka-bootentry .wwrap {
+  z-index: 300;
+}
+
+html.ka-bootentry .menuBoardSurface {
+  visibility: hidden;
+}
+
+.ka-btnrow .wbtn {
+  flex: 1;
+}
 
 /* ---------- .wwrap / .wcard (Locomotion menu modal) ---------- */
 .wwrap {
@@ -74,7 +151,8 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  color: var(--dim); /* light card: text inherits dim, not --panel (user order) */
+  color: var(--dim);
+  /* light card: text inherits dim, not --panel (user order) */
   scrollbar-color: var(--accent) var(--sand);
   scrollbar-width: thin;
   background: var(--card);
@@ -86,11 +164,28 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   will-change: transform;
   transition: transform .5s ease-in;
   transform: translate(calc(50vw + 50% + 56px));
+  border: 2px solid black;
+  box-shadow: 0 0 15px -4px black;
 }
-.wcard>* { flex-shrink: 0; }
-.wcard::-webkit-scrollbar { width: 10px; }
-.wcard::-webkit-scrollbar-track { background: var(--sand); border-radius: 8px; }
-.wcard::-webkit-scrollbar-thumb { background: var(--accent); border: 2px solid var(--sand); border-radius: 8px; }
+
+.wcard>* {
+  flex-shrink: 0;
+}
+
+.wcard::-webkit-scrollbar {
+  width: 10px;
+}
+
+.wcard::-webkit-scrollbar-track {
+  background: var(--sand);
+  border-radius: 8px;
+}
+
+.wcard::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border: 2px solid var(--sand);
+  border-radius: 8px;
+}
 
 .wcard h1 {
   color: var(--bg);
@@ -108,7 +203,13 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   margin-top: 4px;
   margin-bottom: -1px;
 }
-.wheadBtns { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+.wheadBtns {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .wsub {
   letter-spacing: 0.1em;
@@ -117,6 +218,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-size: 16px;
   font-weight: 700;
 }
+
 .wgroupTitle {
   text-align: center;
   letter-spacing: 0.14em;
@@ -124,7 +226,10 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-size: 16px;
   font-weight: 800;
 }
-.wsub:first-of-type { margin-top: 2px; }
+
+.wsub:first-of-type {
+  margin-top: 2px;
+}
 
 /* ---------- .wbtn (Locomotion button) ---------- */
 .wbtn {
@@ -137,20 +242,46 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 3px 10px;
+  padding: 7px 10px;
   font-family: inherit;
   font-size: 15px;
   font-weight: 800;
   line-height: 1.2;
   transition: background 0.15s, border-color 0.15s;
 }
-.wbtn:hover { background: var(--panel2); }
-.wbtn:active { transform: scale(0.98); }
-.wbtn.on-cyan { color: var(--start-fg); background: var(--start-bg); }
-.wbtn.on-cyan:hover { background: var(--start-bg); }
-.wbtn.on-green { background: var(--good); color: var(--dim); }
-.wbtn.on-green:hover { color: var(--ink); background: var(--panel2); }
-.wbtn.muted { color: var(--dim); border-color: var(--ink-a35); }
+
+.wbtn:hover {
+  background: var(--panel2);
+}
+
+.wbtn:active {
+  transform: scale(0.98);
+}
+
+.wbtn.on-cyan {
+  color: var(--start-fg);
+  background: var(--start-bg);
+}
+
+.wbtn.on-cyan:hover {
+  background: var(--start-bg);
+}
+
+.wbtn.on-green {
+  background: var(--good);
+  color: var(--dim);
+}
+
+.wbtn.on-green:hover {
+  color: var(--ink);
+  background: var(--panel2);
+}
+
+.wbtn.muted {
+  color: var(--dim);
+  border-color: var(--ink-a35);
+}
+
 .wbtn.small {
   border-radius: 1px;
   padding: 7px 8px;
@@ -159,13 +290,35 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 }
 
 /* ---------- .toggle button group (On/Off, skill levels) ---------- */
-.toggle { gap: 6px; display: flex; flex-wrap: wrap; }
-.toggle button.on { color: var(--ink); background: var(--panel2); border-color: var(--accent); }
-.toggle .ka-skillbtn { flex: 1 1 auto; }
-.toggle .ka-skillbtn small { font-size: 11px; font-weight: 400; opacity: 0.75; }
+.toggle {
+  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.toggle button.on {
+  color: var(--ink);
+  background: var(--panel2);
+  border-color: var(--accent);
+}
+
+.toggle .ka-skillbtn {
+  flex: 1 1 auto;
+}
+
+.toggle .ka-skillbtn small {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
 
 /* ---------- .wopt rows (airports, evaluation actions) ---------- */
-.wrows { display: flex; flex-direction: column; gap: 6px; }
+.wrows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .wopt {
   letter-spacing: 0.05em;
   cursor: pointer;
@@ -185,53 +338,106 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   color: var(--dim);
   text-shadow: 1px 2px 2px var(--bg);
 }
-.wopt:hover { background: var(--panel2); color: var(--dim); text-shadow: none; }
-.wopt.sel { background: var(--panel2); color: var(--dim); text-shadow: none; }
-.wopt .ka-meta { font-size: 12px; font-weight: 400; opacity: 0.8; }
-.wopt .ka-name { flex: 1; }
+
+.wopt:hover {
+  background: var(--panel2);
+  color: var(--dim);
+  text-shadow: none;
+}
+
+.wopt.sel {
+  background: var(--panel2);
+  color: var(--dim);
+  text-shadow: none;
+}
+
+.wopt .ka-meta {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.wopt .ka-name {
+  flex: 1;
+}
 
 /* ---------- .wsel dropdown (Graphics: Scale) ---------- */
-.wrow { display: flex; align-items: center; gap: 6px; }
-.wgrid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.wgrid3 .wbtn { padding: 2px 4px; }
+.wrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wgrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wgrid3 .wbtn {
+  padding: 2px 4px;
+}
 
 /* main menu: level + airport dropdowns in one row */
 /* fixed-height stretch row (loco .playerProgressRow parity);
    38px select windows: bigger than plain buttons, below START */
-.ka-pickrow { gap: 10px; align-items: stretch; }
-.ka-pick .wsel { flex: 0 0 38px; height: 38px; }
-.wselBtn:disabled { opacity: 0.55; cursor: default; }
+.ka-pickrow {
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ka-pick .wsel {
+  flex: 0 0 26px;
+  height: 26px;
+}
+
+.wselBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* dropdown open: the list scrolls inside itself; the card must not
    become the scroll container for the absolutely-positioned list */
-.wcard.drop-open { overflow-y: visible; }
+.wcard.drop-open {
+  overflow-y: visible;
+}
+
 /* logo background: solid, sized EXACTLY to the logo plaque.
    The PNG (313x61, untouched) carries the framed wordmark in a
    297x49 bbox at offset (8,6); stray fragments in row 0 / cols 2-7
    sit OUTSIDE the frame and are clipped by the crop container. */
 .ka-logowrap {
-  margin: -11px -11px 4px;
+  margin: -11px -11px -14px;
   /* 11px side padding == card padding, so the wrap content box is
      exactly the button-row width (START etc.); the logo fills it */
-  padding: 16px 11px 12px;
+  padding: 9px 11px 12px;
   text-align: center;
-  container-type: inline-size; /* cqw basis for the credit sizing */
+  container-type: inline-size;
+  /* cqw basis for the credit sizing */
 }
+
 /* GS rank (l503: GS=RK+6) + career earnings MN ride ON the
    KONTYNUUJ button label; NOWA GRA sits under START (user order) */
 .ka-logocrop {
   position: relative;
   overflow: hidden;
-  width: 100%; /* full button-row width, like the START row (user order) */
+  width: 100%;
+  /* full button-row width, like the START row (user order) */
   aspect-ratio: 297 / 49;
 }
+
 .ka-logo {
   position: absolute;
-  left: -2.69%; /* -8/297: frame x-offset inside the PNG */
-  top: -12.24%; /* -6/49: frame y-offset inside the PNG */
-  width: 105.39%; /* 313/297: full PNG width relative to the crop box */
+  left: -2.69%;
+  /* -8/297: frame x-offset inside the PNG */
+  top: -12.24%;
+  /* -6/49: frame y-offset inside the PNG */
+  width: 105.39%;
+  /* 313/297: full PNG width relative to the crop box */
   height: auto;
   image-rendering: pixelated;
 }
+
 /* plain port credit ABOVE the logo (user order): KA's recovered
    charset font, centred in a half-window-wide line, #eee via --paper */
 .ka-ported {
@@ -252,6 +458,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   color: var(--black);
   text-decoration: none;
 }
+
 /* START: the largest control in the menu (46px/18px) — bigger than
    the selects and the plain buttons, but not half the card */
 .ka-start {
@@ -262,15 +469,50 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   color: var(--start-fg);
   background: var(--start-bg);
 }
-.ka-start:hover { background: var(--start-bg); }
-.ka-colmenu { margin-top: 2px; }
-.ka-colmenu .wbtn { width: 100%; min-height: 34px; }
-.ka-rules { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
-.ka-rules .wnote { line-height: 1.35; }
+
+.ka-start:hover {
+  background: var(--start-bg);
+}
+
+.ka-colmenu {
+  margin-top: 2px;
+}
+
+.ka-colmenu .wbtn {
+  width: 100%;
+  min-height: 34px;
+}
+
+.ka-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 4px;
+}
+
+.ka-rules .wnote {
+  line-height: 1.35;
+}
+
 /* bottom-of-rules links: dark accent, distinct from the dim text */
-.ka-rules a { color: var(--accent); text-decoration: underline; }
-.ka-pick { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.wsel { position: relative; flex: 1; }
+.ka-rules a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.ka-pick {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.wsel {
+  position: relative;
+  flex: 1;
+}
+
 .wselBtn {
   background: var(--panel);
   width: 100%;
@@ -289,9 +531,24 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-weight: 800;
   text-shadow: none;
 }
-.wselBtn span:first-child { text-overflow: ellipsis; white-space: nowrap; min-width: 0; overflow: hidden; }
-.menuSel .wselBtn { border-radius: 6px; height: 100%; padding: 0 10px; font-size: 13px; font-weight: 700; }
-.wselBtn.open { border-color: var(--panel2); }
+
+.wselBtn span:first-child {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.menuSel .wselBtn {
+  border-radius: 6px;
+  height: 100%;
+  padding: 0 10px;
+}
+
+.wselBtn.open {
+  border-color: var(--panel2);
+}
+
 .wlist {
   z-index: 50;
   background: var(--panel);
@@ -308,23 +565,79 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   overflow-y: auto;
   box-shadow: 0 10px 24px var(--shadow-md);
 }
-.wlist .wopt { color: var(--list-ink); text-shadow: none; }
-.wlist .wopt:hover { background: var(--panel2); }
-.wlist .wopt.sel { background: var(--panel2); color: var(--dim); }
-.menuSel .wlist { max-height: 152px; padding: 2px; }
-.menuSel .wopt { border-radius: 5px; padding: 2px 8px; font-size: 12.5px; }
+
+.wlist .wopt {
+  color: var(--list-ink);
+  text-shadow: none;
+}
+
+.wlist .wopt:hover {
+  background: var(--panel2);
+}
+
+.wlist .wopt.sel {
+  background: var(--panel2);
+  color: var(--dim);
+}
+
+.menuSel .wlist {
+  max-height: 152px;
+  padding: 2px;
+}
+
+.menuSel .wopt {
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
 
 /* settings rows */
-.ka-rowlabel { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: 0.05em; color: var(--dim); }
-.ka-sliderrow { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-.ka-sliderrow input[type='range'] { flex: 1; accent-color: var(--accent); }
-.ka-valuetext { font-size: 13px; color: var(--sand); min-width: 38px; text-align: right; }
+.ka-rowlabel {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+}
+
+.ka-sliderrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.ka-sliderrow input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.ka-valuetext {
+  font-size: 13px;
+  color: var(--sand);
+  min-width: 38px;
+  text-align: right;
+}
 
 /* evaluation */
-.ka-verdict { font-size: 17px; color: var(--dim); }
-.ka-verdict.sub { font-size: 13px; color: var(--sand); }
-.ka-stats { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 6px; }
-.ka-stats > div {
+.ka-verdict {
+  font-size: 17px;
+  color: var(--dim);
+}
+
+.ka-verdict.sub {
+  font-size: 13px;
+  color: var(--sand);
+}
+
+.ka-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 6px;
+}
+
+.ka-stats>div {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -333,4 +646,8 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-size: 14px;
   color: var(--dim);
 }
-.ka-stats b { color: var(--sand); font-weight: 800; }
+
+.ka-stats b {
+  color: var(--sand);
+  font-weight: 800;
+}
