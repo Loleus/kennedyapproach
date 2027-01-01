@@ -65,6 +65,7 @@ const COPY: Record<string, readonly [string, string]> = {
   'Gratulacje — bez błędów': ['Gratulacje — bez błędów', 'Congratulations — no errors'],
   'Dobra robota': ['Dobra robota', 'Good work'],
   'Awans do GS': ['Awans do GS', 'Promoted to GS'],
+  'Zmiana przerwana — bez rozliczenia': ['Zmiana przerwana — bez rozliczenia', 'Shift abandoned — no evaluation'],
   'Katastrofy': ['Katastrofy', 'Crashes'],
   'Błędne wyjścia': ['Błędne wyjścia', 'Bad exits'],
   'Wyjścia z awarią': ['Wyjścia z awarią', 'Exits with emergency'],

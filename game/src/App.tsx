@@ -221,7 +221,7 @@ export default function App() {
   const offRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<ImageData | null>(null);
   const radarRef = useRef<KennedyRadar | null>(null);
-  const endShiftRef = useRef<() => void>(() => {});
+  const endShiftRef = useRef<(completed?: boolean) => void>(() => {});
   const exitDemoRef = useRef<() => void>(() => {});
   const planeDragRef = useRef<{ startX: number; startY: number } | null>(null);
   const wheelThrottleRef = useRef(0);
@@ -423,7 +423,7 @@ export default function App() {
     startShift(m.airportIdx, { replaySkill: m.skill });
   }, [startShift]);
 
-  const endShift = useCallback(() => {
+  const endShift = useCallback((completed: boolean = true) => {
     const r = radarRef.current;
     if (!r) return;
     // silence speech + beeps NOW: sources scheduled seconds ahead
@@ -453,27 +453,33 @@ export default function App() {
     const cf = Math.floor((c2 + 29) / 30);
     const fp = Math.floor((st.delayRaw + 29) / 30); // l982: FP=INT((V20+29)/30), V20 = SV$28 raw counter
     const slMo = salaryMoOfRk(shiftMetaRef.current.rk);
-    let mn = careerRef.current + slMo; // l600: MN=MN+SL/12 always
+    // l600 runs ONCE, when the shift clock expires.  The port's
+    // STOP/Esc early quit abandons the shift: no salary, no fired
+    // verdict, no promotion (user bug: stop->continue farmed a
+    // rank per quit because c2==0 always passes the l610 test).
+    let mn = careerRef.current + (completed ? slMo : 0); // l600: MN=MN+SL/12 always
     // l600: not fired iff CR+EE+EX=0 AND CF<=1 AND FP<45
-    const fired = (st.crashes + st.emergExits + st.badExits) !== 0 || cf > 1 || fp >= 45;
+    const fired = completed && ((st.crashes + st.emergExits + st.badExits) !== 0 || cf > 1 || fp >= 45);
     let bonus = 0;
     let promotedToRk: number | null = null;
     let newRk = rkRef.current;
-    if (!fired) {
+    if (completed && !fired) {
       if (c2 <= 30 && newRk !== 7) { newRk += 1; promotedToRk = newRk; } // l610/l615
       bonus = Math.max(0, 100 * (st.completions - fp + 2 * st.emergLandings)); // l620
       mn += bonus; // l622
     }
-    careerRef.current = mn; setCareerTotal(mn);
-    rkRef.current = newRk; setRk(newRk);
-    saveCareer(newRk, mn, true);
+    if (completed) {
+      careerRef.current = mn; setCareerTotal(mn);
+      rkRef.current = newRk; setRk(newRk);
+      saveCareer(newRk, mn, true);
+    }
     setEvalData({
       crashes: st.crashes, badExits: st.badExits, emergExits: st.emergExits,
       conflictMinInt: cf, delayMinInt: fp,
       completions: st.completions, emergLandings: st.emergLandings,
       fired, promotedToRk, rk: shiftMetaRef.current.rk,
       salaryMo: slMo, bonus, careerTotal: mn,
-      continueCareer: !fired, selected: 1,
+      continueCareer: !fired, selected: 1, abandoned: !completed,
     });
     setEvalSel(1);
     radarRef.current = null;
@@ -588,7 +594,7 @@ export default function App() {
       if (!r) return;
       if (r.demo) { exitDemoRef.current(); return; } // any key ends the demo film
       const JOY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Tab', 'Enter', 'Backspace', 'KeyH', 'F1'];
-      if (e.code === 'Escape') { endShiftRef.current(); return; }
+      if (e.code === 'Escape') { endShiftRef.current(false); return; }
       if (!JOY.includes(e.code)) return;
       e.preventDefault();
       if (e.code === 'F1') { r.paused = !r.paused; pollHud(); return; }
@@ -814,7 +820,7 @@ export default function App() {
 
   const ev = evalData;
   const evNoErrors = !!ev && ev.crashes + ev.badExits + ev.emergExits + ev.conflictMinInt + ev.delayMinInt === 0;
-  const evVerdictText = !ev ? '' : ev.fired ? T('Zostałeś zwolniony') :
+  const evVerdictText = !ev ? '' : ev.abandoned ? T('Zmiana przerwana — bez rozliczenia') : ev.fired ? T('Zostałeś zwolniony') :
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
@@ -1078,8 +1084,8 @@ export default function App() {
               {ev.delayMinInt > 0 && <div><span>{T('Minuty opóźnień')}</span><b>{ev.delayMinInt}</b></div>}
               {ev.completions > 0 && <div><span>{T('Obsłużone loty')}</span><b>{ev.completions}</b></div>}
               {ev.emergLandings > 0 && <div><span>{T('Lądowania awaryjne')}</span><b>{ev.emergLandings}</b></div>}
-              {!ev.fired && <div><span>{T('Pensja')}</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
-              {!ev.fired && <div><span>{T('Premia')}</span><b>${ev.bonus.toLocaleString()}</b></div>}
+              {!ev.fired && !ev.abandoned && <div><span>{T('Pensja')}</span><b>${ev.salaryMo.toLocaleString()}</b></div>}
+              {!ev.fired && !ev.abandoned && <div><span>{T('Premia')}</span><b>${ev.bonus.toLocaleString()}</b></div>}
               <div><span>{T('Suma kariery')}</span><b>${ev.careerTotal.toLocaleString()}</b></div>
             </div>
             <div className="wrows">
@@ -1121,7 +1127,7 @@ export default function App() {
               <button type="button" className="chip" disabled={hud.paused} onClick={click(restartShift)} title={T('Restart zmiany')} aria-label={T('Restart zmiany')}>{'↻'}</button>
             )}
             <button type="button" className="chip" onClick={click(togglePause)} title={hud.paused ? T('Wznów') : T('Pauza')} aria-label={hud.paused ? T('Wznów') : T('Pauza')}>{hud.paused ? '▶' : '⏸'}</button>
-            <button type="button" className="chip" onClick={click(() => endShiftRef.current())} title={T('Zakończ zmianę')} aria-label={T('Zakończ zmianę')}>{'■'}</button>
+            <button type="button" className="chip" onClick={click(() => endShiftRef.current(false))} title={T('Zakończ zmianę')} aria-label={T('Zakończ zmianę')}>{'■'}</button>
           </>
         )}
         <button type="button" className="chip ka-fs" onClick={click(toggleFullscreen)} title={isFs ? T('Zwykły ekran') : T('Pełny ekran')} aria-label={isFs ? T('Zwykły ekran') : T('Pełny ekran')}><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d={isFs ? "M3.4 2L2 3.4l2.8 2.8L3 8h5V3L6.2 4.8 3.4 2zm11.8 4.2L18 3.4 16.6 2l-2.8 2.8L12 3v5h5l-1.8-1.8zM4.8 13.8L2 16.6 3.4 18l2.8-2.8L8 17v-5H3l1.8 1.8zM17 12h-5v5l1.8-1.8 2.8 2.8 1.4-1.4-2.8-2.8L17 12z" : "M7 2H2v5l1.8-1.8L6.5 8 8 6.5 5.2 3.8 7 2zm6 0l1.8 1.8L12 6.5 13.5 8l2.7-2.7L18 7V2h-5zm.5 10L12 13.5l2.7 2.7L13 18h5v-5l-1.8 1.8-2.7-2.8zm-7 0l-2.7 2.7L2 13v5h5l-1.8-1.8L8 13.5 6.5 12z"} fill="currentColor" /></svg></button>

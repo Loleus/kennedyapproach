@@ -2438,3 +2438,29 @@ game laws):
   (emulator game probes, not demo film), MANUAL straight flight
   (no corridor autopilot in player mode; ROUTE retained only
   inside demo playback).
+
+## Port career fix (2026-12-28): STOP/Esc no longer farm promotions
+
+User bug: stop (end shift) then immediately continue -> promotion to
+the next level every time.  Cause: the port's early-quit paths
+(Esc ~App.tsx:597, corner stop chip ~1130) called the same
+`endShift()` as natural shift expiry, which applies the BASIC l600
+career accounting immediately.  At c2=0 (conflict seconds) the l610
+promotion test `C2<=30 AND RK<>7` always passes, so **every** early
+quit granted salary + a rank — stop->continue->stop farmed ranks
+without playing.  In the original l600 runs exactly once, after the
+shift clock expires (it is unreachable mid-shift), so there is no
+quit-with-evaluation path to copy.
+
+Fix (`endShift(completed=true)`): natural expiry (loop `clockSec >=
+shiftEndSec` -> `endShift()`) applies the full l600 accounting
+unchanged.  STOP/Esc call `endShift(false)`: the shift is abandoned —
+no salary added, no bonus, no fired verdict, no promotion, `rk`
+and career total untouched in memory; the eval screen shows the
+stats gathered so far with verdict "Zmiana przerwana — bez
+rozliczenia" (`abandoned` on `EvalScreenData`, menus.ts interface;
+new i18n entry).  Salary/bonus rows hidden for abandoned shifts.
+Replay exits unaffected (l800 replay flow sets `isReplayRef` and
+returns to the eval/menu without accounting, as before).  Promotion
+now occurs only at genuine completion with c2<=30 and RK<>7.
+TSC 0, build OK, sim suite green (15 files).

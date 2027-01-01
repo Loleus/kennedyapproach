@@ -156,6 +156,7 @@ export interface EvalScreenData {
   bonus: number;          // B (l620/l621, success path only)
   careerTotal: number;    // MN after this shift (l607/l622)
   continueCareer: boolean; // AA: not fired -> "1) CONTINUE CAREER" + RESTART item (l705-720)
+  abandoned: boolean;      // early STOP/Esc quit: l600 NOT applied (no salary, fired verdict or promotion)
   selected: number;       // ZV 1-based eval option index
 }
 
