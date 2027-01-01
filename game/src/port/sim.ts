@@ -459,7 +459,6 @@ export class KennedyRadar {
   // the pointer is over that aircraft (hoverId).  It never glues to
   // the selected aircraft and chases it around the scope.
   cursorFree: { x: number; y: number } = { x: 150, y: 110 };
-  cursorVert = false;   // sprite 0 currently patched to the vertical frame
   hoverId: number | null = null; // aircraft under the free cursor
   conflictNow = false;
   templateCodes: Uint8Array;  // pristine staging codes from <M>.PRG
@@ -1906,27 +1905,7 @@ export class KennedyRadar {
     if (hover && hoverOn) {
       cursorOn = true;
       const fld = hover.parked ? this.fieldInfo(hover.gateTbl) : null;
-      if (fld && (fld.hd === 0 || fld.hd === 180)) {
-        // vertical strip (DEN gate 10, DCA gate 11): the 20x7
-        // horizontal frame centred here would lie ACROSS the
-        // narrow strip (user report: floating over the river
-        // beside the airport).  Patch sprite 0 to the rotated
-        // 7x20 frame (work mem resets from clean every frame, so
-        // the horizontal glyph returns by itself) and centre it
-        // on the strip glyphs.  DCA gate 11: table point y=140,
-        // glyph centre y=144 (cells rows 17-18).
-        const dy = this.airport.code === 'DCA' && hover.gateTbl === 11 ? 4 : 0;
-        cx = fld.x + 21;
-        cy = fld.y + dy + 41;
-        this.cursorVert = true;
-        const bb = this.regs.bankBase + 0xFD * 64;
-        for (let row = 0; row < 21; row++) {
-          const v = row === 0 || row === 19 ? 0xFE : row < 20 ? 0x82 : 0;
-          this.work[bb + row * 3] = v;
-          this.work[bb + row * 3 + 1] = 0;
-          this.work[bb + row * 3 + 2] = 0;
-        }
-      } else if (fld) {
+      if (fld) {
         // parked departure: no glyph is stamped, so centre the
         // 20x7 frame on the field point itself — it then embraces
         // the runway strip (centre of the strip for gate 10)

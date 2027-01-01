@@ -2777,3 +2777,17 @@ the horizontal glyph restores itself elsewhere.  Diagonal NYC
 gate 11 (hd45) keeps the horizontal frame centred on fld.
 check_cursorvert: glyph centres match strip centres for
 ATL/FTW10/FTW11/DEN/DCA10/DCA11.  Suite green, TSC 0, build OK.
+
+## Cursor vertical-frame REVERTED (2026-12-28, user: nobody asked for rotation)
+
+The 7x20 rotated frame (1c2ec43) is withdrawn at the user's
+direction: sprite 0 must keep the original horizontal 20x7 shape
+always (C64 never changes it).  Hook check only: parked-hover
+frame centre = fld point for every gate.  Vertical fields:
+DEN gate 10 fld (164,92) = strip glyph centre (cells x160-168,
+y80-104) — frame 154..173 x 89..95, i.e. centred but 20 px wide
+over an 8 px strip (~6 px overhang each side); DCA gate 11
+fld (228,140) vs strip glyph centre (228,144) — frame 4 px north
+of centre plus the same sideways overhang (river side).
+No behaviour change beyond the revert.  check_cursorvert now
+asserts hook-on-fld for all gates; check_cursor green.
