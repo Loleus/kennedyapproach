@@ -631,7 +631,10 @@ export class KennedyRadar {
     const td = pg[0x78 + gate] ?? 0;
     const hd = (((6 - td) % 8) + 8) % 8 * 45;
     if (gate === 10) {
-      return { x: this.airport.airport.x, y: this.airport.airport.y, hd, half: STRIP_HALF[this.airport.code] ?? 20 };
+      // gate table point ($95F0/$9602[10]) — the code's field
+      // point for spawn and touchdown resolver alike (equals the
+      // glyph-measured RADARS point except DEN: (164,92) vs (163,91))
+      return { x: (pg[PG_GATE_X + 10] ?? 0) * 2, y: pg[PG_GATE_Y + 10] ?? 0, hd, half: STRIP_HALF[this.airport.code] ?? 20 };
     }
     if (gate !== 11) return null;
     const gx = (pg[PG_GATE_X + 11] ?? 0) * 2, gy = pg[PG_GATE_Y + 11] ?? 0;
@@ -728,110 +731,17 @@ export class KennedyRadar {
       // clamped inside the scope for out-of-range table entries
       route[0] = [Math.max(2, Math.min(318, act.gateX)), Math.max(40, Math.min(198, act.gateY))];
     }
-    if (destIsAirport) {
-      // enter ON the corridor: several printed gate labels sit a few
-      // cells away from where their corridor line actually starts
-      // (e.g. NYC CHI label (12,156) is 40 px from the line mouth at
-      // col 6; DCA BER's route bends away from its line) — appearing
-      // at the label reads as mid-scope and off-corridor.  Snap the
-      // spawn point onto a corridor cell (colorRAM 7), choosing the
-      // candidate nearer a map border between (a) the first corridor
-      // sample densified ALONG the route polyline within 80 px, and
-      // (b) the nearest corridor cell centre within 44 px of the
-      // gate.  Departures keep the full reversed route.
-      const onCorr = (x: number, y: number): boolean => {
-        const col = Math.max(0, Math.min(39, (x / 8) | 0));
-        const row = Math.max(0, Math.min(24, (y / 8) | 0));
-        return row >= 5 && ((this.colorClean[row * 40 + col] & 0x0F) === 7);
-      };
-      const borderDist = (x: number, y: number) => Math.min(x, 320 - x, y - 40, 200 - y);
-      // (a) along-route sample
-      let along: [number, number] | null = null, alongSeg = 0;
-      {
-        let travelled = 0;
-        outer: for (let i = 0; i + 1 < route.length; i++) {
-          const [ax, ay] = route[i], [bx, by] = route[i + 1];
-          const segLen = Math.hypot(bx - ax, by - ay);
-          const steps = Math.max(1, Math.round(segLen / 4));
-          for (let s2 = 0; s2 <= steps; s2++) {
-            if (travelled + (segLen * s2) / steps > 80) break outer;
-            const t = s2 / steps;
-            const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
-            if (onCorr(px, py)) { along = [px, py]; alongSeg = i; break outer; }
-          }
-          travelled += segLen;
-          if (travelled > 80) break;
-        }
-      }
-      // (b) nearest corridor cell centre to the gate point
-      let nearP: [number, number] | null = null;
-      {
-        let best = 44;
-        for (let row = 5; row < 25; row++) for (let col = 0; col < 40; col++) {
-          if ((this.colorClean[row * 40 + col] & 0x0F) !== 7) continue;
-          const cx = col * 8 + 4, cy = row * 8 + 4;
-          const d = Math.hypot(cx - route[0][0], cy - route[0][1]);
-          if (d < best) { best = d; nearP = [cx, cy]; }
-        }
-      }
-      let snapRoute: [number, number][] | null = null;
-      if (along && nearP) {
-        snapRoute = borderDist(nearP[0], nearP[1]) < borderDist(along[0], along[1])
-          ? [nearP, ...route.slice(1)]
-          : [along, ...route.slice(alongSeg + 1)];
-      } else if (along) {
-        snapRoute = [along, ...route.slice(alongSeg + 1)];
-      } else if (nearP) {
-        snapRoute = [nearP, ...route.slice(1)];
-      }
-      if (snapRoute && snapRoute.length >= 2) {
-        // enter from the border gate, then join the corridor at
-        // the snap point — spawning directly at the corridor
-        // mouth (up to ~44 px inside) reads as appearing mid-screen
-        const gatePt: [number, number] = [routeIn[0][0], routeIn[0][1]];
-        route.length = 0;
-        route.push(gatePt, ...snapRoute);
-      }
-    }
-    const start = route[0];
-    const apG = this.airport.airport;
     let startPt: [number, number];
     let rollHd = 0; // departure takeoff heading (along the runway axis)
-    if (destIsAirport) {
-      // The engine record starts AT the gate point: activation
-      // ($8D77 record copy) writes b1=gateY, b0=gateX/2 exactly
-      // (emulator: ATL S1 slot0 b1=44 b0=122, slot4 b1=124
-      // b0=154).  At 5000 ft (trim 15) a top-gate icon top is
-      // gateY-20=24 — drawn over the bar rows, which are still
-      // radar bitmap.  No downward clamp: shifting the spawn by
-      // the bar height was a port invention (user report).
-      startPt = [Math.max(2, Math.min(318, route[0][0])), Math.max(0, Math.min(199, route[0][1]))];
-    } else {
-      // departures begin the takeoff roll at THEIR field's runway
-      // threshold (gate10 home or gate11 second strip) and roll
-      // along the draw's own b3, spawning inside the upwind strip
-      // end (opposite the roll)
-      // Parked record at its field threshold: roll heading =
-      // ((6-b3)%8)*45 from the draw b3 ($96FD[r] -> SV$66, the
-      // record's own ground-step direction $434C) - equal to the
-      // field touchdown byte on every shipped draw.  ATL traced:
-      // records 12 px east of strip centre (144 vs 132).
-      const fld = this.fieldInfo(act.gate) ?? { x: apG.x, y: apG.y, hd: 0, half: STRIP_HALF[this.airport.code] ?? 20 };
-      const fx = fld.x, fy = fld.y; // field ground point (strip centre)
-      const off = Math.max(6, fld.half - 8);
-      rollHd = (((6 - act.b3) % 8) + 8) % 8 * 45;
-      const rrad = rollHd * Math.PI / 180;
-      // Parked departures STACK at the one traced threshold point
-      // (e.g. ATL records all at (144,124)): the ground stack.  A
-      // previous de-stack queue stepped each waiting departure
-      // 24 px upwind, which walked them straight off the strip
-      // end (ATL second departure centred at x=168, strip ends
-      // 152) — user report: departures lining up outside the
-      // airport.  Stacking is the original behaviour; the bar
-      // columns and detail letters still distinguish the records.
-      startPt = [Math.max(2, Math.min(318, fx - Math.sin(rrad) * off)),
-                 Math.max(45, Math.min(198, fy + Math.cos(rrad) * off))];
-    }
+    // Spawn point for EVERY record kind is its drawn gate's table
+    // point: activation writes SV$60/SV$62 from $95F0/$9602[gate]
+    // ($3F1C/$3F2B) and nothing later moves them.  Departures
+    // therefore start stacked at the field point itself (the gate
+    // table point = strip centre) — the traced half-8 upwind
+    // offset (ATL 144 vs table 132) was a demo/trace artefact and
+    // is removed; records are told apart by bar column + detail.
+    if (!destIsAirport) rollHd = (((6 - act.b3) % 8) + 8) % 8 * 45;
+    startPt = [Math.max(2, Math.min(318, act.gateX)), Math.max(0, Math.min(199, act.gateY))];
     // No gate-distance gating: in the trace slot 8 appears at
     // (320,124) exactly 64 s after slot 7 at the same gate, with
     // slot 7 only ~18 px inside — spawn is never delayed by
@@ -840,25 +750,7 @@ export class KennedyRadar {
     // the hour tail.)  The only bound is the record table: at
     // most MAX_AIRCRAFT aircraft exist at once.
     const x = startPt[0] - 12, y = startPt[1]; // record ground point (b0*2, b1)
-    // initial heading toward a point 48px along the route (the
-    // first waypoints can jog BACK to the screen edge — e.g. a
-    // left-gate label at x=12 whose corridor mouth is at x=4;
-    // aiming at the 24px point headed a DAL arrival straight off
-    // the left edge).  48px along the corridor is past the mouth
-    // jog and on the inbound leg.
-    let hx = route[1][0], hy = route[1][1], acc = 0;
-    for (let i = 0; i + 1 < route.length && acc < 48; i++) {
-      const segLen = Math.hypot(route[i + 1][0] - route[i][0], route[i + 1][1] - route[i][1]);
-      if (acc + segLen >= 48) {
-        const t = segLen ? (48 - acc) / segLen : 0;
-        hx = route[i][0] + t * (route[i + 1][0] - route[i][0]);
-        hy = route[i][1] + t * (route[i + 1][1] - route[i][1]);
-        break;
-      }
-      acc += segLen;
-    }
-    const hd = (Math.atan2(hx - start[0], -(hy - start[1])) * 180 / Math.PI + 360) % 360;
-    const hdInit = destIsAirport ? hd : rollHd;
+    const hdInit = destIsAirport ? (((6 - act.b3) % 8) + 8) % 8 * 45 : rollHd; // $3EDE: SV$66=$96FD[r] every record (no corridor lookahead)
     // Entry altitudes (manual + DM=1 spawn records): arrivals enter
     // at 5000 ft (b2=80) from the gates; parked departures sit at
     // the threshold (ground records) until cleared, then roll and
@@ -916,8 +808,8 @@ export class KennedyRadar {
     if (msg !== this.lastFlashMsg) { this.lastFlashMsg = msg; this.flashBar = true; }
   }
 
-  // Radio message in the original format (demo attract message, recovered
-  // from the engine's staging codes): "AM 513,TURN RIGHT->315,CLIMB->2000"
+  // Radio message format from the W builders ($2F67 readback /
+  // $2C0D transmit, literal-decoded): "AM 513,TURN RIGHT->315,CLIMB->2000"
   // — no spaces after commas, "->" glued to the text and the number.
   // ----- literal W message builders (ess queue codes via $8EA5) -----
   // Callsign codes from the STORED FIELDS ($42E8): airline phrase

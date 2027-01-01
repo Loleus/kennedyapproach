@@ -2397,3 +2397,44 @@ setCursorFree before picking) — the original joystick cursor
 included. All-airport: fieldInfo(gate) per-field logic is generic
 (gate10+gate11, DEN north, FTW/DCA/NYC second strips);
 check_allfields liftoff headings pass per airport.
+
+## Demo-audit vs game code (2026-12-28, user order: demo-based == game-based or replaced)
+
+User: EVERY behaviour based on the demo film must be compared
+with the game; differing behaviours become the game's. Audit of
+the port against W/K/BASIC code (demo MODE playback itself is a
+game feature and stays; its scripted inputs run through the same
+game laws):
+
+- Boot batch: BASIC l938 V37=INT(DN/3)+2 + W $2652 loop running
+  generator activations ($3E9C draws) for records 0..V37 —
+  port burst draws MATCH (no change). BASIC l940 empties the
+  pool (byte10=$FF) before MAIN; the $2303 init writes are the
+  slot-0 cursor record/staging, not fixed aircraft.
+- Spawn POSITION (all kinds): code writes SV$60/SV$62 from the
+  gate tables $95F0/$9602[gate] ($3F1C/$3F2B) and nothing later
+  moves them. Port FIXED: departures spawned at field centre
+  minus a traced half-8 upwind offset (ATL 144 vs table 132) and
+  arrivals snapped onto corridor mouths — both removed; spawn
+  is now the table gate point for every kind (stacked at the
+  strip centre for departures, told apart by bar/detail).
+- Spawn HEADING: $3EDE stores SV$66=$96FD[r] for every record.
+  Port FIXED: arrivals used a corridor 48px-lookahead heading
+  (demo-film corridor flight artefact) — now the draw b3.
+- Field point (touchdown/pick): code resolver/creation use the
+  gate table point; fieldInfo(10) now returns $95F0/$9602[10]
+  (== glyph RADARS everywhere except DEN (164,92) vs (163,91)).
+- Spawn ALT: busy-path push $50 at creation = b2 80 (5000 ft)
+  for gate<9 records — port arrivals 5000 MATCH. GRD initial
+  alt byte reads 0 in game (burst paint $4174 at $2672 shows
+  '$AA', dormant serve never repaints; user-verified empty
+  airport) — port parked alt 0 kept; the $4015 stack residue
+  order for the $80 push is not statically pinned, game
+  behaviour stands (no change).
+- Prior code-verified items rechecked, unchanged: dormant
+  invisibility ($902F byte10==0), touchdown vanish ($464E),
+  first-step liftoff ($434C/$36E8), release-only speech
+  (user-verified; fx pips mid-drag), corrected pace/step laws
+  (emulator game probes, not demo film), MANUAL straight flight
+  (no corridor autopilot in player mode; ROUTE retained only
+  inside demo playback).
