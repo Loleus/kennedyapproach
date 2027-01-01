@@ -1458,7 +1458,7 @@ export default function App() {
 
             <div className="wrow ka-btnrow">
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); switchMenuView('graphics'); })}>{T('GRAFIKA')}</button>
-              <button type="button" className="wbtn on-cyan" onClick={click(() => { setMenuDrop(null); switchMenuView('rules'); })}>{T('ZASADY')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); switchMenuView('rules'); })}>{T('ZASADY')}</button>
               <button type="button" className="wbtn" onClick={click(() => { setMenuDrop(null); switchMenuView('audio'); })}>{T('DŹWIĘK')}</button>
             </div>
 
