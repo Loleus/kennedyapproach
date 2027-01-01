@@ -1,0 +1,11 @@
+/* 04-intro: TITLE player (loco C64IntroPlayer): its OWN black shell + single
+   canvas, mounted for the title phase and for the underlay moments
+   around it (menu exit into TITLE, menu entry back out). The game
+   canvas stack stays hidden throughout (ka-inmenu display:none in
+   menu phase; the opaque shell covers it in title phase), and the
+   surround is always black — never the menu backdrop colour */
+.ka-intro-shell { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ka-intro-frame { position: relative; width: var(--screen-w); }
+.ka-intro-canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; image-rendering: pixelated; background: #000; }
+.ka-intro-off { display: none; }
+.ka-intro-fallback { position: absolute; inset: 0; pointer-events: none; }

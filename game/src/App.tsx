@@ -10,7 +10,7 @@
 // screens.  Panel/button/section styling is the Locomotion
 // menu system copied token-for-token from Loleus/locomotionpwa
 // (.wwrap/.wcard/.wopt/.wbtn/.wsel/.toggle, Chelsea Market) —
-// see App.css.  Locomotion descends from Kennedy Approach, so
+// see styles/*.css.  Locomotion descends from Kennedy Approach, so
 // its menu system is the reference here; the Wozzle tokens were
 // tried first and reverted at the author's direction.
 // The canvas shows the title picture behind the menu and the
@@ -50,7 +50,11 @@ import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { MenuBoard } from './menu/MenuBoard';
 import { MainView, RulesView, AudioView, GraphicsView, EvalCard } from './menu/MenuViews';
 import { translate } from './i18n';
-import './App.css';
+import './styles/01-base.css';
+import './styles/02-loading.css';
+import './styles/03-menu.css';
+import './styles/04-intro.css';
+import './styles/05-overlays.css';
 
 
 

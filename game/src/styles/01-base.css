@@ -1,0 +1,92 @@
+/* 01-base: document roots, fonts, .app frame/vars, game stage
+   canvas stack + CRT fallback overlays. (Loader: 02-loading.css;
+   menu/modals: 03-menu.css; INTRO player: 04-intro.css; corner
+   cluster + language switcher: 05-overlays.css.) */
+html, body, #root { height: 100%; }
+body { margin: 0; }
+
+@font-face {
+  font-family: 'Chelsea Market';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/chelsea-market-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Chelsea Market';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/chelsea-market-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+.app {
+  --bg: #000000; /* frame/letterbox: black (loco --bg is #6d1703 burgundy) */
+  --panel: #d6d3c1;
+  --panel2: #e79041;
+  --ink: #6d1703;
+  --dim: #373737;
+  --accent: #c65a11;
+  --good: #51cd18;
+  --mono: 'Chelsea Market', Arial, sans-serif;
+  --screen-w: min(100vw, calc(100vh * 1.6)); /* viewport-fill: 100vh desktop/landscape, 100vw portrait (8/5) */
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--mono);
+  color: var(--panel);
+}
+.app:fullscreen { background: #000; }
+/* Stage bg is BLACK letterbox (like the game/intro surround); the
+   menu backdrop (#eee, user order) is ONLY the sliding wallpaper
+   layer. A grey stage showed as grey bars beside the canvas while
+   the wallpaper slid out at START/DEMO */
+.app.ka-inmenu { background: #000; }
+.app.ka-inmenu .ka-screenwrap { display: none; }
+
+.ka-screenwrap.ka-stagehidden{visibility:hidden}
+.app.ka-booting .wwrap{visibility:hidden}
+
+.ka-screenwrap {
+  position: relative;
+  width: var(--screen-w);
+}
+
+.game-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+  background: #000;
+  cursor: pointer;
+}
+
+.ka-crt-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ka-crt-fallback {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}

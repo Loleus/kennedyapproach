@@ -1,0 +1,72 @@
+/* ---------- corner transport cluster (locomotion .gtRight chips + fsCorner):
+   FIXED top-right of the viewport, always visible; fullscreen chip is
+   the rightmost (first from the right). No bar — only the chips. ---------- */
+.ka-corner {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 1100;
+  pointer-events: none; /* the cluster itself never blocks the screen */
+}
+.ka-corner .chip {
+  pointer-events: auto;
+  background: var(--panel);
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  border: 1px solid #c65a11;
+  border-radius: 6px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: -1px 2px 2px rgba(0, 0, 0, 0.66);
+}
+.ka-corner .chip:hover { background-color: rgba(231, 144, 65, 0.85); }
+.ka-corner .chip:disabled { opacity: 0.45; cursor: default; }
+.ka-corner-state { font-size: 11px; color: #ffd297; user-select: none; -webkit-user-select: none; }
+
+/* language switcher — loco 04-menu.css (verbatim rules) */
+.languageSwitcher {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(6px, env(safe-area-inset-left));
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.languageFlag {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, .22), 0 4px 6px -4px rgba(0, 0, 0, .2);
+  cursor: pointer;
+  transition: transform .3s ease;
+}
+.languageFlag:hover { transform: scale(1.1); }
+.languageFlag:active { transform: scale(.95); }
+@media (min-width: 640px) {
+  .languageSwitcher { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); gap: 8px; }
+  .languageFlag { width: 40px; height: 40px; }
+}
+@media (max-height: 500px) {
+  .languageSwitcher { gap: 6px; }
+  .languageFlag { width: 28px; height: 28px; }
+}
