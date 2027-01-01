@@ -10,6 +10,8 @@
   --ink: #6d1703;
   --dim: #373737;
   --accent: #c65a11;
+  --start-bg: #706dea; /* primary action (START / resume) */
+  --start-fg: #fdfdfd;
   --good: #51cd18;
   --mono: 'Chelsea Market', Arial, sans-serif;
   --sand: #ffd297;
@@ -20,7 +22,6 @@
   --sky-a22: rgba(136, 187, 255, 0.22);
   --credit: #c3cff5;
   --glow: #8bf;
-  --panel2-lt: #efb06a;
   --panel2-a85: rgba(231, 144, 65, 0.85);
   --ink-a35: rgba(109, 23, 3, 0.35);
   --list-ink: green;

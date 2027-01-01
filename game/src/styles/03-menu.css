@@ -12,7 +12,7 @@
                    bg var(--card-deep-a68), radius 14px, font-size 25px
      .wbtn         bg var(--btn), color --dim, 800, 15px, ls .07em,
                    hover --panel2, active scale(.98)
-     .wbtn.on-cyan color --ink, bg --panel2, border --accent
+     .wbtn.on-cyan color --start-fg, bg --start-bg (pause resume; START uses .ka-start)
      .wopt         row option: transparent, radius 8px,
                    padding 8px 10px, 700, hover --panel2;
                    .sel bg --panel2, color --dim
@@ -146,8 +146,8 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 }
 .wbtn:hover { background: var(--panel2); }
 .wbtn:active { transform: scale(0.98); }
-.wbtn.on-cyan { color: var(--ink); background: var(--panel2); border-color: var(--accent); }
-.wbtn.on-cyan:hover { background: var(--panel2-lt); }
+.wbtn.on-cyan { color: var(--start-fg); background: var(--start-bg); }
+.wbtn.on-cyan:hover { background: var(--start-bg); }
 .wbtn.on-green { background: var(--good); color: var(--dim); }
 .wbtn.on-green:hover { color: var(--ink); background: var(--panel2); }
 .wbtn.muted { color: var(--dim); border-color: var(--ink-a35); }
@@ -254,7 +254,15 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 }
 /* START: the largest control in the menu (46px/18px) — bigger than
    the selects and the plain buttons, but not half the card */
-.ka-start { flex: 1; min-height: 46px; font-size: 18px; }
+.ka-start {
+  flex: 1;
+  min-height: 46px;
+  font-size: 18px;
+  /* primary-action colours merged from .wbtn.on-cyan (user order) */
+  color: var(--start-fg);
+  background: var(--start-bg);
+}
+.ka-start:hover { background: var(--start-bg); }
 .ka-colmenu { margin-top: 2px; }
 .ka-colmenu .wbtn { width: 100%; min-height: 34px; }
 .ka-rules { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px; }
