@@ -94,18 +94,12 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 .wcard::-webkit-scrollbar-thumb { background: var(--accent); border: 2px solid var(--sand); border-radius: 8px; }
 
 .wcard h1 {
-  color: var(--good);
+  color: var(--bg);
   letter-spacing: 6px;
-  text-shadow: 0 0 2px var(--shadow-md);
-  background: var(--card-deep-a68);
-  border-radius: 14px;
-  margin: 0 0 15px;
   font-size: 25px;
   font-weight: 400;
-  box-shadow: 0 0 3px 1px var(--shadow-h1);
   font-family: var(--mono);
   text-align: center;
-  padding: 6px 4px;
 }
 
 .whead {

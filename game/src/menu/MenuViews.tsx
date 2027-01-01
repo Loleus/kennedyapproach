@@ -139,7 +139,7 @@ export function RulesView(p: { T: TFn; click: ClickFn; switchMenuView: (v: MenuV
     <div className="whead">
       <h1 style={{ flex: 1 }}>{T('ZASADY')}</h1>
       <div className="wheadBtns">
-        <button type="button" className="wbtn small" onClick={click(() => switchMenuView('main'))}>{T('Wstecz')}</button>
+        <button type="button" className="wbtn small" onClick={click(() => switchMenuView('main'))}>X</button>
       </div>
     </div>
     <div className="ka-rules">
@@ -176,7 +176,7 @@ export function AudioView(p: {
     <div className="whead">
       <h1 style={{ flex: 1 }}>AUDIO</h1>
       <div className="wheadBtns">
-        <button type="button" className="wbtn small" onClick={click(() => switchMenuView('main'))}>{T('Wstecz')}</button>
+        <button type="button" className="wbtn small" onClick={click(() => switchMenuView('main'))}>X</button>
       </div>
     </div>
     <ToggleRow language={settings.language} label={T('Efekty dźwiękowe')} value={!settings.muted}
@@ -237,7 +237,7 @@ export function GraphicsView(p: {
     <div className="whead">
       <h1 style={{ flex: 1 }}>{T('GRAFIKA')}</h1>
       <div className="wheadBtns">
-        <button type="button" className="wbtn small" onClick={click(() => { switchMenuView('main'); })}>{T('Wstecz')}</button>
+        <button type="button" className="wbtn small" onClick={click(() => { switchMenuView('main'); })}>X</button>
       </div>
     </div>
     <ToggleRow language={settings.language} label={T('Pełny ekran')} value={isFs}

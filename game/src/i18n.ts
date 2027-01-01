@@ -99,7 +99,6 @@ const COPY: Record<string, readonly [string, string]> = {
   'Dźwięki alarmów': ['Dźwięki alarmów', 'Alarm sounds'],
   'Test dźwięków': ['Test dźwięków', 'Test sounds'],
   'Pełny ekran': ['Pełny ekran', 'Fullscreen'],
-  'Wstecz': ['Wstecz', 'Back'],
   'Ocena': ['Ocena', 'Evaluation'],
   'Zostałeś zwolniony': ['Zostałeś zwolniony', "You've been fired"],
   'Gratulacje — bez błędów': ['Gratulacje — bez błędów', 'Congratulations — no errors'],
