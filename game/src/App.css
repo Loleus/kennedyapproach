@@ -74,10 +74,10 @@ body { margin: 0; }
   color: var(--panel);
 }
 .app:fullscreen { background: #000; }
-/* menu/eval phase: game canvas hidden. Stage bg is the dark grey
-   sampled from the original KA title surround (#222); the sliding
-   wallpaper layer is the original C64 menu grey (VIC color 12) */
-.app.ka-inmenu { background: #222222; }
+/* ONE grey everywhere: the original C64 KA menu grey (VIC color 12).
+   Stage bg and the sliding wallpaper layer are the same color, so a
+   modal entering covers the game/intro with a continuous grey edge */
+.app.ka-inmenu { background: #7b7b7b; }
 .menuBoardViewport.ka-boardoff{display:none}
 .app.ka-inmenu .ka-screenwrap { display: none; }
 /* TITLE underlay (loco menuTransitionUnderlay): the intro's first
@@ -106,7 +106,7 @@ body { margin: 0; }
 /* boot gate: full preload first, menu+backdrop already set on reveal */
 .app.ka-booting .wwrap{visibility:hidden}
 /* pause modal backdrop: original KA grey (game hidden underneath) */
-.wwrap.ka-pausewrap{background:#7b7b7b}
+/* (pause backdrop = the sliding wallpaper layer, same grey) */
 .ka-btnrow .wbtn { flex: 1; min-height: 34px; }
 
 .ka-screenwrap {

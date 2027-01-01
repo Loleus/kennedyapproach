@@ -353,6 +353,7 @@ export default function App() {
   const boardTimer = useRef<number | null>(null);
   const [introUnderlay, setIntroUnderlay] = useState(false);
   const introUnderlayRef = useRef(false);
+  const introUnderlayModeRef = useRef<'img' | 'frame'>('img');
   useEffect(() => { introUnderlayRef.current = introUnderlay; }, [introUnderlay]);
   const cancelMotionRafs = useCallback(() => {
     if (motionRaf1.current !== null) { cancelAnimationFrame(motionRaf1.current); motionRaf1.current = null; }
@@ -382,7 +383,12 @@ export default function App() {
     if (opts.swap) setSwap(true);
     if (opts.closeWallpaper) {
       setWallpaperVisible(false); setWallpaperExiting(true);
-      if (opts.revealBoard) setBoardHidden(false);
+      if (opts.revealBoard) {
+        setBoardHidden(false);
+        if (boardTimer.current !== null) { window.clearTimeout(boardTimer.current); boardTimer.current = null; }
+        setIntroUnderlay(false);
+        introUnderlayRef.current = false;
+      }
     }
     if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
     motionTimer.current = window.setTimeout(() => {
@@ -404,7 +410,7 @@ export default function App() {
     const prev = prevPhaseRef.current;
     if (prev === phase) return;
     prevPhaseRef.current = phase;
-    if (phase === 'eval') { openMenuMotion(false); return; }
+    if (phase === 'eval') { openMenuMotion(true); return; }
     if (phase !== 'menu') {
       cancelMotionRafs();
       setMotionOpen(false); setSwap(false); setWallpaperVisible(false); setWallpaperExiting(false);
@@ -417,7 +423,20 @@ export default function App() {
       }
       return;
     }
-    if (prev !== 'menu' && prev !== 'title') {
+    if (prev === 'title') {
+      // intro stays rendered beneath the entering menu (loco underlay)
+      // until the wallpaper has fully covered it; the live title frame
+      // is the last intro picture, so present that during re-entry
+      introUnderlayModeRef.current = 'frame';
+      setIntroUnderlay(true);
+      introUnderlayRef.current = true;
+      if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
+      boardTimer.current = window.setTimeout(() => {
+        boardTimer.current = null;
+        setIntroUnderlay(false);
+        introUnderlayRef.current = false;
+      }, MENU_PC + 100);
+    } else if (prev !== 'menu') {
       setBoardHidden(false);
     }
     openMenuMotion(prev !== 'menu');
@@ -542,7 +561,7 @@ export default function App() {
   const [hud, setHud] = useState<HudSnap | null>(null);
   useEffect(() => { // pause: the modal slides in (and hides the game)
     if (phase !== 'radar') return;
-    if (hud?.paused) openMenuMotion(false);
+    if (hud?.paused) openMenuMotion(true);
     else setMotionOpen(false);
   }, [phase, hud?.paused, openMenuMotion]);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
@@ -1028,8 +1047,10 @@ export default function App() {
           }
           r.prepareFrame();
           renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
+        } else if (phaseRef.current === 'eval') {
+          // frozen last game frame under the sliding curtain (no repaint)
         } else if (introUnderlayRef.current) {
-          const im = introImgsRef.current[0];
+          const im = introUnderlayModeRef.current === 'img' ? introImgsRef.current[0] : undefined;
           if (im && im.complete && im.naturalWidth) {
             offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
             offCtx.drawImage(im, 0, 0, W, H);
@@ -1147,9 +1168,9 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
+    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
-      <div className={`ka-screenwrap${(stageReady && !hud?.paused) || introUnderlay ? '' : ' ka-stagehidden'}`}>
+      <div className={`ka-screenwrap${stageReady || introUnderlay ? '' : ' ka-stagehidden'}`}>
         <canvas
           ref={canvasRef}
           className="game-screen"
@@ -1171,8 +1192,8 @@ export default function App() {
 
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
-      <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}${hud?.paused ? ' ka-pausewrap' : ''}`}>
-        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden} active={phase === 'menu'}
+      <div className={`wwrap ${motionOpen ? 'menuMotionOpen' : 'menuMotionClosed'}${motionSwap ? ' menuMotionSwap' : ''}${wallpaperExiting ? ' menuWallpaperExiting' : ''}`}>
+        {true && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} wallpaperVisible={wallpaperVisible || wallpaperExiting} boardVisible={!boardHidden && phase === 'menu'} active={phase === 'menu' || phase === 'eval' || !!hud?.paused}
           crtEnabled={settings.crtEnabled} crtPalette={settings.crtPalette} crtAntialiasing={settings.crtAntialiasing}
           crtColorMode={settings.crtColorMode} crtRasterWidth={settings.crtRasterWidth} crtIntensity={settings.crtIntensity} />}
         {phase === 'menu' && menuView === 'main' && (
@@ -1263,6 +1284,8 @@ export default function App() {
               if (menuBusyRef.current) return;
               const begin = (imgs: HTMLImageElement[]) => {
                 introImgsRef.current = imgs;
+                if (boardTimer.current !== null) { window.clearTimeout(boardTimer.current); boardTimer.current = null; }
+                introUnderlayModeRef.current = 'img';
                 setBoardHidden(true);
                 setIntroUnderlay(true);
                 introUnderlayRef.current = true;
