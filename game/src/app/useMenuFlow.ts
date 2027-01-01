@@ -353,7 +353,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     introUnderlay, introStep, setIntroStep, previewSeed,
     introImgsRef, introStartRef, introStepRef, introUnderlayRef, introUnderlayModeRef,
     menuBusyRef, motionTimer,
-    openMenuMotion, menuTransition, cancelMotionRafs, setSwap, setMotionOpen,
+    openMenuMotion, menuTransition, cancelMotionRafs, setSwap, setMotionOpen, setWallpaperVisible,
     bootReady, preloadIntro, beginIntro, skipIntroTransition, exitTitle,
   };
 }

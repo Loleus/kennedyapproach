@@ -92,9 +92,9 @@ export default function App() {
   phaseRef.current = phase;
   const flow = useMenuFlow({ phase, setPhase });
   const { stageReady, stageReadyRef, setStageGate, motionOpen, setMotionOpen, motionSwap, wallpaperVisible, wallpaperExiting,
-    boardHidden, introUnderlay, introUnderlayModeRef, introStep, setIntroStep, previewSeed,
+    boardHidden, introUnderlay, introUnderlayModeRef, introStep, setIntroStep, previewSeed, setWallpaperVisible,
     introImgsRef, introStartRef, introStepRef, introUnderlayRef,
-    openMenuMotion, menuTransition,
+    menuTransition,
     bootReady, beginIntro, skipIntroTransition, exitTitle } = flow;
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
@@ -151,11 +151,30 @@ export default function App() {
   const [careerActive, setCareerActive] = useState(saved.active); // UI mirror of careerActiveRef
   const [offerSel, setOfferSel] = useState(1);     // highlighted offer (1-based airport)
   const [hud, setHud] = useState<HudSnap | null>(null);
-  useEffect(() => { // pause: the modal slides in (and hides the game)
-    if (phase !== 'radar') return;
-    if (hud?.paused) openMenuMotion(true);
-    else setMotionOpen(false);
-  }, [phase, hud?.paused, openMenuMotion]);
+  // Pause flow (user order): entry — modal slides in over the still-
+  // visible game first, wallpaper follows 200 ms behind; exit — the
+  // modal stays mounted and slides away (WRÓĆ DO GRY must unfold out,
+  // not vanish), unmounting after the .5s transition.
+  const [pauseMounted, setPauseMounted] = useState(false);
+  const pauseMountedRef = useRef(false);
+  useEffect(() => {
+    if (phase !== 'radar') {
+      if (pauseMountedRef.current) { pauseMountedRef.current = false; setPauseMounted(false); }
+      return;
+    }
+    if (hud?.paused) {
+      if (!pauseMountedRef.current) { pauseMountedRef.current = true; setPauseMounted(true); }
+      const raf = requestAnimationFrame(() => setMotionOpen(true));
+      const t = window.setTimeout(() => setWallpaperVisible(true), 200);
+      return () => { cancelAnimationFrame(raf); window.clearTimeout(t); };
+    }
+    if (pauseMountedRef.current) {
+      setMotionOpen(false);
+      setWallpaperVisible(false);
+      const t = window.setTimeout(() => { pauseMountedRef.current = false; setPauseMounted(false); }, 550);
+      return () => window.clearTimeout(t);
+    }
+  }, [phase, hud?.paused, setMotionOpen, setWallpaperVisible]);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
@@ -408,7 +427,7 @@ export default function App() {
 
         {phase === 'eval' && ev && ( <EvalCard T={T} click={click} ev={ev} evVerdictText={evVerdictText}
               evalSel={evalSel} setEvalSel={setEvalSel} evalActivate={evalActivate} />)}
-        {phase === 'radar' && hud?.paused && (
+        {phase === 'radar' && pauseMounted && (
           <div className="wcard">
             <h1>{T('PAUZA')}</h1>
             <button type="button" className="wbtn on-cyan" onClick={click(togglePause)}>{T('WRÓĆ DO GRY')}</button>
