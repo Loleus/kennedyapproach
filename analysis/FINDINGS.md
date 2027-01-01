@@ -2529,3 +2529,26 @@ headless (`check_dispatch.ts`): idle parked stamps nothing at
 the field; press+drag-up stamps arrow/column (108 px diff,
 cmdAlt pending 3000 mid-drag, still parked), cursor sprite on;
 release clears parked.  TSC 0, build OK, suite green.
+
+## Port seed fix (2026-12-28): demo attract no longer pins seed 0
+
+User report: reloading the page always launches the same layout
+— suspected pinned generator seeds.  Audit: live shifts already
+drew a crypto random $FB byte per start (App startShift, verified
+in the served module; sim burst layouts vary with the byte), but
+the DEMO attract instance was special-cased to `seedByte =
+undefined` -> constructor demo fallback 0, so every reload opened
+on the identical seed-0 attract layout.  In the original the $FB
+init byte is raster-dependent at power-on (K/BASIC init, not
+decoded), and the port demo is an autonomous sim instance with
+no recorded film events (replayEvents unset in demo), so nothing
+depends on seed 0.  Fix: startShift draws the random byte for
+demo too (replay fallback to the recorded byte unchanged).
+`check_seeddemo.ts` asserts the demo special-case is gone, demo
+instances run on arbitrary seeds, and ATL S1 burst positions
+vary across seeds.  Note on sameness at ATL skill 1: opening
+POSITIONS have only 8 variants across all 256 seed bytes in the
+original $888F draw scheme (most common 73/256 — the old demo
+layout), so live ATL S1 openings still repeat often; higher
+skills/airports vary far more (ATL S5: 72, NYC S3: 119 distinct
+position layouts).  TSC 0, build OK, suite green.

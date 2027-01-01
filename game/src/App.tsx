@@ -356,9 +356,13 @@ export default function App() {
     const demo = !!opts?.demo;
     const sk = demo ? 1 : opts?.replaySkill ?? (offerSkill(rkRef.current, idx + 1) ?? 1);
     // $FB seed is raster-dependent at power-on in the original:
-    // a live shift draws a random byte; replays pass the byte
-    // recorded in the shift (legacy files fall back to $FF).
-    const seedByte = opts?.seedByte ?? (demo || opts?.replayEvents ? undefined
+    // every shift — live or demo attract — draws a random byte;
+    // replays pass the byte recorded in the shift (legacy files
+    // fall back to $FF).  (Demo used to pin seed 0, so every page
+    // reload showed the identical attract layout — user report;
+    // the demo is an autonomous sim with no recorded film, so a
+    // fresh byte per load is safe.)
+    const seedByte = opts?.seedByte ?? (opts?.replayEvents ? undefined
       : (window.crypto?.getRandomValues(new Uint8Array(1))?.[0] ?? Math.floor(Math.random() * 256)));
     const r = new KennedyRadar(RADARS[idx], sk, demo, seedByte);
     console.log(`[KA] shift seed $FB=${r.seedByte} demo=${demo} skill=${sk}`);
