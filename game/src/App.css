@@ -74,10 +74,11 @@ body { margin: 0; }
   color: var(--panel);
 }
 .app:fullscreen { background: #000; }
-/* ONE grey everywhere: the original C64 KA menu grey (VIC color 12).
-   Stage bg and the sliding wallpaper layer are the same color, so a
-   modal entering covers the game/intro with a continuous grey edge */
-.app.ka-inmenu { background: #7b7b7b; }
+/* Stage bg is BLACK letterbox (like the game/intro surround); the
+   menu grey (original C64 KA color 12) is ONLY the sliding wallpaper
+   layer. A grey stage showed as grey bars beside the canvas while
+   the wallpaper slid out at START/DEMO */
+.app.ka-inmenu { background: #000; }
 .menuBoardViewport.ka-boardoff{display:none}
 .app.ka-inmenu .ka-screenwrap { display: none; }
 /* TITLE player (loco C64IntroPlayer): its OWN black shell + single
