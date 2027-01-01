@@ -2464,3 +2464,19 @@ Replay exits unaffected (l800 replay flow sets `isReplayRef` and
 returns to the eval/menu without accounting, as before).  Promotion
 now occurs only at genuine completion with c2<=30 and RK<>7.
 TSC 0, build OK, sim suite green (15 files).
+
+## Port cursor fix (2026-12-28): hover frames the parked departure at the airport
+
+User report: the rectangular cursor still does not show when
+hovering over the airport.  Cause: hover used `pickNearest` only,
+which skips `parked` records (invisible, `iconVisible` false), so
+over a field the free frame never glued to the dormant departure —
+unlike visible aircraft, where hover frames the glyph.  The click
+path already saw parked records via `pickParkedAt` (strip test);
+hover now uses the same fallback: `pickNearest(x,y) ??
+pickParkedAt(x,y)` in `setCursorFree`.  Hovering anywhere on the
+strip therefore frames the parked record at its field point
+(rect = glyph spot, alt 0).  Verified headless
+(`check_cursor.ts`): hoverId = parked id over the ATL field,
+sprite0 rect covers the record point; sky hover unchanged
+(free frame at pointer).  TSC 0, build OK, suite green.

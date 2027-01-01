@@ -1901,7 +1901,12 @@ export class KennedyRadar {
       x: Math.max(-4, Math.min(300, x - 10)),
       y: Math.max(26, Math.min(191, y - 3)),
     };
-    const hov = this.pickNearest(x, y);
+    // hover sees the same records a click would pick: visible
+    // icons first, then the dormant (parked) departure standing
+    // at the field point — so the frame glues onto the parked
+    // aircraft when the pointer is over the airport strip, even
+    // though no icon is stamped for it (W $2B89 position scan).
+    const hov = this.pickNearest(x, y) ?? this.pickParkedAt(x, y);
     this.hoverId = hov ? hov.id : null;
   }
   // keyboard selection (Tab) moves the free cursor onto the newly
