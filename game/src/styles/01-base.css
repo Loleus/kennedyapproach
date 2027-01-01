@@ -29,9 +29,8 @@
   --shadow-md: rgba(0, 0, 0, 0.55);
   --shadow-h1: rgba(0, 0, 0, 0.78);
   --shadow-flag: rgba(0, 0, 0, 0.22);
-  /* menu wallpaper tint hook: the :before layer paints this; the
-     menuBoardWallpaper rule no longer defines colours locally */
-  --menu-backdrop-color: var(--paper);
+  /* menu wallpaper tint: the :before layer paints this (loco blue) */
+  --menu-backdrop-color: #305999;
   /* viewport-fill width (8/5): 100vh desktop/landscape, 100vw portrait */
   --screen-w: min(100vw, calc(100vh * 1.6));
 }
