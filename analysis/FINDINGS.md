@@ -2618,3 +2618,27 @@ waveform and level unchanged; newplane (421 Hz) and event
 AudioContext (`check_fx.ts`): three pip calls reuse one
 oscillator, envelope retriggered per call.  TSC 0, build OK,
 suite green.
+
+## Port audio audit (2026-12-28): no one-shot oscillators anywhere
+
+User: fix all such sound interferences anywhere; do not create
+new oscillators.  Audit of every createOscillator /
+createBufferSource site in game/src:
+- FIRE pip (887 Hz): already a persistent retriggered voice
+  (previous fix).
+- blipTone (newplane 421 Hz triangle; event/conflict 60 Hz
+  square): was one-shot per call — burst spawns and repeated
+  conflicts phase-cancelled.  Now persistent voices keyed by
+  (freq,type) with retriggered envelopes (same shapes/levels);
+  event and conflict share one voice, as in the original
+  ($448A/$394D write the same V1 registers).
+- playRadio phrase/noise BufferSources: scheduled strictly
+  sequentially (at += span duration, single-voice queue, $80
+  flush with gate fade) — no overlap by design; unchanged.
+- Menu/UI methods (move/confirm/deny/land/crash/fanfare) are
+  silent no-ops; the WebSID tower engine is disabled
+  (USE_ENGINE_TOWER=false) and renders buffers offline.
+No oscillator is created per sound event any more — each voice
+is created once and retriggered.  `check_fx.ts` (mock
+AudioContext) asserts reuse for all three voices.  TSC 0,
+build OK, suite green.

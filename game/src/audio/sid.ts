@@ -422,20 +422,35 @@ class SidVoice {
     this.ensure();
     return !!this.ctx && !!this.master;
   }
+  // Persistent blip voices keyed by (freq,type): the SID has ONE
+  // V1 voice for newplane ($33BC) and ONE for event/conflict
+  // ($448A/$394D share registers), so retrigger those voices
+  // instead of spawning one-shot oscillators that phase-cancel
+  // when calls arrive close together (burst spawns, repeated
+  // conflicts).  Envelopes unchanged.
+  private blipVoices = new Map<string, { osc: OscillatorNode; gain: GainNode }>();
   private blipTone(freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
+    const key = `${freqHz}|${type}`;
+    let v = this.blipVoices.get(key);
+    if (!v) {
+      const osc = this.ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freqHz;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain); gain.connect(this.master);
+      osc.start();
+      v = { osc, gain };
+      this.blipVoices.set(key, v);
+    }
     const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.value = freqHz;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.002);
-    g.gain.setValueAtTime(level, t + hold);
-    g.gain.exponentialRampToValueAtTime(0.001, t + hold + decay);
-    osc.connect(g); g.connect(this.master);
-    osc.start(t);
-    osc.stop(t + hold + decay + 0.05);
+    const g = v.gain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(level, t + 0.002);
+    g.setValueAtTime(level, t + hold);
+    g.exponentialRampToValueAtTime(0.001, t + hold + decay);
   }
   // Persistent V1 fire voice (T $849A): the SID voice is
   // RETRIGGERED per stick step, not re-created.  One-shot
