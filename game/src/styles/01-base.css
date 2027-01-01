@@ -29,6 +29,11 @@
   --shadow-md: rgba(0, 0, 0, 0.55);
   --shadow-h1: rgba(0, 0, 0, 0.78);
   --shadow-flag: rgba(0, 0, 0, 0.22);
+  /* menu wallpaper tint hook: the :before layer paints this; the
+     menuBoardWallpaper rule no longer defines colours locally */
+  --menu-backdrop-color: var(--paper);
+  /* viewport-fill width (8/5): 100vh desktop/landscape, 100vw portrait */
+  --screen-w: min(100vw, calc(100vh * 1.6));
 }
 
 /* 01-base: document roots, fonts, .app frame/vars, game stage
@@ -71,8 +76,6 @@ body { margin: 0; }
 }
 
 .app {
-  --screen-w: min(100vw, calc(100vh * 1.6)); /* viewport-fill: 100vh desktop/landscape, 100vw portrait (8/5) */
-
   position: relative;
   width: 100%;
   height: 100%;
