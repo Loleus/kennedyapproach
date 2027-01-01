@@ -260,7 +260,8 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
       const vp = canvas.closest('.menuBoardViewport'); if (!vp || vp.clientWidth < 1) return;
       const o = crtOptsRef.current;
       const scale = Math.max(1, Math.min(vp.clientWidth / W, vp.clientHeight / H, 6));
-      canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+      const nw = Math.round(W * scale), nh = Math.round(H * scale);
+      if (canvas.width !== nw || canvas.height !== nh) { canvas.width = nw; canvas.height = nh; }
       const ctx = canvas.getContext('2d'); if (!ctx) return;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
@@ -293,10 +294,13 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
     document.addEventListener('fullscreenchange', onResize);
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
   }, [airportIdx, skill]);
-  // Redraw (no rebuild) when the menu becomes active or CRT settings change
+  // Redraw (no rebuild) when the menu becomes active or CRT settings
+  // change — but only while the surface is actually shown: at
+  // eval/pause curtain entry the surface is visibility:hidden, and
+  // redrawing it synchronously hitched the slide start
   useLayoutEffect(() => {
-    if (active) drawRef.current?.();
-  }, [active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
+    if (active && boardVisible) drawRef.current?.();
+  }, [active, boardVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
   return (
     <div className={`menuBoardViewport${active ? '' : ' ka-boardoff'}${boardVisible ? '' : ' menuBoardInactive'} menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
       <div className="menuBoardSurface">
@@ -376,8 +380,7 @@ export default function App() {
       });
     });
   }, [cancelMotionRafs, setSwap]);
-  const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean; revealBoard?: boolean } = {}) => { // loco B()
-    if (menuBusyRef.current) return;
+  const menuTransition = useCallback((action: () => void, opts: { swap?: boolean; closeWallpaper?: boolean; revealBoard?: boolean } = {}) => { // loco B() (no busy guard: a repeat call replaces the pending timer, as in loco)
     menuBusyRef.current = true;
     cancelMotionRafs();
     setMotionOpen(false);
@@ -710,16 +713,12 @@ export default function App() {
     // a replay returns to the same EVALUATION panel afterwards
     // (l800 -> GOTO 700), so keep its data; a fresh shift clears it
     if (!opts?.replayEvents) setEvalData(null);
-    // loco waits for the render: present the first frame (with CRT)
-    // BEFORE the phase switch reveals the canvas; the stage gate keeps
-    // it hidden until the loop's first presented frame of the new phase
+    // loco waits for the render: the stage gate keeps the canvas
+    // hidden until the loop has presented (with CRT) the first radar
+    // frame and only then ungates it — so no synchronous prerender
+    // here (that blocked the main thread exactly at the end of the
+    // START animation: the perceived lag/flash at the transition end)
     setStageGate(false);
-    r.prepareFrame();
-    if (offRef.current && imgRef.current) {
-      renderFrame(r.work, r.color, r.regs, r.sprites(), imgRef.current.data);
-      offRef.current.getContext('2d')?.putImageData(imgRef.current, 0, 0);
-      presentFrame();
-    }
     setPhase('radar');
     if (demo) sid.demoStart(); else sid.confirm();
     requestAnimationFrame(pollHud);
