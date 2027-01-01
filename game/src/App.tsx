@@ -94,7 +94,7 @@ export default function App() {
   const { stageReady, stageReadyRef, setStageGate, motionOpen, setMotionOpen, motionSwap, wallpaperVisible, wallpaperExiting,
     boardHidden, introUnderlay, introUnderlayModeRef, introStep, setIntroStep, previewSeed, setWallpaperVisible,
     introImgsRef, introStartRef, introStepRef, introUnderlayRef,
-    menuTransition,
+    openMenuMotion, menuTransition,
     bootReady, beginIntro, skipIntroTransition, exitTitle } = flow;
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
@@ -151,10 +151,10 @@ export default function App() {
   const [careerActive, setCareerActive] = useState(saved.active); // UI mirror of careerActiveRef
   const [offerSel, setOfferSel] = useState(1);     // highlighted offer (1-based airport)
   const [hud, setHud] = useState<HudSnap | null>(null);
-  // Pause flow (user order): entry — modal slides in over the still-
-  // visible game first, wallpaper follows 200 ms behind; exit — the
-  // modal stays mounted and slides away (WRÓĆ DO GRY must unfold out,
-  // not vanish), unmounting after the .5s transition.
+  // Pause flow: card + wallpaper enter and exit TOGETHER,
+  // synchronously (loco je() via openMenuMotion); the exit keeps
+  // the modal mounted through its .5s slide-out so WRÓĆ DO GRY
+  // unfolds away instead of vanishing, unmounting afterwards.
   const [pauseMounted, setPauseMounted] = useState(false);
   const pauseMountedRef = useRef(false);
   useEffect(() => {
@@ -164,9 +164,8 @@ export default function App() {
     }
     if (hud?.paused) {
       if (!pauseMountedRef.current) { pauseMountedRef.current = true; setPauseMounted(true); }
-      const raf = requestAnimationFrame(() => setMotionOpen(true));
-      const t = window.setTimeout(() => setWallpaperVisible(true), 200);
-      return () => { cancelAnimationFrame(raf); window.clearTimeout(t); };
+      openMenuMotion(true);
+      return;
     }
     if (pauseMountedRef.current) {
       setMotionOpen(false);
@@ -174,7 +173,7 @@ export default function App() {
       const t = window.setTimeout(() => { pauseMountedRef.current = false; setPauseMounted(false); }, 550);
       return () => window.clearTimeout(t);
     }
-  }, [phase, hud?.paused, setMotionOpen, setWallpaperVisible]);
+  }, [phase, hud?.paused, openMenuMotion, setMotionOpen, setWallpaperVisible]);
   const [evalData, setEvalData] = useState<EvalScreenData | null>(null);
   const [evalSel, setEvalSel] = useState(1);
   const [menuView, setMenuView] = useState<MenuView>('main');
