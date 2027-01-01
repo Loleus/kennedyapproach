@@ -4,6 +4,7 @@
    shadows, .5/.55 shadows, flag .2/.22, #dfdfdf text into --paper. */
 :root {
   --bg: #000;
+  --black: #000; /* pure black text (titles, port credit) */
   --panel: #d6d3c1;
   --panel2: #e79041;
   --ink: #6d1703;
@@ -11,11 +12,9 @@
   --accent: #c65a11;
   --good: #51cd18;
   --mono: 'Chelsea Market', Arial, sans-serif;
-  --paper: #eee;
   --sand: #ffd297;
   --btn: #bbb;
-  --card: rgba(35, 89, 79, 0.78);
-  --card-deep: rgb(16, 87, 70);
+  --card: rgb(244, 244, 244);
   --card-deep-a68: rgba(16, 87, 70, 0.68);
   --sky: #80b0f0;
   --sky-a22: rgba(136, 187, 255, 0.22);

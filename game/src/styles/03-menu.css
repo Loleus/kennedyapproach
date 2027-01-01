@@ -5,7 +5,7 @@
      ALL colour tokens live in :root (01-base.css) — the single
      place; this file only consumes var(--*) (user order)
      .wcard        bg var(--card), square corners (user order), max-width 520px,
-                   padding 11px, text-shadow 1px 2px 2px var(--bg),
+                   padding 11px, no text-shadow (user order),
                    box-shadow -10px 9px 8px 2px var(--shadow-lg),
                    scrollbar-color var(--accent) var(--sand) (thin)
      .panelbox h1  color --good, letter-spacing 6px,
@@ -76,7 +76,6 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   overscroll-behavior: contain;
   scrollbar-color: var(--accent) var(--sand);
   scrollbar-width: thin;
-  text-shadow: 1px 2px 2px var(--bg);
   background: var(--card);
   padding: 11px;
   box-shadow: -10px 9px 8px 2px var(--shadow-lg);
@@ -127,7 +126,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 .wgroupTitle {
   text-align: center;
   letter-spacing: 0.14em;
-  color: var(--paper);
+  color: var(--black);
   text-shadow: 1px 2px 2px var(--bg);
   font-size: 16px;
   font-weight: 800;
@@ -226,7 +225,6 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   overflow: hidden;
   width: 100%; /* full button-row width, like the START row (user order) */
   aspect-ratio: 297 / 49;
-  background: var(--card-deep); /* solid full background behind the logo glyphs only */
 }
 .ka-logo {
   position: absolute;
@@ -253,7 +251,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   letter-spacing: 0;
   text-align: center;
   white-space: nowrap;
-  color: var(--paper);
+  color: var(--black);
   text-decoration: none;
 }
 /* START: the largest control in the menu (46px/18px) — bigger than
