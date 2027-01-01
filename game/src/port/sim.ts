@@ -946,9 +946,9 @@ export class KennedyRadar {
     // last message until the next one replaces it, like the engine's
     // staging buffer (printed via $8C93, never blanked between calls).
     this.animT += dt;
-    // stick orders apply at input rate (50 Hz), not at tick rate:
-    // the arrow, column and bar values react the moment the stick
-    // deflects, while aircraft movement stays on the engine tick
+    // HOLD accumulation runs at input rate (mouse adaptation
+    // below); heading/altitude ORDERS step per serve visit in
+    // integrateStick (W $31A5 natural tempo).
     // HOLD accumulation (SVAR$18/$1E equivalent, W $324B): in the
     // original a BRIEF sideways tap turns the plane while a
     // SUSTAINED sideways push crosses |8| and transmits HOLD
@@ -976,7 +976,6 @@ export class KennedyRadar {
         this.stickHAcc = Math.abs(this.stickHAcc) <= dec ? 0 : this.stickHAcc - Math.sign(this.stickHAcc) * dec;
       }
     }
-    this.integrateStick();
     if (this.turbo) {
       // SPACE-turbo skips the $8121 gate: 5-IRQ tick (original law).
       this.tickAcc += dt;
@@ -1010,6 +1009,12 @@ export class KennedyRadar {
       this.slotCursor = (this.slotCursor + 1) % 26;
       const pass = 2 * slot >= this.throttle;
       const a = this.aircraft.find((x) => x.slot === slot);
+      // W $31A5: the joystick is processed once per serve VISIT of
+      // the selected record (slot loop $3106), not per frame —
+      // altitude/heading orders step at that cadence (see
+      // integrateStick).  Runs whether or not the pass gates a
+      // movement tick, as in the $3106 loop body.
+      if (a && a.id === this.selectedId) this.integrateStick();
       if (a && a.state !== 'DONE' && a.stage === 0) {
         // movement step every 2 clock-s on a gate-passing
         // visit (serveStep stamps lastStepClock)
@@ -1031,10 +1036,14 @@ export class KennedyRadar {
   }
 
   // Stick integration (FIRE held): applies the recorded deflection
-  // to the selected aircraft's pending orders.  update() calls it at
-  // the full input rate so orders (and the arrow/column/bar values
-  // that display them) react immediately instead of one engine tick
-  // (~2.6 s) later; stepTick() calls it too for direct-tick drivers.
+  // to the selected aircraft's pending orders, ONCE PER SERVE VISIT
+  // of the selected record (W $31A5 in the $3106 slot loop): update()
+  // calls it when the slot loop reaches the selected slot, stepTick()
+  // once per tick.  Per visit the altitude order steps 1000 ft
+  // (W $31F4: SV$12 += vert*16 b2-units, clamped [0,80]) and the
+  // heading order steps 45 deg toward the deflection-implied target
+  // — the natural joystick tempo, replacing the previous per-frame
+  // positional jumps (user report).
   // Horizontal deflection orders a heading steps*45° ahead of the
   // current one, so a held deflection keeps turning the aircraft
   // (circling); vertical
@@ -1082,8 +1091,11 @@ export class KennedyRadar {
       let steps = this.stickSteps;
       while (steps < 4 && effDx > steps * 8 + 6) steps++;
       while (steps > -4 && effDx < steps * 8 - 6) steps--;
-      if (steps !== this.stickSteps) this.onBlip?.('fire'); // fx pip per 45° step (no speech mid-drag)
-      this.stickSteps = steps;
+      // at most one 45° step per serve visit (natural tempo)
+      const applied = Math.max(this.stickSteps - 1, Math.min(this.stickSteps + 1, steps));
+      if (applied !== this.stickSteps) this.onBlip?.('fire'); // fx pip per 45° step (no speech mid-drag)
+      this.stickSteps = applied;
+      steps = applied;
       if (steps !== 0) {
         sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
         sa.cmdHd = (((this.fireBaseHd + steps * 45) % 360) + 360) % 360;
@@ -1097,11 +1109,19 @@ export class KennedyRadar {
     if (effDy !== 0 || this.stickAltSteps !== 0) {
       const upPx = -effDy; // + = climb
       let altSteps = this.stickAltSteps;
-      while (altSteps < 19 && upPx > altSteps * 8 + 6) altSteps++;
-      while (altSteps > -19 && upPx < altSteps * 8 - 6) altSteps--;
-      if (altSteps !== this.stickAltSteps) this.onBlip?.('fire'); // fx pip per 500 ft step
-      this.stickAltSteps = altSteps;
-      const dAltSt = altSteps * 500;
+      while (altSteps < 9 && upPx > altSteps * 8 + 6) altSteps++;
+      while (altSteps > -9 && upPx < altSteps * 8 - 6) altSteps--;
+      // W $31F4 tempo: one 1000 ft step (16 b2 units) per serve
+      // visit toward the deflection target, accumulator clamped
+      // to the orderable range (port ceiling 9500 ft here).
+      let applied = Math.max(this.stickAltSteps - 1, Math.min(this.stickAltSteps + 1, altSteps));
+      const loStep = -Math.ceil(this.fireBaseAlt / 1000);
+      const hiStep = Math.ceil((9500 - this.fireBaseAlt) / 1000);
+      applied = Math.max(loStep, Math.min(hiStep, applied));
+      if (applied !== this.stickAltSteps) this.onBlip?.('fire'); // fx pip per 1000 ft step
+      this.stickAltSteps = applied;
+      altSteps = applied;
+      const dAltSt = altSteps * 1000;
       if (dAltSt !== 0) sa.landing = false;
       sa.cmdAlt = Math.max(0, Math.min(9500, this.fireBaseAlt + dAltSt));
       // Order 0 stays 0 (W $2F67: SV$20==0 -> phrase 39).  The
@@ -1113,6 +1133,7 @@ export class KennedyRadar {
   // one engine tick: clock +1 game-second, aircraft move
   stepTick(): void {
     this.clockStep();
+    this.integrateStick(); // one selected-serve visit per tick
     for (const a of this.aircraft) this.serveStep(a, 1);
     this.checkConflicts();
   }
@@ -1127,7 +1148,6 @@ export class KennedyRadar {
     this.clockSec += CLOCK_PER_TICK;
     // timetable generator: one flight every GEN_TICK_S clock seconds
     if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(true)) this.nextGenClock += this.genTickS;
-    this.integrateStick();
     // No speech while the stick is deflected (user-verified
     // original behaviour): only fx pips on parameter-step changes
     // (integrateStick); the pilot readback speaks on release.

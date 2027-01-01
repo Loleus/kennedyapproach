@@ -2663,3 +2663,33 @@ voice, created once.  `check_fx.ts` (mock AudioContext, clock
 advanced between pips) asserts continuation from the tracked
 mid-decay level and the absolute-zero ending.  TSC 0, build OK,
 suite green.
+
+## Natural joystick tempo (2026-12-28, code-derived): orders step per serve visit
+
+User asked for the exact natural tempo of joystick climb/descent
+and turn commands, checked in the code.  Trace: selected-record
+joystick $31A5 is entered from the $3106 slot loop ($312B/$314C/
+$3165 JMPs on slot==selected) — i.e. ONCE PER SERVE VISIT of the
+selected record per sweep (slot round-robin 0..25, sweeps gated
+by the $8121 throttle: reload 60 per radio phrase, decay 1 per
+CIA IRQ 34090 cyc; probe13 natural cadence ≈0.375 s/visit at 3
+airborne, movement step = 2 visits = 0.750 s).  Per visit with
+vertical held, block $31F4: SV$12 += -vertSign*16 (b2 units of
+62.5 ft) clamped [0,80] via $8934 median with bounds 0/$50,
+SV$20 = SV$12>>4 stored at $3227 — the order steps ±1000 ft per
+visit, max order 5000 ft, SV$20 = thousands digit for speech.
+Horizontal $324B likewise accumulates SV$18 += -horizSign per
+visit (HOLD latch at |8|).  The port previously integrated the
+stick every RAF frame positionally (instant jumps).  Fix:
+integrateStick now runs only on the selected record's serve
+visit (update() slot loop; stepTick once per tick for
+direct-tick/turbo drivers), moves altitude by one 1000 ft step
+and heading by one 45° step toward the drag-implied target per
+visit (8 px/step hysteresis targets retained).  HOLD arming
+remains the established mouse adaptation (extreme |dx|>=40 shove
+accumulated at input rate, ~1.1 s) — the original per-visit
+SV$18 latch would need ~8 visits ≈3.5 s with a digital stick.
+Verified `check_tempo.ts` (steps 1000->5000 one per visit,
+heading target at visit cadence, no instant jump at drag start);
+manual_land/altbar/diag suites updated to drive enough visits.
+TSC 0, build OK, suite green.
