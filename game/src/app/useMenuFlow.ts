@@ -234,7 +234,9 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     let live = true;
     let introPct = 0, fontPct = 0, logoPct = 0;
     let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
+    let bootHideTimer = 0;
     const hideBootDom = () => {
+      document.documentElement.classList.remove('ka-bootentry');
       const b = document.getElementById('boot');
       if (b) b.style.display = 'none';
       const sp = document.getElementById('loading-spinner');
@@ -246,8 +248,18 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
       revealed = true;
       platform.loadingFinished();
       requestAnimationFrame(() => {
-        hideBootDom();
-        if (live) { setBootReady(true); openMenuMotion(true); }
+        if (!live) return;
+        // The menu rides in OVER the loader window (user order):
+        // #boot stays up as the backdrop (the game stage sits under
+        // it and is never visible during the entry), .wwrap is
+        // raised above #boot for the slide only (html.ka-bootentry)
+        // and the board surface stays hidden until the wallpaper
+        // has covered it. #boot hides once the slide completes
+        // (double-rAF + 500 ms transitions + margin).
+        document.documentElement.classList.add('ka-bootentry');
+        setBootReady(true);
+        openMenuMotion(true);
+        bootHideTimer = window.setTimeout(() => { bootHideTimer = 0; hideBootDom(); }, 700);
       });
     };
     const applyBootPct = () => {
@@ -297,6 +309,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     return () => {
       live = false;
       window.removeEventListener('lukami-shown', onLoaderCreditShown);
+      if (bootHideTimer) window.clearTimeout(bootHideTimer);
       if (revealTimer) window.clearTimeout(revealTimer);
       window.clearTimeout(failsafe);
     };

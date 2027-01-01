@@ -206,6 +206,12 @@ body { margin: 0; }
 .wwrap.menuMotionClosed .wcard{pointer-events:none}
 .wwrap.menuMotionSwap .wcard{transition-duration:.48s}
 .wwrap.menuMotionOpen .wcard{transform:translate(0,0)}
+/* boot entry (user order): the menu slides in OVER the loader window —
+   #boot (z-200) stays up as the backdrop covering the game stage,
+   .wwrap is raised above it for the entry only, and the board surface
+   stays hidden until the wallpaper has covered it (no game visible) */
+html.ka-bootentry .wwrap { z-index: 300; }
+html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 /* stage gate: canvas stack stays hidden until the loop has presented
    the first frame of the new phase (loco waits for the render) */
 .ka-screenwrap.ka-stagehidden{visibility:hidden}
