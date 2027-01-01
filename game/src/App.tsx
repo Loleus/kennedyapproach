@@ -221,6 +221,44 @@ function savedCareer(): SavedCareer {
   return savedCareerCache;
 }
 
+
+
+// Locomotion MenuBoard: the selected airport's board is built and rendered
+// ONCE behind the menu card (never stepped — the game has not started
+// until START), fit like the game screen and centered.
+export function MenuBoard({ airportIdx, skill }: { airportIdx: number; skill: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const r = new KennedyRadar(RADARS[airportIdx], skill, false, 0xFF);
+    r.prepareFrame(); // stamp labels/bar once; never stepped
+    const off = document.createElement('canvas'); off.width = W; off.height = H;
+    const octx = off.getContext('2d'); if (!octx) return;
+    const oimg = octx.createImageData(W, H);
+    renderFrame(r.work, r.color, r.regs, r.sprites(), oimg.data);
+    octx.putImageData(oimg, 0, 0);
+    const draw = () => {
+      const vp = canvas.closest('.menuBoardViewport'); if (!vp) return;
+      const scale = Math.max(1, Math.min(vp.clientWidth / W, vp.clientHeight / H, 6));
+      canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+      const ctx = canvas.getContext('2d'); if (!ctx) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+    };
+    draw();
+    const onResize = () => requestAnimationFrame(() => requestAnimationFrame(draw));
+    window.addEventListener('resize', onResize);
+    document.addEventListener('fullscreenchange', onResize);
+    return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
+  }, [airportIdx, skill]);
+  return (
+    <div className="menuBoardViewport"><div className="menuBoardSurface">
+      <canvas ref={ref} className="menuBoard" aria-hidden="true" />
+    </div></div>
+  );
+}
+
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offRef = useRef<HTMLCanvasElement | null>(null);
@@ -238,6 +276,7 @@ export default function App() {
   phaseRef.current = phase;
   const introImgsRef = useRef<HTMLImageElement[]>([]);
   const introStartRef = useRef(0);
+  const [menuLeaving, setMenuLeaving] = useState(false);
   const startIntro = () => {
     void Promise.all(INTRO_SRC.map((src) => {
       const im = new Image();
@@ -415,6 +454,7 @@ export default function App() {
   // it — the level is locked to RK and cannot silently reset MN;
   // a new career starts only via the explicit Nowa gra choice (l722).
   const startFromMenu = useCallback((ap1: number) => {
+    if (menuLeaving) return;
     if (!careerActiveRef.current) {
       const sk = skillDigit;
       rkRef.current = sk; setRk(sk);
@@ -424,8 +464,11 @@ export default function App() {
       saveCareer(sk, 0, true);
     }
     setOfferSel(ap1);
-    startShift(ap1 - 1);
-  }, [skillDigit, startShift]);
+    // exit transition: logo flees left, prerendered background slides
+    // right (.app.ka-leaving in App.css, 650ms), then the game appears
+    setMenuLeaving(true);
+    window.setTimeout(() => { setMenuLeaving(false); startShift(ap1 - 1); }, 650);
+  }, [skillDigit, startShift, menuLeaving]);
 
   const exitDemo = useCallback(() => {
     // demo film ends / is interrupted -> back to the menu (l252)
@@ -869,7 +912,7 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}`} ref={appRef}>
+    <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}${menuLeaving ? ' ka-leaving' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className="ka-screenwrap">
         <canvas
@@ -894,6 +937,7 @@ export default function App() {
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
       <div className="wwrap">
+        {phase === 'menu' && <MenuBoard airportIdx={offerSel - 1} skill={offerSkill(rk, offerSel) ?? 1} />}
         {phase === 'menu' && menuView === 'main' && (
           <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
             <div className="ka-logowrap">
