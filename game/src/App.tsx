@@ -313,6 +313,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible, boardVisible, a
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const screenwrapRef = useRef<HTMLDivElement>(null);
   const offRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<ImageData | null>(null);
   const crtRef = useRef<CrtRenderer | null>(null);
@@ -364,6 +365,19 @@ export default function App() {
   const introUnderlayRef = useRef(false);
   const introUnderlayModeRef = useRef<'img' | 'frame'>('img');
   useEffect(() => { introUnderlayRef.current = introUnderlay; }, [introUnderlay]);
+  const exitTitle = useCallback(() => {
+    const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
+    introUnderlayModeRef.current = step < INTRO_SRC.length ? 'img' : 'frame';
+    introUnderlayRef.current = true;
+    setIntroUnderlay(true);
+    if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
+    boardTimer.current = window.setTimeout(() => {
+      boardTimer.current = null;
+      setIntroUnderlay(false);
+      introUnderlayRef.current = false;
+    }, MENU_PC + 100);
+    setPhase('menu');
+  }, []);
   const cancelMotionRafs = useCallback(() => {
     if (motionRaf1.current !== null) { cancelAnimationFrame(motionRaf1.current); motionRaf1.current = null; }
     if (motionRaf2.current !== null) { cancelAnimationFrame(motionRaf2.current); motionRaf2.current = null; }
@@ -660,7 +674,7 @@ export default function App() {
   // in CSS px from the actual displayed canvas width
   useEffect(() => {
     const measure = () => {
-      const w = introCanvasRef.current?.clientWidth || canvasRef.current?.clientWidth || 960;
+      const w = Math.min(window.innerWidth || 960, (window.innerHeight || 600) * 1.6);
       setFbStyle(crtFallbackBackgrounds({
         rasterWidth: settings.crtRasterWidth,
         intensity: settings.crtIntensity,
@@ -897,7 +911,7 @@ export default function App() {
       if (e.code === 'KeyM') { toggleMute(); return; }
       const ph = phaseRef.current;
       if (ph === 'title') {
-        if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); setPhase('menu'); }
+        if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); exitTitle(); }
         return;
       }
       if (ph === 'menu') {
@@ -994,7 +1008,7 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onBlur);
     };
-  }, [evalActivate, evalData, evalSel, menuView, offerSel, pollHud, skillDigit, startFromMenu, startShift, toggleMute]);
+  }, [evalActivate, evalData, evalSel, menuView, offerSel, pollHud, skillDigit, startFromMenu, startShift, toggleMute, exitTitle]);
 
   // ---- render loop: PAL 50 Hz fixed-step sim + VIC frame ----
   useEffect(() => {
@@ -1041,7 +1055,7 @@ export default function App() {
           // timing only: the intro canvas paints in its layout effect
           const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
           if (step > INTRO_SRC.length) {
-            setPhase('menu'); // last intro picture stays under the entering menu (underlay shell)
+            exitTitle(); // last intro picture stays under the entering menu (underlay shell)
           } else if (step !== introStepRef.current) {
             introStepRef.current = step;
             setIntroStep(step);
@@ -1091,7 +1105,10 @@ export default function App() {
         offCtx.putImageData(img, 0, 0);
         presentFrame();
       }
-      if ((phaseRef.current === 'radar' || phaseRef.current === 'title') && !stageReadyRef.current) setStageGate(true);
+      if ((phaseRef.current === 'radar' || phaseRef.current === 'title') && !stageReadyRef.current) {
+        screenwrapRef.current?.classList.remove('ka-stagehidden');
+        setStageGate(true);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -1106,7 +1123,7 @@ export default function App() {
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     sid.ensure();
     if (phase === 'menu' && introUnderlayRef.current) { skipIntroTransition(); return; }
-    if (phase === 'title') { setPhase('menu'); return; } // loco intro: any press exits to menu
+    if (phase === 'title') { exitTitle(); return; } // loco intro: any press exits to menu
     if (phase !== 'radar') return; // menus are DOM buttons
     const r = radarRef.current;
     if (!r) return;
@@ -1195,7 +1212,7 @@ export default function App() {
   return (
     <div className={`app${phase === 'menu' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
-      <div className={`ka-screenwrap${stageReady || introUnderlay ? '' : ' ka-stagehidden'}`}>
+      <div ref={screenwrapRef} className={`ka-screenwrap${stageReady || introUnderlay ? '' : ' ka-stagehidden'}`}>
         <canvas
           ref={canvasRef}
           className="game-screen"
@@ -1217,7 +1234,7 @@ export default function App() {
       {(phase === 'title' || introUnderlay) && (
         <div className="ka-intro-shell" onPointerDown={() => {
           sid.ensure();
-          if (phase === 'title') setPhase('menu'); // loco intro: any press exits to menu
+          if (phase === 'title') exitTitle(); // loco intro: any press exits to menu
           else if (phase === 'menu' && introUnderlayRef.current) skipIntroTransition();
         }}>
           <div className="ka-intro-frame">
@@ -1333,7 +1350,7 @@ export default function App() {
               };
               if (introImgsRef.current.length) begin(introImgsRef.current);
               else void preloadIntro().then(begin);
-            })}>{T('TITLE')}</button>
+            })}>{T('INTRO')}</button>
             </div>
 
             <div className="wrow">
