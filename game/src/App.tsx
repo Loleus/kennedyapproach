@@ -44,10 +44,10 @@ import { translate, chooseLanguage, type Language } from './i18n';
 import './App.css';
 
 type Phase = 'menu' | 'radar' | 'eval' | 'title';
-// TITLE intro (locomotion C64IntroPlayer behaviour): preloaded PNG
-// cards played in sequence on the raster, then the live title
-// frame; any click / Esc / Space returns to the menu.
-const INTRO_SRC = ['/intro/title_card_bw.png', '/intro/game_atlanta.png', '/intro/title_v2.png'];
+// TITLE intro (locomotion C64IntroPlayer behaviour): only the last
+// two screens — the preloaded colour title card, then the live
+// TITLE_PIC frame; any click / Esc / Space returns to the menu.
+const INTRO_SRC = ['/intro/title_v2.png'];
 const INTRO_STEP_MS = 3000;
 type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
@@ -279,6 +279,7 @@ export default function App() {
   const phaseRef = useRef<Phase>('menu');
   phaseRef.current = phase;
   const introImgsRef = useRef<HTMLImageElement[]>([]);
+  const introPromiseRef = useRef<Promise<HTMLImageElement[]> | null>(null);
   const introStartRef = useRef(0);
   // Locomotion menu motion (build 50i240), copied: the card parks
   // off-right, the MenuBoard wallpaper parks off-left. openMenuMotion
@@ -362,12 +363,22 @@ export default function App() {
   const switchMenuView = useCallback((v: MenuView) => { // loco B(..., {swap:true})
     menuTransition(() => setMenuView(v), { swap: true });
   }, [menuTransition]);
+  // Preload starts at the TITLE click (parallel to the 500ms menu
+  // exit), so at the phase switch the first frame renders instantly —
+  // no exposed MenuBoard gap while images decode (loco preloads its
+  // intro phases before mounting the player).
+  const preloadIntro = useCallback(() => {
+    if (!introPromiseRef.current) {
+      introPromiseRef.current = Promise.all(INTRO_SRC.map((src) => {
+        const im = new Image();
+        im.src = src;
+        return im.decode().then(() => im).catch(() => im);
+      }));
+    }
+    return introPromiseRef.current;
+  }, []);
   const startIntro = () => {
-    void Promise.all(INTRO_SRC.map((src) => {
-      const im = new Image();
-      im.src = src;
-      return im.decode().then(() => im).catch(() => im);
-    })).then((imgs) => {
+    void preloadIntro().then((imgs) => {
       introImgsRef.current = imgs;
       // loco waits for the render: present the first intro frame
       // (with CRT) BEFORE the phase switch reveals the canvas
@@ -887,9 +898,9 @@ export default function App() {
       try {
         if (phaseRef.current === 'title') {
           const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
-          if (step >= 4) {
+          if (step > INTRO_SRC.length) {
             setPhase('menu');
-          } else if (step < 3) {
+          } else if (step < INTRO_SRC.length) {
             const im = introImgsRef.current[step];
             if (im && im.complete && im.naturalWidth) {
               offCtx.fillStyle = '#000';
@@ -1138,7 +1149,7 @@ export default function App() {
             <div className="wrow ka-btnrow">
               <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startShift(0, { demo: true }), { closeWallpaper: true }))}>{T('DEMO')}</button>
               <button type="button" className="wbtn" onClick={click(() => fileRef.current?.click())}>{T('Wczytaj')}</button>
-              <button type="button" className="wbtn" onClick={click(() => menuTransition(() => startIntro(), { closeWallpaper: true }))}>{T('TITLE')}</button>
+              <button type="button" className="wbtn" onClick={click(() => { void preloadIntro(); menuTransition(() => startIntro(), { closeWallpaper: true }); })}>{T('TITLE')}</button>
             </div>
 
             <div className="wrow">
