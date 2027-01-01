@@ -54,8 +54,10 @@
   background: var(--sky);
   border-radius: 3px;
   /* pre-React creep while the bundle downloads; JS kills the
-     animation at first takeover and eases to real progress */
+     animation at first takeover, then sets widths per completed
+     asset — this transition ramps between those steps */
   animation: loadcreep 8s ease-out forwards;
+  transition: width .25s ease-out;
 }
 @keyframes loadcreep {
   from { width: 0%; }

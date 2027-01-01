@@ -232,7 +232,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
   // 400 ms — then the menu slides in as before. Failsafe: 6 s.
   useEffect(() => {
     let live = true;
-    let targetPct = 0, shownPct = 0, doneUnits = 0, totalUnits = 0, rafId = 0, creepKilled = false;
+    let targetPct = 0, shownPct = 0, doneUnits = 0, totalUnits = 0, creepKilled = false;
     let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
     let bootHideTimer = 0;
     const hideBootDom = () => {
@@ -263,19 +263,16 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
       });
     };
     // Bar mirrors real loading: every asset (intro image, each font,
-    // logo) bumps the target by its share; the displayed width eases
-    // toward the target on a TIME basis, driven by both rAF and a
-    // 50 ms interval (rAF alone starves in throttled contexts —
-    // hidden/occluded preview frames — and froze the bar at 0%).
-    // Before React takes over, a CSS creep animation (02-loading.css)
-    // shows life during the bundle download; the first paintBar()
-    // kills it and adopts its width so the bar never jumps backwards.
-    let animFrom = 0, animTo = 0, animStart = performance.now(), animDur = 1, tickTimer = 0;
-    const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
-    const currentShown = (now: number) => {
-      const t = Math.min(1, (now - animStart) / animDur);
-      return animFrom + (animTo - animFrom) * easeOut(t);
-    };
+    // logo) bumps the target by its share and the fill width is set
+    // SYNCHRONOUSLY in the completion event; a CSS width transition
+    // (02-loading.css) ramps between steps. Deliberately NOT driven
+    // by rAF/setInterval: in throttled contexts (hidden/occluded
+    // preview frames) both starve and the bar froze at 0% while the
+    // CSS-animated menu entry still played. Monotonic: the width
+    // never moves backwards, including at creep takeover. Before
+    // React takes over, a CSS creep animation shows life during the
+    // bundle download; the first paintBar() kills it and adopts its
+    // current width as the floor.
     const paintBar = () => {
       const bar = document.getElementById('loadbar-fill');
       if (!bar) return;
@@ -285,33 +282,12 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
         const track = document.getElementById('loadbar');
         if (track && track.clientWidth) {
           const frac = parseFloat(getComputedStyle(bar).width) / track.clientWidth;
-          if (Number.isFinite(frac) && frac > animFrom) {
-            animFrom = animTo = Math.min(1, frac);
-            animStart = performance.now(); animDur = 1;
-          }
+          if (Number.isFinite(frac)) shownPct = Math.max(shownPct, Math.min(1, frac));
         }
       }
-      shownPct = currentShown(performance.now());
-      bar.style.width = `${(shownPct * 100).toFixed(1)}%`;
+      shownPct = Math.max(shownPct, targetPct);
+      bar.style.width = `${Math.round(shownPct * 100)}%`;
     };
-    const retarget = () => {
-      const now = performance.now();
-      shownPct = currentShown(now);
-      animFrom = shownPct;
-      animTo = targetPct >= 1 ? 1 : Math.max(targetPct, shownPct);
-      animStart = now;
-      animDur = Math.max(80, 700 * Math.abs(animTo - animFrom));
-    };
-    const tick = () => {
-      if (!live || revealed) return;
-      paintBar();
-      rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
-    tickTimer = window.setInterval(() => {
-      if (!live || revealed) { window.clearInterval(tickTimer); return; }
-      paintBar();
-    }, 50);
     const applyBootPct = () => {
       paintBar();
       if (targetPct >= 1 && creditShown && !revealed && live) {
@@ -326,7 +302,6 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     const bump = () => {
       doneUnits++;
       if (totalUnits > 0) targetPct = doneUnits / totalUnits;
-      retarget();
       applyBootPct();
     };
     const startPreloads = () => {
@@ -361,8 +336,6 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     }, 6000);
     return () => {
       live = false;
-      cancelAnimationFrame(rafId);
-      window.clearInterval(tickTimer);
       window.removeEventListener('lukami-shown', onLoaderCreditShown);
       if (bootHideTimer) window.clearTimeout(bootHideTimer);
       if (revealTimer) window.clearTimeout(revealTimer);
