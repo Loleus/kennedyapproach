@@ -365,7 +365,10 @@ export default function App() {
     cancelMotionRafs();
     setMotionOpen(false);
     if (opts.swap) setSwap(true);
-    if (opts.closeWallpaper) { setWallpaperVisible(false); setWallpaperExiting(true); }
+    if (opts.closeWallpaper) {
+      setWallpaperVisible(false); setWallpaperExiting(true);
+      if (!introUnderlayRef.current) setBoardHidden(false);
+    }
     if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
     motionTimer.current = window.setTimeout(() => {
       motionTimer.current = null;
@@ -399,10 +402,7 @@ export default function App() {
       }
       return;
     }
-    if (prev === 'title') {
-      if (boardTimer.current !== null) window.clearTimeout(boardTimer.current);
-      boardTimer.current = window.setTimeout(() => { boardTimer.current = null; setBoardHidden(false); }, MENU_PC);
-    } else if (prev !== 'menu') {
+    if (prev !== 'menu' && prev !== 'title') {
       setBoardHidden(false);
     }
     openMenuMotion(prev !== 'menu');
@@ -1130,7 +1130,7 @@ export default function App() {
     evNoErrors ? T('Gratulacje — bez błędów') : T('Dobra robota');
 
   return (
-    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
+    <div className={`app${phase === 'menu' || phase === 'eval' ? ' ka-inmenu' : ''}${phase === 'eval' ? ' ka-ineval' : ''}${bootReady ? '' : ' ka-booting'}${introUnderlay ? ' ka-underlay' : ''}`} ref={appRef}>
       <LanguageSwitcher language={settings.language} onChange={(l) => updateSettings({ language: l })} />
       <div className={`ka-screenwrap${(stageReady && !hud?.paused) || introUnderlay ? '' : ' ka-stagehidden'}`}>
         <canvas
