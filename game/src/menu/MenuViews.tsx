@@ -48,13 +48,6 @@ export function MainView(p: {
         <img className="ka-logo" src={`${import.meta.env.BASE_URL}logo-wordmark.png`} alt="Kennedy Approach" />
       </div>
     </div>
-    {careerActive && (
-      <div className="wrow ka-career">
-        <span>{T('Kariera')} · {T('Ranga')} {Math.min(rk, 5)} · ${careerTotal.toLocaleString()}</span>
-        <button type="button" className="wbtn" onClick={click(() => enterMenu('new'))}>{T('Nowa gra')}</button>
-      </div>
-    )}
-
     <div className="wrow ka-pickrow">
       <div className="ka-pick">
         <div className="wgroupTitle">{T('Poziom')}</div>
@@ -129,8 +122,12 @@ export function MainView(p: {
     </div>
 
     <div className="wrow">
-      <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{T('START')}</button>
+      <button type="button" className="wbtn on-cyan ka-start" onClick={click(() => startFromMenu(offerSel))}>{careerActive ? T('KONTYNUUJ') : T('START')}</button>
+      {careerActive && <span className="ka-careerinfo">{T('Ranga')} GS{gsOfRk(rk)} · ${careerTotal.toLocaleString()}</span>}
     </div>
+    {careerActive && (
+      <button type="button" className="wbtn" onClick={click(() => enterMenu('new'))}>{T('Nowa gra')}</button>
+    )}
   </div>
   );
 }

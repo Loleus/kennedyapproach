@@ -34,6 +34,7 @@ const COPY: Record<string, readonly [string, string]> = {
   'Lot demonstracyjny': ['Lot demonstracyjny', 'Demo flight'],
   'Powtórka z dysku': ['Powtórka z dysku', 'Replay from disk'],
   'START': ['START', 'START'],
+  'KONTYNUUJ': ['KONTYNUUJ', 'CONTINUE'],
   'ZASADY': ['ZASADY', 'RULES'],
   'CEL: sprowadzaj samoloty na lądowanie i wypuszczaj odloty poza ekran. Obsłużone loty dają punkty; kolizje, złe wyjścia i długie konflikty je zabierają.':
     ['CEL: sprowadzaj samoloty na lądowanie i wypuszczaj odloty poza ekran. Obsłużone loty dają punkty; kolizje, złe wyjścia i długie konflikty je zabierają.',

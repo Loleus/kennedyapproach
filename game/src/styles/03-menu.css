@@ -218,9 +218,9 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   padding: 16px 22px 12px;
   text-align: center;
 }
-/* active-career strip: rank + total MN, explicit new-game choice */
-.ka-career { align-items: center; gap: 10px; margin: 2px 0 8px; }
-.ka-career span { flex: 1; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--panel); }
+/* career info beside the KONTYNUUJ button: GS rank (l503: GS=RK+6)
+   + career earnings MN; NOWA GRA sits under START (user order) */
+.ka-careerinfo { align-self: center; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--panel); white-space: nowrap; }
 .ka-logocrop {
   position: relative;
   overflow: hidden;
