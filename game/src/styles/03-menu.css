@@ -236,6 +236,22 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   height: auto;
   image-rendering: pixelated;
 }
+/* plain port credit under the logo (loco .wsubLink placement, stripped
+   of its hover frills per user order): game font (Chelsea Market via
+   --mono), centred in a half-window-wide line, #eee via --paper */
+.ka-ported {
+  display: block;
+  width: 50%;
+  margin: 4px auto 0;
+  font-family: var(--mono);
+  font-size: clamp(6px, 2.5vw, 15px);
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--paper);
+  text-decoration: none;
+}
 /* START: the largest control in the menu (46px/18px) — bigger than
    the selects and the plain buttons, but not half the card */
 .ka-start { flex: 1; min-height: 46px; font-size: 18px; }
