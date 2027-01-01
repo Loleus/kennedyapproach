@@ -681,7 +681,7 @@ export default function App() {
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { if (radarLoopToken === token) radarLoopToken = null; cancelAnimationFrame(raf); crtRef.current = null; glCanvasRef.current = null; glCanvas.remove(); };
+    return () => { if (radarLoopToken === token) radarLoopToken = null; cancelAnimationFrame(raf); crt.dispose(); crtRef.current = null; glCanvasRef.current = null; glCanvas.remove(); };
   }, [titleFrame, presentFrame]);
 
   // ---- pointer on the radar canvas: joystick-on-aircraft ----
