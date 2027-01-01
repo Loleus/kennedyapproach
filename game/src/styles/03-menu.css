@@ -23,8 +23,8 @@
      .wsub         section label: ls .1em, 700, 16px
    Font: Chelsea Market woff2 copied from locomotionpwa/fonts.
    (In loco .wopt/.wsub dark variants sit on cream dropdowns;
-   on the green card the same tokens are used in their light
-   forms — --panel text, --panel2 highlights.) */
+   on our light card the text tokens are the dark forms —
+   --dim text, --panel2 highlights.) */
 
 .menuBoardViewport.ka-boardoff{display:none}
 .menuBoardViewport.menuBoardInactive .menuBoardSurface{visibility:hidden}
@@ -74,6 +74,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  color: var(--dim); /* light card: text inherits dim, not --panel (user order) */
   scrollbar-color: var(--accent) var(--sand);
   scrollbar-width: thin;
   background: var(--card);
@@ -183,7 +184,7 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
-  color: var(--panel);
+  color: var(--dim);
   text-shadow: 1px 2px 2px var(--bg);
 }
 .wopt:hover { background: var(--panel2); color: var(--dim); text-shadow: none; }
@@ -306,13 +307,13 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
 .menuSel .wopt { border-radius: 5px; padding: 2px 8px; font-size: 12.5px; }
 
 /* settings rows */
-.ka-rowlabel { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: 0.05em; color: var(--panel); }
+.ka-rowlabel { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: 0.05em; color: var(--dim); }
 .ka-sliderrow { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .ka-sliderrow input[type='range'] { flex: 1; accent-color: var(--accent); }
 .ka-valuetext { font-size: 13px; color: var(--sand); min-width: 38px; text-align: right; }
 
 /* evaluation */
-.ka-verdict { font-size: 17px; color: var(--panel); }
+.ka-verdict { font-size: 17px; color: var(--dim); }
 .ka-verdict.sub { font-size: 13px; color: var(--sand); }
 .ka-stats { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 6px; }
 .ka-stats > div {
@@ -322,6 +323,6 @@ html.ka-bootentry .menuBoardSurface { visibility: hidden; }
   gap: 8px;
   padding: 3px 0;
   font-size: 14px;
-  color: var(--panel);
+  color: var(--dim);
 }
 .ka-stats b { color: var(--sand); font-weight: 800; }
