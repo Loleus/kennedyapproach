@@ -74,9 +74,10 @@ body { margin: 0; }
   color: var(--panel);
 }
 .app:fullscreen { background: #000; }
-/* menu phase (locomotion behaviour): game canvas hidden, solid
-   grey backdrop sampled from the VC64 title shot surround (#222) */
-.app.ka-inmenu { background: #222222; }
+/* menu phase: game canvas hidden, solid backdrop in the ORIGINAL
+   C64 Kennedy Approach menu grey — VIC color 12 (border/bg=12 on the
+   VC64 access/job-offers screens), rgb(123,123,123) */
+.app.ka-inmenu { background: #7b7b7b; }
 .app.ka-inmenu .ka-screenwrap { display: none; }
 /* Locomotion (locomotionpwa build 50i240) menu motion, copied 1:1:
    the MenuBoard wallpaper pattern parks off-left; START (closeWallpaper)
@@ -84,8 +85,8 @@ body { margin: 0; }
 .menuBoardViewport{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
 .menuBoardSurface{position:relative;line-height:0}
 .menuBoard{display:block}
-.menuBoardViewport.menuBoardWallpaper{--menu-backdrop-color:#777;background-color:transparent}
-.menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);background-image:var(--menu-circle-pattern);background-repeat:repeat;background-size:var(--menu-circle-size,96px) var(--menu-circle-size,96px);image-rendering:pixelated;opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
+.menuBoardViewport.menuBoardWallpaper{--menu-backdrop-color:#7b7b7b;background-color:transparent}
+.menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
 .menuBoardViewport.menuBoardWallpaperVisible:before{transform:translate(0,0)}
 .wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before{transform:translate(calc(-100% - 32px))}
 .wwrap.menuWallpaperStatic .menuBoardViewport.menuBoardWallpaper:before{transition:none;transform:translate(0,0)}

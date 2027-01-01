@@ -253,11 +253,7 @@ export function MenuBoard({ airportIdx, skill, wallpaperVisible }: { airportIdx:
     return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
   }, [airportIdx, skill]);
   return (
-    <div className={`menuBoardViewport menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}
-      style={{
-        '--menu-circle-pattern': `url("/menu-circle-tile.png")`,
-        '--menu-circle-size': `${96 / Math.max(0.1, window.devicePixelRatio || 1)}px`,
-      } as React.CSSProperties}>
+    <div className={`menuBoardViewport menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
       <div className="menuBoardSurface">
         <canvas ref={ref} className="menuBoard" aria-hidden="true" />
       </div>
@@ -269,6 +265,8 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const offRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<ImageData | null>(null);
+  const crtRef = useRef<CrtRenderer | null>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const radarRef = useRef<KennedyRadar | null>(null);
   const endShiftRef = useRef<(completed?: boolean) => void>(() => {});
   const exitDemoRef = useRef<() => void>(() => {});
@@ -366,11 +364,61 @@ export default function App() {
       return im.decode().then(() => im).catch(() => im);
     })).then((imgs) => {
       introImgsRef.current = imgs;
+      // loco waits for the render: present the first intro frame
+      // (with CRT) BEFORE the phase switch reveals the canvas
+      const off = offRef.current;
+      const im0 = imgs[0];
+      if (off && im0 && im0.complete && im0.naturalWidth) {
+        const octx = off.getContext('2d');
+        if (octx) { octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H); octx.drawImage(im0, 0, 0, W, H); presentFrame(); }
+      }
       introStartRef.current = performance.now();
       setPhase('title');
     });
   };
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
+
+  // Present the offscreen frame on the visible canvas (+ CRT pass).
+  // Shared by the render loop and by the pre-render in startShift /
+  // startIntro: like Locomotion, the first visible frame is ALWAYS a
+  // fully rendered one — nothing flashes unrendered (or CRT-less) first.
+  const presentFrame = useCallback(() => {
+    const canvas = canvasRef.current;
+    const off = offRef.current;
+    if (!canvas || !off) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const st = settingsRef.current;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+    const crt = crtRef.current;
+    const glCanvas = glCanvasRef.current;
+    // loco scene mapping + applyVisibility activity formulas
+    const master = st.crtEnabled || st.crtPalette !== 'current';
+    const crtActive = st.crtEnabled && (st.crtIntensity > 0.005 || st.crtColorMode !== 'color');
+    const paletteActive = st.crtPalette !== 'current' && st.crtColorMode === 'color';
+    const active = master && (crtActive || paletteActive);
+    if (crt && glCanvas && crt.available && active) {
+      glCanvas.style.display = 'block';
+      glCanvas.style.imageRendering = st.crtAntialiasing ? 'auto' : 'pixelated';
+      crt.draw(off, {
+        // loco scene mapping: enabled = crtEnabled || palette != current,
+        // effectsEnabled = crtEnabled (see crt.ts / crtShader.ts source)
+        enabled: st.crtEnabled || st.crtPalette !== 'current',
+        effectsEnabled: st.crtEnabled,
+        antialiasing: st.crtAntialiasing,
+        colorMode: st.crtColorMode,
+        palette: st.crtPalette,
+        rasterWidth: st.crtRasterWidth,
+        intensity: st.crtIntensity,
+        c64PixelSize: Math.max(2, (canvas.clientWidth || 960) / 320),
+      });
+    } else {
+      if (glCanvas) glCanvas.style.display = 'none';
+      // loco: CSS filter fallback only when WebGL is unavailable
+      canvas.style.filter = crt?.available ? '' : crtFallbackFilter(master, st.crtColorMode);
+    }
+  }, []);
 
   // career state (6.PRG: RK/MN in memory only)
   const saved = savedCareer(); // career restored from localStorage (if any)
@@ -526,6 +574,14 @@ export default function App() {
     // a replay returns to the same EVALUATION panel afterwards
     // (l800 -> GOTO 700), so keep its data; a fresh shift clears it
     if (!opts?.replayEvents) setEvalData(null);
+    // loco waits for the render: present the first frame (with CRT)
+    // BEFORE the phase switch reveals the canvas
+    r.prepareFrame();
+    if (offRef.current && imgRef.current) {
+      renderFrame(r.work, r.color, r.regs, r.sprites(), imgRef.current.data);
+      offRef.current.getContext('2d')?.putImageData(imgRef.current, 0, 0);
+      presentFrame();
+    }
     setPhase('radar');
     if (demo) sid.demoStart(); else sid.confirm();
     requestAnimationFrame(pollHud);
@@ -797,8 +853,9 @@ export default function App() {
     glCanvas.setAttribute('aria-hidden', 'true');
     canvas.parentElement?.appendChild(glCanvas);
     const crt = new CrtRenderer(glCanvas);
+    crtRef.current = crt;
+    glCanvasRef.current = glCanvas;
     setGlOk(crt.available);
-    const ctx = canvas.getContext('2d')!;
     if (!offRef.current) {
       const off = document.createElement('canvas');
       off.width = W; off.height = H;
@@ -861,41 +918,12 @@ export default function App() {
         if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
       }
       if (!drewIntro) offCtx.putImageData(img, 0, 0);
-      const st = settingsRef.current;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(offRef.current!, 0, 0, canvas.width, canvas.height);
-      {
-        // loco scene mapping + applyVisibility activity formulas
-        const master = st.crtEnabled || st.crtPalette !== 'current';
-        const crtActive = st.crtEnabled && (st.crtIntensity > 0.005 || st.crtColorMode !== 'color');
-        const paletteActive = st.crtPalette !== 'current' && st.crtColorMode === 'color';
-        const active = master && (crtActive || paletteActive);
-        if (crt.available && active) {
-          glCanvas.style.display = 'block';
-          glCanvas.style.imageRendering = st.crtAntialiasing ? 'auto' : 'pixelated';
-          crt.draw(offRef.current!, {
-          // loco scene mapping: enabled = crtEnabled || palette != current,
-          // effectsEnabled = crtEnabled (see crt.ts / crtShader.ts source)
-          enabled: st.crtEnabled || st.crtPalette !== 'current',
-          effectsEnabled: st.crtEnabled,
-          antialiasing: st.crtAntialiasing,
-          colorMode: st.crtColorMode,
-          palette: st.crtPalette,
-          rasterWidth: st.crtRasterWidth,
-          intensity: st.crtIntensity,
-          c64PixelSize: Math.max(2, (canvas.clientWidth || 960) / 320),
-          });
-        } else {
-          glCanvas.style.display = 'none';
-        }
-        // loco: CSS filter fallback only when WebGL is unavailable
-        canvas.style.filter = crt.available ? '' : crtFallbackFilter(master, st.crtColorMode);
-      }
+      presentFrame();
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { if (radarLoopToken === token) radarLoopToken = null; cancelAnimationFrame(raf); glCanvas.remove(); };
-  }, [titleFrame]);
+    return () => { if (radarLoopToken === token) radarLoopToken = null; cancelAnimationFrame(raf); crtRef.current = null; glCanvasRef.current = null; glCanvas.remove(); };
+  }, [titleFrame, presentFrame]);
 
   // ---- pointer on the radar canvas: joystick-on-aircraft ----
   const canvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
