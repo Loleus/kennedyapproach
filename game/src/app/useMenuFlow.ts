@@ -232,7 +232,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
   // 400 ms — then the menu slides in as before. Failsafe: 6 s.
   useEffect(() => {
     let live = true;
-    let targetPct = 0, shownPct = 0, doneUnits = 0, totalUnits = 0, creepKilled = false;
+    let targetPct = 0, shownPct = 0, doneUnits = 0, totalUnits = 0, creepKilled = false, fullAt = 0;
     let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
     let bootHideTimer = 0;
     const hideBootDom = () => {
@@ -291,7 +291,10 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     const applyBootPct = () => {
       paintBar();
       if (targetPct >= 1 && creditShown && !revealed && live) {
-        const hold = Math.max(0, 400 - (performance.now() - creditShownAt));
+        // Menu enters only once the bar has VISIBLY reached 100%:
+        // the width transition (.25s) must finish first (user order)
+        const now = performance.now();
+        const hold = Math.max(0, 400 - (now - creditShownAt), 300 - (now - (fullAt || now)));
         if (hold > 0) {
           if (!revealTimer) revealTimer = window.setTimeout(() => { revealTimer = 0; applyBootPct(); }, hold);
           return;
@@ -302,6 +305,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     const bump = () => {
       doneUnits++;
       if (totalUnits > 0) targetPct = doneUnits / totalUnits;
+      if (targetPct >= 1 && !fullAt) fullAt = performance.now();
       applyBootPct();
     };
     const startPreloads = () => {
