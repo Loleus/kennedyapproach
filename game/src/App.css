@@ -85,8 +85,6 @@ body { margin: 0; }
 .menuBoardViewport{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none}
 .menuBoardSurface{position:relative;line-height:0}
 .menuBoard{display:block}
-.menuBoardViewport.menuBoardInactive{background-color:transparent}
-.menuBoardViewport.menuBoardInactive .menuBoardSurface{visibility:hidden}
 .menuBoardViewport.menuBoardWallpaper{--menu-backdrop-color:#7b7b7b;background-color:transparent}
 .menuBoardViewport.menuBoardWallpaper:before{content:"";z-index:1;pointer-events:none;background-color:var(--menu-backdrop-color);opacity:1;will-change:transform;transition:transform .5s ease-in;position:absolute;top:0;bottom:0;left:0;right:0;transform:translate(-100%)}
 .menuBoardViewport.menuBoardWallpaperVisible:before{transform:translate(0,0)}
