@@ -2576,3 +2576,24 @@ in the same press, release dispatches with the heading kept;
 airborne diagonal -> heading + descent together; straight
 climb leaves heading untouched.  TSC 0, build OK, suite green
 (incl. hold tests).
+
+## Port CRT palette fix (2026-12-28): remap matches the painted palette
+
+User report: in graphics settings, changing the palette changed
+only the burgundy colour, not the whole palette (game and the
+title screen under the menu looked the same).  Cause: the CRT
+shader's exact/nearest match block was generated from loco's
+`current` palette (`C64_PALETTES.current` in crt.ts), but this
+port paints its source texture with vic.ts `C64_PALETTE`
+(VirtualC64-validated).  With the 0.002 squared-distance gate,
+only indices 0/1/2 fell inside (black/white are identical in
+every palette, so visibly only index 2 — bordo red,
+vic 0x803336 vs loco-current 0x883932 — remapped).  Fix: generate
+the match block from vic.ts `C64_PALETTE`; every source colour
+now exact-matches its index and remaps into the target palette
+(pepto/colodore/vice change 13-14 of 16 entries).  Game and
+title frames share the same offscreen->shader path, so both
+recolour together.  The CSS (no-WebGL) fallback still mirrors
+loco (bw/mono filters only, no palette remap).  Verified by
+`check_palette.ts` (source/palette geometry), TSC 0, build OK,
+suite green.

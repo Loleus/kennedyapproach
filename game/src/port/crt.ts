@@ -81,11 +81,17 @@ export interface CrtDrawOpts {
   c64OriginY?: number;
 }
 
-// loco's generated exact/nearest CURRENT-palette match block
-const CURRENT_PALETTE_MATCHES = C64_PALETTES.current.map((hex, index) => {
-  const component = (shift: number) => (((hex >>> shift) & 0xff) / 255).toFixed(8);
+// Exact/nearest match block against the SOURCE palette the
+// texture is actually painted in: vic.ts C64_PALETTE (validated
+// against VirtualC64), NOT loco's `current` palette.  Matching
+// against loco's values left almost every colour outside the
+// 0.002 gate — only index 2 (bordo red) remapped (user report:
+// palette change altered only the burgundy).
+import { C64_PALETTE } from './vic';
+const SOURCE_PALETTE_MATCHES = C64_PALETTE.map((rgb, index) => {
+  const component = (v: number) => (v / 255).toFixed(8);
   return `  {
-    vec3 delta = color - vec3(${component(16)}, ${component(8)}, ${component(0)});
+    vec3 delta = color - vec3(${component(rgb[0])}, ${component(rgb[1])}, ${component(rgb[2])});
     float paletteDistance = dot(delta, delta);
     if (paletteDistance < 0.000001) return u_targetPalette[${index}];
     if (paletteDistance < bestDistance) {
@@ -133,7 +139,7 @@ vec3 mapC64Palette(vec3 color) {
   if (u_paletteEnabled < 0.5) return color;
   float bestDistance = 0.002;
   vec3 mapped = color;
-${CURRENT_PALETTE_MATCHES}
+${SOURCE_PALETTE_MATCHES}
   return mapped;
 }
 
