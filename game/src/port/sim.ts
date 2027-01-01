@@ -326,9 +326,8 @@ const STRIP_HALF: Record<string, number> = { ATL: 20, FTW: 20, DEN: 12, DCA: 20,
 //     (EAST/SOUTH/NORTHB corridors all turn onto 270), and the
 //     parked departure records sit at (144,124), east of strip
 //     centre (132) at the WESTBOUND threshold end.
-//   NYC: roll WEST (hd 270), approach from the east — demo RAM
-//     slot 13 rolls west from the ground stack east of centre
-//     on the NYC strip (altitude bytes 0->2->28, x 160->158->132).
+//   NYC: roll WEST (hd 270) — $9618[10]=0 and every NYC GRD
+//     draw b3=0 (code/tables only, 2026-12-28 all-airport audit).
 //   FTW/DCA home: WEST (270) - checked vs $9618[10]=0 and every
 //     GRD draw b3=0 (2026-12-28, all airports; FINDINGS).
 //   Gate11 second strips (FTW DAL hd90, DCA WSH hd0, NYC LGA
@@ -1428,14 +1427,16 @@ export class KennedyRadar {
             const dirX = Math.sin(gfld.hd * Math.PI / 180), dirY = -Math.cos(gfld.hd * Math.PI / 180);
             const alongRoll = ((a.x + 12) - gfld.x) * dirX + (a.y - gfld.y) * dirY;
             if (a.state === 'TAKEOFF') {
-              // Liftoff (W $434C): the ground record's alt byte
-              // converges toward the ordered altitude (b7) from
-              // the FIRST ground step — alt>0 is airborne (icon
-              // floats by trim, turn law engages).  Demo record:
-              // b2 0->2 at x160->158 (one b-unit), then climbing
-              // along b3.  There is no roll to the strip end:
-              // the port's half-6 rotation made departures cross
-              // the whole field before lifting (user report).
+              // Liftoff (W $434C, code only): the ground record's
+              // alt byte converges toward the ordered altitude
+              // (b7) on every $434C call — the alt adjust is
+              // skipped only when b7==b2 ($4362) — and the
+              // horizontal part ($43A8) steps exactly one b-unit
+              // along b3.  alt>0 leaves the $36E8 alt==0 ground/
+              // touchdown flow (turn law $3545 engages airborne);
+              // there is no roll-to-strip-end condition anywhere
+              // in the serve.  The port's half-6 rotation made
+              // departures cross the whole field (user report).
               // Heading stays the field heading until airborne;
               // an ordered heading engages via the turn law after.
               a.state = 'OUTBOUND';

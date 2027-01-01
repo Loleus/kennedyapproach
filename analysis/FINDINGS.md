@@ -2384,9 +2384,11 @@ almost from mid-strip; the port rolled across the whole field
 record's alt byte (SV$64) converges toward the ordered altitude
 (SV$6E=b7) on every $434C step (type-scaled), and alt>0 IS
 airborne (serve $36E8 touchdown tests run only at alt==0; icon
-floats by trim). Demo record: b2 0->2 at x160->158 — liftoff
-after ONE b-unit step, then climbing along b3 (turn law engages
-only airborne, $3545). Port: TAKEOFF rotates on its first ground
+floats by trim). Code-only derivation: $434C $4362 skips the
+alt adjust only when ordered==actual (b7==b2), $43A8 steps
+exactly one b-unit along b3, and once alt>0 the $36E8 alt==0
+touchdown flow no longer applies ($3545 turn law airborne).
+Port: TAKEOFF rotates on its first ground
 step to OUTBOUND alt=125 at the field heading (moved=2px in test);
 no strip-end rotation point exists in W. Also: the press point now
 always moves the rectangle cursor there (App pointerdown calls
