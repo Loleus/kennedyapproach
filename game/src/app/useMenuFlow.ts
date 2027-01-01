@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { platform } from '../platform';
+import { bootReady as bootAssetsReady } from './bootLoad';
 
 export type Phase = 'menu' | 'radar' | 'eval' | 'title';
 export type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
@@ -227,12 +228,13 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
   // lifts and je() slides menu + wallpaper in — always, also first time.
   const [bootReady, setBootReady] = useState(false);
   // Locomotion loader: the black #boot cover (index.html) stays up while
-  // the credit shows and every asset group preloads (progress bar);
-  // reveal only when all groups are done AND the credit has been up for
+  // the credit shows and every asset preloads (the bar is painted by
+  // app/bootLoad.ts from real completions, starting at module init);
+  // reveal only when all assets are done AND the credit has been up for
   // 400 ms — then the menu slides in as before. Failsafe: 6 s.
   useEffect(() => {
     let live = true;
-    let targetPct = 0, shownPct = 0, doneUnits = 0, totalUnits = 0, creepKilled = false, fullAt = 0;
+    let bootDone = false;
     let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
     let bootHideTimer = 0;
     const hideBootDom = () => {
@@ -262,76 +264,21 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
         bootHideTimer = window.setTimeout(() => { bootHideTimer = 0; hideBootDom(); }, 700);
       });
     };
-    // Bar mirrors real loading: every asset (intro image, each font,
-    // logo) bumps the target by its share and the fill width is set
-    // SYNCHRONOUSLY in the completion event; a CSS width transition
-    // (02-loading.css) ramps between steps. Deliberately NOT driven
-    // by rAF/setInterval: in throttled contexts (hidden/occluded
-    // preview frames) both starve and the bar froze at 0% while the
-    // CSS-animated menu entry still played. Monotonic: the width
-    // never moves backwards, including at creep takeover. Before
-    // React takes over, a CSS creep animation shows life during the
-    // bundle download; the first paintBar() kills it and adopts its
-    // current width as the floor.
-    const paintBar = () => {
-      const bar = document.getElementById('loadbar-fill');
-      if (!bar) return;
-      if (!creepKilled) {
-        creepKilled = true;
-        bar.style.animation = 'none';
-        const track = document.getElementById('loadbar');
-        if (track && track.clientWidth) {
-          const frac = parseFloat(getComputedStyle(bar).width) / track.clientWidth;
-          if (Number.isFinite(frac)) shownPct = Math.max(shownPct, Math.min(1, frac));
-        }
+    const checkReveal = () => {
+      if (!live || revealed || !creditShown || !bootDone) return;
+      const hold = Math.max(0, 400 - (performance.now() - creditShownAt));
+      if (hold > 0) {
+        if (!revealTimer) revealTimer = window.setTimeout(() => { revealTimer = 0; checkReveal(); }, hold);
+        return;
       }
-      shownPct = Math.max(shownPct, targetPct);
-      bar.style.width = `${Math.round(shownPct * 100)}%`;
+      reveal();
     };
-    const applyBootPct = () => {
-      paintBar();
-      if (targetPct >= 1 && creditShown && !revealed && live) {
-        // Menu enters only once the bar has VISIBLY reached 100%:
-        // the width transition (.25s) must finish first (user order)
-        const now = performance.now();
-        const hold = Math.max(0, 400 - (now - creditShownAt), 300 - (now - (fullAt || now)));
-        if (hold > 0) {
-          if (!revealTimer) revealTimer = window.setTimeout(() => { revealTimer = 0; applyBootPct(); }, hold);
-          return;
-        }
-        reveal();
-      }
-    };
-    const bump = () => {
-      doneUnits++;
-      if (totalUnits > 0) targetPct = doneUnits / totalUnits;
-      if (targetPct >= 1 && !fullAt) fullAt = performance.now();
-      applyBootPct();
-    };
-    const startPreloads = () => {
-      totalUnits = INTRO_SRC.length + 3 + 1; // intro images + fonts + logo
-      void preloadIntro().then((imgs) => { introImgsRef.current = imgs; });
-      for (const src of INTRO_SRC) {
-        const im = new Image();
-        im.onload = im.onerror = bump;
-        im.src = src;
-      }
-      const fontLoads = [
-        document.fonts.load('16px "Chelsea Market"', 'Aa'),
-        document.fonts.load('16px "Chelsea Market"', 'ąćęłńóśźż'),
-        document.fonts.load('1em "Yarin"', '©2026 LUKAMI'),
-      ];
-      for (const p of fontLoads) p.then(bump, bump);
-      const logo = new Image();
-      logo.onload = logo.onerror = bump;
-      logo.src = `${import.meta.env.BASE_URL}logo-wordmark.png`;
-    };
+    void bootAssetsReady.then(() => { bootDone = true; checkReveal(); });
     const onLoaderCreditShown = () => {
       if (creditShown) return;
       creditShown = true;
       creditShownAt = performance.now();
-      startPreloads();
-      applyBootPct();
+      checkReveal();
     };
     window.addEventListener('lukami-shown', onLoaderCreditShown, { once: true });
     if (document.documentElement.dataset.lukamiShown === '1') onLoaderCreditShown();
@@ -345,7 +292,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
       if (revealTimer) window.clearTimeout(revealTimer);
       window.clearTimeout(failsafe);
     };
-  }, [preloadIntro, openMenuMotion]);
+  }, [openMenuMotion]);
   return {
     motionOpen, motionSwap, wallpaperVisible, wallpaperExiting,
     stageReady, stageReadyRef, setStageGate,

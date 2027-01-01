@@ -1,3 +1,4 @@
+import './app/bootLoad'; // loader asset counting starts at module init
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { BUILD_ID } from './game/build';
