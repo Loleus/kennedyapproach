@@ -2791,3 +2791,24 @@ fld (228,140) vs strip glyph centre (228,144) — frame 4 px north
 of centre plus the same sideways overhang (river side).
 No behaviour change beyond the revert.  check_cursorvert now
 asserts hook-on-fld for all gates; check_cursor green.
+
+## Zasady: WSH + restricted zone + corridors described (2026-12-28)
+
+User: WSH airport undescribed in ZASADY, "strefa zakazana" too
+enigmatic, 3 corridors at DCA unexplained (beside corridor? too
+low/high?).  Decoded from data: DCA FIELD11_LABEL=WSH (gate 11,
+vertical strip cells x224-232/y136-152, fld (228,140), hd0);
+gate 10 National (84,100) hd270.  DCA edge fixes CHI/STL/NY/LA/
+PAR/FTW/BER/ATL/MIA; routes funnel: west fixes + NY/PAR/BER to
+National; ATL/MIA north along x=228 WSH corridor.  Restricted
+zone geography: building-glyph cluster east of WSH strip across
+the river bend, codes rows14-16 cols28-31 (x224-256, y112-136).
+W object loops $3CB7/$3D09 end in SV$1C++ crash on box contact
+with special object records (templates at $95A0); exact altitude
+predicate undecoded — manual states prohibition at any height
+("shot down").  Port does NOT enforce restricted zone/storms/
+mountains yet (checkConflicts = aircraft pairs only).  Zasady
+gained STREFA ZAKAZANA + KORYTARZE paragraphs (corridors are
+preferred routes, not mandatory lanes; constraints are exit
+fix@4000, separation, terrain, restricted zone, fuel) and a full
+LOTNISKA paragraph.  Text only, no mechanics change.
