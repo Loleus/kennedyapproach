@@ -2642,3 +2642,24 @@ No oscillator is created per sound event any more — each voice
 is created once and retriggered.  `check_fx.ts` (mock
 AudioContext) asserts reuse for all three voices.  TSC 0,
 build OK, suite green.
+
+## Port FX fix 2 (2026-12-28): tracked envelope levels, absolute-zero tail
+
+User report after the persistent-voice change: worse — something
+squeals after pressing and stays; beeps choppier than before.
+Cause: the retrigger path read `AudioParam.value` back, which
+does not reflect scheduled ramps (intrinsic value stayed 0), so
+every retrigger dipped the gain to 0 before re-attacking
+(choppy AM at step rate), and the exponential decay tail parked
+at 0.001 forever — a faint always-on tone on every persistent
+voice (squeal).  Fix: one unified `voiceBlip` for all three
+pip voices (fire/newplane/event+conflict) that (1) tracks the
+envelope level in JS (attack lerp / hold / exponential decay
+evaluated at retrigger time) and attacks from the CURRENT level
+like the SID envelope generator, and (2) ends every envelope
+with a ramp to absolute 0.  Frequencies, waveforms, levels and
+envelope shapes unchanged; still exactly one oscillator per
+voice, created once.  `check_fx.ts` (mock AudioContext, clock
+advanced between pips) asserts continuation from the tracked
+mid-decay level and the absolute-zero ending.  TSC 0, build OK,
+suite green.

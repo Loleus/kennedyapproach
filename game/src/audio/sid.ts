@@ -422,18 +422,33 @@ class SidVoice {
     this.ensure();
     return !!this.ctx && !!this.master;
   }
-  // Persistent blip voices keyed by (freq,type): the SID has ONE
-  // V1 voice for newplane ($33BC) and ONE for event/conflict
-  // ($448A/$394D share registers), so retrigger those voices
-  // instead of spawning one-shot oscillators that phase-cancel
-  // when calls arrive close together (burst spawns, repeated
-  // conflicts).  Envelopes unchanged.
-  private blipVoices = new Map<string, { osc: OscillatorNode; gain: GainNode }>();
-  private blipTone(freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
+  // Persistent blip voices: the SID has one V1 voice per
+  // snippet (newplane $33BC, event/conflict $448A/$394D share
+  // registers, fire $849A), retriggered in place — never a fresh
+  // oscillator per call (overlapping one-shots phase-cancelled
+  // into knocks).  The envelope level is tracked in JS: AudioParam
+  // .value does not reflect scheduled ramps, so reading it back
+  // dipped the gain to 0 on every retrigger (choppy beeps) and
+  // the 0.001 decay tail left a faint always-on tone (squeal).
+  // Retriggering now attacks from the tracked current level and
+  // every envelope ends at absolute 0.
+  private blipVoices = new Map<string, {
+    osc: OscillatorNode; gain: GainNode;
+    t0: number; from: number; level: number; hold: number; decay: number;
+  }>();
+  private voiceBlip(key: string, freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
     if (!this.blipGuards() || !this.ctx || !this.master) return;
-    const key = `${freqHz}|${type}`;
+    const t = this.ctx.currentTime;
     let v = this.blipVoices.get(key);
-    if (!v) {
+    let cur = 0;
+    if (v) {
+      // tracked envelope value at t: attack lerp, hold, exp decay
+      const dt = t - v.t0;
+      if (dt < 0.002) cur = v.from + (v.level - v.from) * Math.max(0, dt / 0.002);
+      else if (dt <= v.hold) cur = v.level;
+      else if (dt < v.hold + v.decay) cur = v.level * Math.pow(0.001 / v.level, (dt - v.hold) / v.decay);
+      else cur = 0;
+    } else {
       const osc = this.ctx.createOscillator();
       osc.type = type;
       osc.frequency.value = freqHz;
@@ -441,44 +456,25 @@ class SidVoice {
       gain.gain.value = 0;
       osc.connect(gain); gain.connect(this.master);
       osc.start();
-      v = { osc, gain };
+      v = { osc, gain, t0: t, from: 0, level, hold, decay };
       this.blipVoices.set(key, v);
     }
-    const t = this.ctx.currentTime;
     const g = v.gain.gain;
     g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
+    g.setValueAtTime(cur, t);
     g.linearRampToValueAtTime(level, t + 0.002);
-    g.setValueAtTime(level, t + hold);
+    if (hold > 0.002) g.setValueAtTime(level, t + hold);
     g.exponentialRampToValueAtTime(0.001, t + hold + decay);
+    g.linearRampToValueAtTime(0, t + hold + decay + 0.004);
+    v.t0 = t; v.from = cur; v.level = level; v.hold = hold; v.decay = decay;
   }
-  // Persistent V1 fire voice (T $849A): the SID voice is
-  // RETRIGGERED per stick step, not re-created.  One-shot
-  // oscillators at the same pitch phase-cancelled into knocks
-  // during fast drags and sounded cut off by the mouse motion
-  // (user report).  Envelope A0 D1 S0: ~2 ms attack to level,
-  // ~24 ms decay to silence — while steps keep arriving the
-  // tone sustains and decays shortly after the last step.
-  private fireOsc: OscillatorNode | null = null;
-  private fireGain: GainNode | null = null;
+  private blipTone(freqHz: number, type: OscillatorType, level: number, hold: number, decay: number): void {
+    this.voiceBlip(`${freqHz}|${type}`, freqHz, type, level, hold, decay);
+  }
+  // Fire pip (T $849A): the stick-step tick — same persistent
+  // voice, A0 D1 S0 envelope (~2 ms attack, ~24 ms decay).
   private fireVoice(): void {
-    if (!this.blipGuards() || !this.ctx || !this.master) return;
-    if (!this.fireOsc || !this.fireGain) {
-      this.fireOsc = this.ctx.createOscillator();
-      this.fireOsc.type = 'square';
-      this.fireOsc.frequency.value = 887;
-      this.fireGain = this.ctx.createGain();
-      this.fireGain.gain.value = 0;
-      this.fireOsc.connect(this.fireGain);
-      this.fireGain.connect(this.master);
-      this.fireOsc.start();
-    }
-    const t = this.ctx.currentTime;
-    const g = this.fireGain.gain;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(0.12, t + 0.002);
-    g.exponentialRampToValueAtTime(0.001, t + 0.002 + 0.022);
+    this.voiceBlip('fire', 887, 'square', 0.12, 0.002, 0.022);
   }
   blip(kind: 'newplane' | 'event' | 'fire'): void {
     if (kind === 'newplane') {
