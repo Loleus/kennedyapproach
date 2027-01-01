@@ -10,11 +10,11 @@
  *   pwa         multi-file build, FULLY precached by a service worker
  *               (installed = playable forever with zero network), silent
  *               updates applied only in the menu
- *   poki        single HTML file + Poki SDK v2
- *   crazygames  single HTML file + CrazyGames SDK v3
- *   yandex      single HTML file + Yandex Games SDK v2 (/sdk.js)
- *   gryfek      single HTML file, no SDK (no public SDK for developers)
- *   itch        single HTML file, no SDK (itch.io HTML5 embed)
+ *   poki        multi-file build (separate HTML/JS/CSS) + Poki SDK v2
+ *   crazygames  multi-file build + CrazyGames SDK v3
+ *   yandex      multi-file build + Yandex Games SDK v2 (/sdk.js)
+ *   gryfek      multi-file build, no SDK (no public SDK for developers)
+ *   itch        multi-file build, no SDK (itch.io HTML5 embed)
  *
  * Output: builds/<target>/ and builds/<target>.zip (ready to upload).
  * The plain developer build stays `npm run build` (-> dist/ + generated sw.js).
@@ -25,7 +25,6 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 import { ZipArchive } from 'archiver'
 import { generateSw } from './gen-sw.mjs'
 
@@ -103,14 +102,14 @@ function zip(srcDir, zipPath) {
   })
 }
 
-async function runVite(name, outDir, singlefile) {
+async function runVite(name, outDir) {
   await build({
     configFile: false,
     root: ROOT,
     mode: name, // import.meta.env.MODE -> picks the platform SDK adapter
     base: './',
     logLevel: 'warn',
-    plugins: [...(singlefile ? [viteSingleFile()] : [])],
+    plugins: [],
     build: {
       outDir,
       emptyOutDir: true,
@@ -118,7 +117,7 @@ async function runVite(name, outDir, singlefile) {
       assetsDir: 'assets',
       sourcemap: false,
       chunkSizeWarningLimit: 550,
-      assetsInlineLimit: singlefile ? undefined : 0,
+      assetsInlineLimit: 0,
     },
   })
 }
@@ -131,15 +130,17 @@ async function finishPlatform(name, dir, cfg) {
     html = html.replace('</head>', `  <script src="${cfg.sdk}"></script>\n  </head>`)
     log(`  + SDK script: ${cfg.sdk}`)
   }
-  // platform portals host their own build: no service worker, no manifest install
+  // platform portals host their own multi-file build: no service worker
   await fsp.rm(path.join(dir, 'sw.js'), { force: true })
   await fsp.writeFile(indexPath, html)
 
-  // the game files (gfx, fonts, icons) ship alongside the single HTML file
+  // separate HTML/JS/CSS files ship in the zip together; warn only about
+  // references whose files are NOT present in the build output
   const localRefs = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)]
     .map((m) => m[1])
     .filter((u) => !/^(https?:|data:|#|\/sdk\.js$)/.test(u))
-  if (localRefs.length) warn(`local file references remain: ${localRefs.join(', ')}`)
+  const missing = localRefs.filter((u) => !fs.existsSync(path.join(dir, u.replace(/^\.\//, ''))))
+  if (missing.length) warn(`missing local file references: ${missing.join(', ')}`)
 
   const external = await scanExternalUrls(dir)
   for (const [url, files] of external) {
@@ -172,7 +173,7 @@ async function buildTarget(name) {
   const started = Date.now()
 
   log(`\n▶ ${cfg.title} [${name}]`)
-  await runVite(name, dir, cfg.type === 'platform')
+  await runVite(name, dir)
 
   if (cfg.type === 'pwa') await finishPWA(dir)
   else await finishPlatform(name, dir, cfg)
