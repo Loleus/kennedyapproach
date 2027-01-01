@@ -2337,3 +2337,41 @@ next-after-selected on re-click (check_stackpick: 1,2,3,4,1).
 Selected aircraft is drawn LAST (tops the stack); unselected
 records keep pool order. Spawn points, generator, dwell and the
 gate-busy rule unchanged.
+
+## Dormant departures + touchdown vanish + release-only speech (2026-12-28, user report)
+
+User (verified in original): the airport is ALWAYS EMPTY — no
+aircraft stand/wait on it; landed aircraft show ALT 0 (not '*'),
+vanish mid-strip at ALT; pressing the empty airport selects the
+first-from-left waiting departure (column on the purple bar, '*'
+at ALT) and heading+altitude are set with NO messages until the
+button is released — during the hold only fx parameter sounds,
+never synthesis per 45°/1000 ft step. Decoded in W/K:
+
+- K $902F blitter ($9071): record byte10 tested for ZERO — only
+  b10==0 records are stamped (icon+trail+detail). GRD departures
+  are created dormant b10=$80: never stamped, airport empty.
+  Serve $333E: bit7 = dormant (skips movement; $348D sched only).
+  Port: `parked` flag mirrors bit7; icon stamp/pick skip parked;
+  takeoff transmit (readback/endFire/keyboard alt order) clears it.
+- Touchdown CP path ($3749->$$464E): credit at touchdown, then
+  $464E sets b10=$FF, blits (icon gone NOW), deselects (SV$10=$FF).
+  EL path sets b10=$85 (invisible stepping until dwell $72 expires
+  -> $464E). Port: DONE at touchdown + creditLanding immediately +
+  deselect. No visible rollout (the port's ROLLOUT-to-strip-end was
+  invented). ALT: '*' ($AA) is the dormant parked record only
+  (painted once, dormant); $434C repaints the digit while rolling;
+  airborne alt 0 = '0'. Landed therefore show ALT 0, then vanish.
+- Selection: cursor scan $2B89 skips b10!=0 records on the map;
+  the player selects a dormant departure at its empty field point
+  (first parked in slot order = leftmost bar column, user-verified).
+  Port: pickParkedAt() field-strip test, first-by-slot, re-click
+  cycles (mouse adaptation of the joystick gate test).
+- Speech: W $2B01 does tick phrase 8 per adjust iteration, but the
+  user-verified perceived behaviour is fx-only until release:
+  port now emits NO radio during deflection (mouse drag: pips per
+  45°/500 ft step in integrateStick; keyboard: pip per step);
+  readback speaks on FIRE release / key release. A HOLD entered at
+  the deflection crossing defers its readback to release too
+  (holdSpeechPending). Pips reuse the confirmed 'fire' blip timbre;
+  no sound laws changed.

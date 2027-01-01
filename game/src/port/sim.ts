@@ -146,6 +146,7 @@ export interface Aircraft {
   takeoffCleared: boolean;   // departure roll starts only after a TRANSMITTED climb order (stick release / keys), never from live drag-aim alone
   stage: number;             // W $333E b10 countdown: burst 0; timed arrival 5..1 (letter, no icon), 0 = active
   stageT: number;            // clock-s accumulated toward the next b10 decrement (every 15)
+  parked: boolean;           // W b10 bit7 ($80): dormant GRD record — $902F stamps only b10==0, so no icon until the takeoff transmit clears it
   sched: number;             // W b12 (SV$78): schedule countdown, 160 at creation; at 0 delay accrues per visit ($348D)
   schedT: number;            // clock-s toward the next sched visit (2; 4 when byte11>=2)
   lastStepClock?: number;    // clockSec of last movement step (optional for test fixtures)
@@ -291,6 +292,7 @@ function iconVisible(a: Aircraft): boolean {
   // already show, but $902D never stamps an icon for it until
   // activation (b10==0) — invisible to pick/cycle too.
   if (a.stage > 0) return false;
+  if (a.parked) return false; // b10=$80 dormant: positionally at the gate point, never stamped/picked as an icon
   const top = a.y - trimOfAlt(a.alt) - 5;
   return top < 200 && top + 7 > 0 && a.x < 320 && a.x + 24 > 0;
 }
@@ -447,6 +449,7 @@ export class KennedyRadar {
   holdArmed = false; // SVAR$1E latched for this FIRE hold
   holdDir = 0;     // SVAR$1E: +1 right, -1 left
   holdSent = false; // hold already transmitted for this entry (no ack on release)
+  holdSpeechPending = false; // HOLD entered at the crossing; its pilot readback waits for FIRE release (user-verified)
   // free selection cursor (original joystick sprite 0, T.PRG $83DB):
   // frame top-left in screen px.  The joystick cursor is on screen
   // ALL the time (it rests wherever the player left it, visible
@@ -902,6 +905,7 @@ export class KennedyRadar {
       // no auto-corridor, no auto-hold.  The demo film's autopilot
       // steered by heading orders; that stand-in is deleted.
       mode: 'MANUAL', route, wp: 1, routeDir: 1, holding: false, routeBeforeHold: null, landing: false, rollT: 0, takeoffCleared: false,
+      parked: !destIsAirport, // GRD records are created dormant (b10=$80)
       stage: timed && destIsAirport ? 5 : 0, stageT: 0, sched: 160, schedT: 0,
       lastStepClock: this.clockSec, // movement step due 2 clock-s later
     });
@@ -951,6 +955,7 @@ export class KennedyRadar {
   // alt code, 38 "at"), tail [44,255,130,19,255,254].
   readback(a: Aircraft): void {
     this.keyDirty = false; // any transmit consumes the pending order
+    if (a.state === 'TAKEOFF' && (a.cmdAlt ?? 0) > 0) a.parked = false; // transmit clears b10 bit7: the roll becomes visible
     const codes: number[] = [128, 129, ...this.csCodes(a)];
     if (a.holding) {
       codes.push(23, a.holdSign > 0 ? 31 : 30, 24); // SV$1E>0 (left) -> 30
@@ -1178,6 +1183,7 @@ export class KennedyRadar {
       let steps = this.stickSteps;
       while (steps < 4 && effDx > steps * 8 + 6) steps++;
       while (steps > -4 && effDx < steps * 8 - 6) steps--;
+      if (steps !== this.stickSteps) this.onBlip?.('fire'); // fx pip per 45° step (no speech mid-drag)
       this.stickSteps = steps;
       if (steps !== 0) {
         sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
@@ -1196,6 +1202,7 @@ export class KennedyRadar {
       let altSteps = this.stickAltSteps;
       while (altSteps < 19 && upPx > altSteps * 8 + 6) altSteps++;
       while (altSteps > -19 && upPx < altSteps * 8 - 6) altSteps--;
+      if (altSteps !== this.stickAltSteps) this.onBlip?.('fire'); // fx pip per 500 ft step
       this.stickAltSteps = altSteps;
       const dAltSt = altSteps * 500;
       if (dAltSt !== 0) sa.landing = false;
@@ -1224,14 +1231,9 @@ export class KennedyRadar {
     // timetable generator: one flight every GEN_TICK_S clock seconds
     if (this.clockSec >= this.nextGenClock && this.aircraft.length < MAX_AIRCRAFT && this.spawn(true)) this.nextGenClock += this.genTickS;
     this.integrateStick();
-    // W $2B01 adjust loop paced by the SERVE ROUND: phrase 8 per
-    // iteration while deflected (blocking speak in the original).
-    // Emitted at stepTick cadence so a drag gets sparse ticks and
-    // the speech queue drains between them — the update()-rate
-    // ticks of correction 14 looped a fragment endlessly and
-    // backlogged the confirmation (user report: "zapętla/zawiecha").
-    if (this.fireBaseHd !== null && !this.holdArmed &&
-        (Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6)) this.stickTick();
+    // No speech while the stick is deflected (user-verified
+    // original behaviour): only fx pips on parameter-step changes
+    // (integrateStick); the pilot readback speaks on release.
     for (const a of this.aircraft) {
       // W $333E serve gate (b10 countdown): timed arrivals are
       // created with b10=5 and lose one step per gate pass —
@@ -1368,11 +1370,18 @@ export class KennedyRadar {
           const alongC = ((a.x + 12) - fld.x) * Math.sin(rr) + (a.y - fld.y) * (-Math.cos(rr));
           const latC = ((a.x + 12) - fld.x) * Math.cos(rr) + (a.y - fld.y) * Math.sin(rr);
           if (Math.abs(alongC) <= fld.half && Math.abs(latC) <= 4) {
-            // touchdown: roll out down the strip, then taxi clear
-            // (completion CP/EL credited at taxi-off, creditLanding).
-            a.state = 'ROLLOUT'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false;
+            // Touchdown (W $36E8 verdict): CP/EL credited NOW
+            // ($3749/$3781) and the record vanishes at the
+            // touchdown point ($464E sets b10=$FF, blits, deselects)
+            // — landed aircraft disappear mid-strip with ALT 0
+            // (user-verified original); there is no visible rollout.
+            a.state = 'DONE'; a.rollT = 0; a.alt = 0; a.stepT = 0; a.landing = false;
             a.landGate = fg;
             touchedDown = true;
+            this.creditLanding(a);
+            if (this.selectedId === a.id) { // $464E: SV$10=$FF
+              this.selectedId = null; this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.holdSpeechPending = false;
+            }
             this.onEvent?.('land');
             break;
           }
@@ -1381,19 +1390,14 @@ export class KennedyRadar {
       if (touchedDown) {
         // converted to a ground record this tick (W $3749/$3781): no movement
       } else if (a.state === 'ROLLOUT' || a.state === 'TAXI' || a.state === 'TAXI_OUT' || a.state === 'TAKEOFF') {
-        // ground movement: after touchdown a decelerating rollout
-        // down the runway axis, a right turn off and a short taxi
-        // clear (completion counts at taxi-off); departures spawn
-        // at the threshold and accelerate along the axis, rotating
-        // into the climb (alt 125 ft, the original departure
-        // spawn record)
-        // parked departures sit at the threshold stacked, exactly
-        // like the original ground records; the roll starts only
-        // once a climb order has been TRANSMITTED (stick release,
-        // keyboard/wheel order) — the live cmdAlt while merely
-        // aiming the arrow during a drag must not start the roll
+        // Ground movement: landed aircraft vanish AT touchdown
+        // ($464E: b10=$FF + blit + deselect — no visible rollout);
+        // departures roll only once the takeoff transmit clears
+        // the dormant b10 bit7.  While merely aiming the arrow
+        // during a drag the live cmdAlt must not start the roll
         // (user report: departures rolling away immediately).
-        const parked = a.state === 'TAKEOFF' && !(a.takeoffCleared && (a.cmdAlt ?? 0) > 0);
+        if (a.state === 'TAKEOFF' && a.takeoffCleared && (a.cmdAlt ?? 0) > 0) a.parked = false; // clearance clears b10 bit7
+        const parked = a.state === 'TAKEOFF' && a.parked;
         if (!parked) {
           // Literal engine step on the ground too: every 2 ticks the
           // record steps 1 b-unit along U8[b3], exactly like airborne
@@ -1764,9 +1768,12 @@ export class KennedyRadar {
       // tested word in the live serve is never the bare 0, or
       // $8B40 passes at 0 for active records. Open mechanism,
       // empirical law recorded in FINDINGS.)
-      const onGround = a.state === 'TAKEOFF' || a.state === 'ROLLOUT' ||
-        a.state === 'TAXI' || a.state === 'TAXI_OUT';
-      codes[120 + cx] = onGround ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
+      // '*' ($AA) marks the DORMANT parked record only (painted
+      // once while b10=$80; $434C repaints the digit once it
+      // rolls).  Airborne/rolling alt 0 shows '0' — a landed
+      // aircraft therefore shows ALT 0, never '*' (user-verified).
+      const parkedAlt = a.state === 'TAKEOFF' && a.parked;
+      codes[120 + cx] = parkedAlt ? 0xAA : 0xB0 + ((((a.alt / 62.5) | 0) + 1) >> 4);
       // W $460B column color (SV$5A): $0F light grey while the
       // b10 countdown runs (the letter-first window), else 0.
       const bcol = a.stage > 0 ? 15 : 0;
@@ -1820,6 +1827,7 @@ export class KennedyRadar {
     for (let ai = 0; ai < drawOrder.length; ai++) {
       const a = drawOrder[ai];
       if (a.stage > 0) continue; // b10!=0: $902D skips the stamp until activation
+      if (a.parked) continue; // b10=$80 dormant GRD: $902F never stamps it — the airport stays empty (user-verified original)
       const grp = TYPE_GRP[a.type] ?? 1;
       // heading bucket (original byte3): compass hd -> b3, (b3-4)*45deg math angle
       const b3 = (((Math.round((270 - a.hd) / 45)) % 8) + 8) % 8;
@@ -2034,6 +2042,7 @@ export class KennedyRadar {
     const a = this.selected(); if (!a) return;
     a.mode = 'MANUAL'; a.landing = false; a.holding = false; // heading order: leave the corridor / the circle
     a.cmdHd = (((a.cmdHd ?? a.hd) + deltaDeg) % 360 + 360) % 360;
+    this.onBlip?.('fire');
     this.keyDirty = true;
   }
   setHeadingSelected(deg: number): void {
@@ -2054,14 +2063,17 @@ export class KennedyRadar {
     this.record('alt', [deltaFt]);
     const a = this.selected(); if (!a) return;
     a.cmdAlt = snap500(snap500(a.cmdAlt ?? a.alt) + deltaFt);
+    this.onBlip?.('fire');
     this.keyDirty = true;
     a.takeoffCleared = a.cmdAlt > 0;
+    if (a.cmdAlt > 0) a.parked = false;
   }
   setAltitudeSelected(ft: number): void {
     this.record('setAlt', [ft]);
     const a = this.selected(); if (!a) return;
     a.cmdAlt = snap500(ft);
     a.takeoffCleared = a.cmdAlt > 0;
+    if (a.cmdAlt > 0) a.parked = false;
     this.keyDirty = true;
   }
   // W $2B01 adjust loop: while the stick is deflected the serve
@@ -2078,10 +2090,11 @@ export class KennedyRadar {
     // never backlog into a looping fragment again).
     if (this.animT - this.lastTickT < 1.0) return;
     this.lastTickT = this.animT;
-    this.emitRadio([8, 254], 8); // stick paths push 8
+    this.onBlip?.('fire'); // fx tick only — no phrase speech during deflection
   }
   keyReleaseTransmit(): void {
     this.record('keyRel', []);
+    if (this.holdSpeechPending) { this.holdSpeechPending = false; const a = this.selected(); if (a) this.readback(a); return; }
     if (!this.keyDirty) return;
     this.keyDirty = false;
     const a = this.selected();
@@ -2116,7 +2129,7 @@ export class KennedyRadar {
     this.fireBaseAlt = snap500(a.cmdAlt ?? a.alt);
     this.fireVisBaseAlt = a.alt; // arrow starts floating at the ACTUAL altitude
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.holdSpeechPending = false; this.stickSteps = 0; this.stickAltSteps = 0;
   }
   fireDrag(dxPx: number, dyPx: number): void {
     this.record('fireDrag', [dxPx, dyPx]);
@@ -2146,15 +2159,17 @@ export class KennedyRadar {
     const deflected = Math.abs(this.stickDx) > 6 || Math.abs(this.stickDy) > 6;
     this.fireBaseHd = null; this.fireBaseAlt = null; this.fireVisBaseAlt = null;
     this.stickDx = 0; this.stickDy = 0; this.landLatch = false; this.stickAxis = null;
-    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.stickSteps = 0; this.stickAltSteps = 0;
+    const holdSpoke = this.holdSpeechPending;
+    this.stickHAcc = 0; this.holdArmed = false; this.holdDir = 0; this.holdSent = false; this.holdSpeechPending = false; this.stickSteps = 0; this.stickAltSteps = 0;
     if (a && a.state !== 'ROLLOUT' && a.state !== 'TAXI') {
       // A hold armed by accumulated deflection was already
       // transmitted at the threshold crossing (transmitStickHold);
       // release must not speak an additional heading/altitude ack.
       // transmitting on release clears a parked departure to roll;
       // the live cmdAlt during the drag is only the pending order
-      if (a.state === 'TAKEOFF' && (a.cmdAlt ?? 0) > 0) a.takeoffCleared = true;
-      if (!wasSent) this.ack(a, deflected);
+      if (a.state === 'TAKEOFF' && (a.cmdAlt ?? 0) > 0) { a.takeoffCleared = true; a.parked = false; }
+      if (holdSpoke) this.readback(a); // deferred HOLD readback — spoken on release
+      else if (!wasSent) this.ack(a, deflected);
     }
   }
 
@@ -2171,7 +2186,7 @@ export class KennedyRadar {
     this.enterHold(a);
     a.landing = false; a.cmdHd = null; a.cmdAlt = null;
     if (a.destIsAirport) a.state = 'INBOUND';
-    this.readback(a);
+    this.holdSpeechPending = true; // entered now, spoken on release only (no mid-drag synthesis)
     this.holdSent = true;
     return true;
   }
@@ -2310,5 +2325,26 @@ export class KennedyRadar {
     if (tied.length === 1) return tied[0];
     const si = tied.findIndex(a => a.id === this.selectedId);
     return si >= 0 ? tied[(si + 1) % tied.length] : tied[0];
+  }
+  // Dormant departures have no icon to click (b10=$80) — the
+  // player puts the cursor over the EMPTY field instead: first
+  // parked record at that field in pool-slot order (leftmost bar
+  // column; user-verified original behaviour), re-click cycles
+  // the stack at that field.
+  pickParkedAt(x: number, y: number): Aircraft | null {
+    for (const fg of [10, 11]) {
+      const fld = this.fieldInfo(fg);
+      if (!fld) continue;
+      const rr = fld.hd * Math.PI / 180;
+      const alongC = (x - fld.x) * Math.sin(rr) + (y - fld.y) * (-Math.cos(rr));
+      const latC = (x - fld.x) * Math.cos(rr) + (y - fld.y) * Math.sin(rr);
+      if (Math.abs(alongC) > fld.half + 2 || Math.abs(latC) > 5) continue;
+      const cands = this.aircraft.filter(a => a.parked && a.gateTbl === fg && a.state === 'TAKEOFF')
+        .sort((p, q) => p.slot - q.slot);
+      if (!cands.length) continue;
+      const si = cands.findIndex(a => a.id === this.selectedId);
+      return si >= 0 ? cands[(si + 1) % cands.length] : cands[0];
+    }
+    return null;
   }
 }

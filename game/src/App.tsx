@@ -608,8 +608,8 @@ export default function App() {
         case 'KeyH': if (!e.repeat) r.holdSelected(); break;
         case 'Backspace': if (!e.repeat) r.exitSelected(); break;
       }
-      // held deflection ticks phrase 8 (W $2B01 adjust loop)
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) r.stickTick();
+      // no speech while deflected: fx pips on step changes only;
+      // the readback speaks on key release (onKeyUp).
       pollHud();
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -737,7 +737,7 @@ export default function App() {
     if (!r) return;
     if (r.demo) { exitDemo(); return; }
     const { x, y } = canvasPos(e);
-    const pick = r.pickNearest(x, y);
+    const pick = r.pickNearest(x, y) ?? r.pickParkedAt(x, y);
     if (!pick) { r.select(null); r.setCursorFree(x, y); pollHud(); return; }
     r.select(pick);
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
