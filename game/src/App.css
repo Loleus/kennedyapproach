@@ -80,9 +80,16 @@ body { margin: 0; }
 .app.ka-inmenu { background: #7b7b7b; }
 .menuBoardViewport.ka-boardoff{display:none}
 .app.ka-inmenu .ka-screenwrap { display: none; }
-/* TITLE underlay (loco menuTransitionUnderlay): the intro's first
-   frame is already rendered beneath the exiting menu card */
-.app.ka-underlay .ka-screenwrap { display: block; }
+/* TITLE player (loco C64IntroPlayer): its OWN black shell + single
+   canvas, mounted for the title phase and for the underlay moments
+   around it (menu exit into TITLE, menu entry back out). The game
+   canvas stack stays hidden throughout (ka-inmenu display:none in
+   menu phase; the opaque shell covers it in title phase), and the
+   surround is always black — never the grey menu stage bg */
+.ka-intro-shell { position: absolute; inset: 0; z-index: 5; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ka-intro-frame { position: relative; width: var(--screen-w); }
+.ka-intro-canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; image-rendering: pixelated; background: #000; }
+.ka-intro-fallback { position: absolute; inset: 0; pointer-events: none; }
 .menuBoardViewport.menuBoardInactive .menuBoardSurface{visibility:hidden}
 /* Locomotion (locomotionpwa build 50i240) menu motion, copied 1:1:
    the MenuBoard wallpaper pattern parks off-left; START (closeWallpaper)

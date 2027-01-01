@@ -329,6 +329,9 @@ export default function App() {
   const phaseRef = useRef<Phase>('menu');
   phaseRef.current = phase;
   const introImgsRef = useRef<HTMLImageElement[]>([]);
+  const introCanvasRef = useRef<HTMLCanvasElement>(null);
+  const introImgDataRef = useRef<ImageData | null>(null);
+  const introStepRef = useRef(0);
   const introPromiseRef = useRef<Promise<HTMLImageElement[]> | null>(null);
   const introStartRef = useRef(0);
   // Locomotion menu motion (build 50i240), copied: the card parks
@@ -357,6 +360,7 @@ export default function App() {
   const [boardHidden, setBoardHidden] = useState(false);
   const boardTimer = useRef<number | null>(null);
   const [introUnderlay, setIntroUnderlay] = useState(false);
+  const [introStep, setIntroStep] = useState(0);
   const introUnderlayRef = useRef(false);
   const introUnderlayModeRef = useRef<'img' | 'frame'>('img');
   useEffect(() => { introUnderlayRef.current = introUnderlay; }, [introUnderlay]);
@@ -469,21 +473,12 @@ export default function App() {
     }
     return introPromiseRef.current;
   }, []);
-  const presentFirstIntroFrame = (imgs: HTMLImageElement[]) => {
-    const off = offRef.current;
-    const im0 = imgs[0];
-    if (off && im0 && im0.complete && im0.naturalWidth) {
-      const octx = off.getContext('2d');
-      if (octx) { octx.fillStyle = '#000'; octx.fillRect(0, 0, W, H); octx.drawImage(im0, 0, 0, W, H); presentFrame(); }
-    }
-  };
   const startIntro = () => {
     void preloadIntro().then((imgs) => {
       introImgsRef.current = imgs;
-      // already rendered into the underlay before the exit — present
-      // once more and switch phase in the same tick (no foreign frame)
-      presentFirstIntroFrame(imgs);
       introStartRef.current = performance.now();
+      introStepRef.current = 0;
+      setIntroStep(0);
       setIntroUnderlay(false);
       introUnderlayRef.current = false;
       setPhase('title');
@@ -586,6 +581,28 @@ export default function App() {
 
   const titleFrame = useMemo(() => buildTitleFrame(), []);
 
+  // TITLE picture (loco C64IntroPlayer): ONE dedicated canvas, painted
+  // in layout effect when the step/mode/CRT settings change — the
+  // colour card PNG, then the live TITLE_PIC frame. Never the game
+  // canvas stack (no second GL canvas, no game showing around TITLE).
+  useLayoutEffect(() => {
+    if (phase !== 'title' && !introUnderlay) return;
+    const c = introCanvasRef.current;
+    const ctx = c?.getContext('2d');
+    if (!c || !ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    const useImg = phase === 'title' ? introStep < INTRO_SRC.length : introUnderlayModeRef.current === 'img';
+    const im = useImg ? introImgsRef.current[0] : undefined;
+    if (im && im.complete && im.naturalWidth) {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(im, 0, 0, W, H);
+    } else {
+      if (!introImgDataRef.current) introImgDataRef.current = ctx.createImageData(W, H);
+      renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], introImgDataRef.current.data);
+      ctx.putImageData(introImgDataRef.current, 0, 0);
+    }
+  }, [phase, introUnderlay, introStep, titleFrame, settings.crtEnabled, settings.crtPalette, settings.crtAntialiasing, settings.crtColorMode, settings.crtRasterWidth, settings.crtIntensity]);
+
   const pollHud = useCallback(() => {
     const r = radarRef.current;
     const next = r ? { paused: r.paused, demo: r.demo, turbo: r.turbo } : null;
@@ -643,7 +660,7 @@ export default function App() {
   // in CSS px from the actual displayed canvas width
   useEffect(() => {
     const measure = () => {
-      const w = canvasRef.current?.clientWidth || 960;
+      const w = introCanvasRef.current?.clientWidth || canvasRef.current?.clientWidth || 960;
       setFbStyle(crtFallbackBackgrounds({
         rasterWidth: settings.crtRasterWidth,
         intensity: settings.crtIntensity,
@@ -1015,33 +1032,19 @@ export default function App() {
       last = t;
       const r = radarRef.current;
       let paint = false; // present this frame (hidden phases paint nothing)
-      let drewIntro = false;
       const crtSig = () => {
         const st = settingsRef.current;
         return `${st.crtEnabled}|${st.crtPalette}|${st.crtAntialiasing}|${st.crtColorMode}|${st.crtRasterWidth}|${st.crtIntensity}|${canvas.clientWidth}`;
       };
       try {
         if (phaseRef.current === 'title') {
+          // timing only: the intro canvas paints in its layout effect
           const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
           if (step > INTRO_SRC.length) {
-            setPhase('menu'); // last painted intro frame stays under the entering menu
-          } else {
-            // loco C64IntroPlayer: a static picture is painted ONCE per
-            // step change, not on every animation frame
-            const key = `${step < INTRO_SRC.length ? 'img' : 'frame'}|${crtSig()}`;
-            if (key !== staticKey) {
-              staticKey = key;
-              const im = step < INTRO_SRC.length ? introImgsRef.current[step] : undefined;
-              if (im && im.complete && im.naturalWidth) {
-                offCtx.fillStyle = '#000';
-                offCtx.fillRect(0, 0, W, H);
-                offCtx.drawImage(im, 0, 0, W, H);
-                drewIntro = true;
-              } else {
-                renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
-              }
-              paint = true;
-            }
+            setPhase('menu'); // last intro picture stays under the entering menu (underlay shell)
+          } else if (step !== introStepRef.current) {
+            introStepRef.current = step;
+            setIntroStep(step);
           }
         } else if (phaseRef.current === 'radar' && r) {
           if (!r.paused) {
@@ -1076,20 +1079,6 @@ export default function App() {
           }
         } else if (phaseRef.current === 'eval') {
           // frozen last game frame under the sliding curtain: paint nothing
-        } else if (introUnderlayRef.current) {
-          const key = `u-${introUnderlayModeRef.current}|${crtSig()}`;
-          if (key !== staticKey) {
-            staticKey = key;
-            const im = introUnderlayModeRef.current === 'img' ? introImgsRef.current[0] : undefined;
-            if (im && im.complete && im.naturalWidth) {
-              offCtx.fillStyle = '#000'; offCtx.fillRect(0, 0, W, H);
-              offCtx.drawImage(im, 0, 0, W, H);
-              drewIntro = true;
-            } else {
-              renderFrame(titleFrame.mem, titleFrame.color, titleFrame.regs, [], img.data);
-            }
-            paint = true;
-          }
         } else {
           // menu without underlay: the canvas stack is display:none.
           // VIC-rendering + CRT-presenting it every rAF was pure CPU
@@ -1099,7 +1088,7 @@ export default function App() {
         if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
       }
       if (paint) {
-        if (!drewIntro) offCtx.putImageData(img, 0, 0);
+        offCtx.putImageData(img, 0, 0);
         presentFrame();
       }
       if ((phaseRef.current === 'radar' || phaseRef.current === 'title') && !stageReadyRef.current) setStageGate(true);
@@ -1225,6 +1214,21 @@ export default function App() {
         )}
       </div>
       <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onReplayFile} />
+      {(phase === 'title' || introUnderlay) && (
+        <div className="ka-intro-shell" onPointerDown={() => {
+          sid.ensure();
+          if (phase === 'title') setPhase('menu'); // loco intro: any press exits to menu
+          else if (phase === 'menu' && introUnderlayRef.current) skipIntroTransition();
+        }}>
+          <div className="ka-intro-frame">
+            <canvas ref={introCanvasRef} className="ka-intro-canvas" width={320} height={200} aria-hidden="true"
+              style={{ filter: crtFallbackFilter(settings.crtEnabled || settings.crtPalette !== 'current', settings.crtColorMode) }} />
+            {(settings.crtEnabled || settings.crtPalette !== 'current') && fbStyle && (
+              <div className="ka-intro-fallback" style={fbStyle} aria-hidden="true" />
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ---------- ONE native web menu panel (React/DOM) ---------- */}
       {/* ---------- Locomotion-style menu (.wwrap/.wcard) ---------- */}
@@ -1325,8 +1329,6 @@ export default function App() {
                 setBoardHidden(true);
                 setIntroUnderlay(true);
                 introUnderlayRef.current = true;
-                presentFirstIntroFrame(imgs);
-                setStageGate(true);
                 menuTransition(() => startIntro(), { closeWallpaper: true });
               };
               if (introImgsRef.current.length) begin(introImgsRef.current);
