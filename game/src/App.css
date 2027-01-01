@@ -75,7 +75,7 @@ body { margin: 0; }
 }
 .app:fullscreen { background: #000; }
 /* menu phase (locomotion behaviour): game canvas hidden, solid
-   grey backdrop sampled from ka_title_live.png surround (#222) */
+   grey backdrop sampled from the VC64 title shot surround (#222) */
 .app.ka-inmenu { background: #222222; }
 .app.ka-inmenu .ka-screenwrap { display: none; }
 .ka-btnrow .wbtn { flex: 1; min-height: 34px; }

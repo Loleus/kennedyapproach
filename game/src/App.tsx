@@ -47,7 +47,7 @@ type Phase = 'menu' | 'radar' | 'eval' | 'title';
 // TITLE intro (locomotion C64IntroPlayer behaviour): preloaded PNG
 // cards played in sequence on the raster, then the live title
 // frame; any click / Esc / Space returns to the menu.
-const INTRO_SRC = ['/intro/ka_title_live.png', '/intro/game_frame_normal_mcm.png', '/intro/title_v2.png'];
+const INTRO_SRC = ['/intro/title_card_bw.png', '/intro/game_atlanta.png', '/intro/title_v2.png'];
 const INTRO_STEP_MS = 3000;
 type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
