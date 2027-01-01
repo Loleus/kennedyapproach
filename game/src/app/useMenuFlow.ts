@@ -232,7 +232,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
   // 400 ms — then the menu slides in as before. Failsafe: 6 s.
   useEffect(() => {
     let live = true;
-    let introPct = 0, fontPct = 0, logoPct = 0;
+    let targetPct = 0, shownPct = 0, doneUnits = 0, totalUnits = 0, rafId = 0, creepKilled = false;
     let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
     let bootHideTimer = 0;
     const hideBootDom = () => {
@@ -262,11 +262,39 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
         bootHideTimer = window.setTimeout(() => { bootHideTimer = 0; hideBootDom(); }, 700);
       });
     };
-    const applyBootPct = () => {
-      const pct = (introPct + fontPct + logoPct) / 3;
+    // Bar mirrors real loading: every asset (intro image, each font,
+    // logo) bumps the target by its share, and a rAF lerp eases the
+    // displayed width toward it — no freeze, no end jump. Before
+    // React takes over, a CSS creep animation (02-loading.css) shows
+    // life during the bundle download; the first paintBar() kills it
+    // and adopts its current width so the bar never jumps backwards.
+    const paintBar = () => {
       const bar = document.getElementById('loadbar-fill');
-      if (bar) bar.style.width = `${Math.round(pct * 100)}%`;
-      if (pct >= 1 && creditShown && !revealed && live) {
+      if (!bar) return;
+      if (!creepKilled) {
+        creepKilled = true;
+        bar.style.animation = 'none';
+        const track = document.getElementById('loadbar');
+        if (track && track.clientWidth) {
+          const frac = parseFloat(getComputedStyle(bar).width) / track.clientWidth;
+          if (Number.isFinite(frac)) shownPct = Math.max(shownPct, Math.min(1, frac));
+        }
+      }
+      bar.style.width = `${(shownPct * 100).toFixed(1)}%`;
+    };
+    const tick = () => {
+      if (!live || revealed) return;
+      if (shownPct < targetPct) {
+        shownPct += (targetPct - shownPct) * (targetPct >= 1 ? 0.3 : 0.12);
+        if (targetPct - shownPct < 0.001) shownPct = targetPct;
+        paintBar();
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    const applyBootPct = () => {
+      paintBar();
+      if (targetPct >= 1 && creditShown && !revealed && live) {
         const hold = Math.max(0, 400 - (performance.now() - creditShownAt));
         if (hold > 0) {
           if (!revealTimer) revealTimer = window.setTimeout(() => { revealTimer = 0; applyBootPct(); }, hold);
@@ -275,23 +303,27 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
         reveal();
       }
     };
+    const bump = () => {
+      doneUnits++;
+      if (totalUnits > 0) targetPct = doneUnits / totalUnits;
+      applyBootPct();
+    };
     const startPreloads = () => {
-      void preloadIntro().then((imgs) => {
-        introImgsRef.current = imgs;
-        introPct = 1; applyBootPct();
-      }, () => { introPct = 1; applyBootPct(); });
+      totalUnits = INTRO_SRC.length + 3 + 1; // intro images + fonts + logo
+      void preloadIntro().then((imgs) => { introImgsRef.current = imgs; });
+      for (const src of INTRO_SRC) {
+        const im = new Image();
+        im.onload = im.onerror = bump;
+        im.src = src;
+      }
       const fontLoads = [
         document.fonts.load('16px "Chelsea Market"', 'Aa'),
         document.fonts.load('16px "Chelsea Market"', 'ąćęłńóśźż'),
         document.fonts.load('1em "Yarin"', '©2026 LUKAMI'),
       ];
-      let done = 0;
-      for (const p of fontLoads) {
-        const bump = () => { done++; fontPct = done / fontLoads.length; applyBootPct(); };
-        p.then(bump, bump);
-      }
+      for (const p of fontLoads) p.then(bump, bump);
       const logo = new Image();
-      logo.onload = logo.onerror = () => { logoPct = 1; applyBootPct(); };
+      logo.onload = logo.onerror = bump;
       logo.src = `${import.meta.env.BASE_URL}logo-wordmark.png`;
     };
     const onLoaderCreditShown = () => {
@@ -308,6 +340,7 @@ export function useMenuFlow({ phase, setPhase }: { phase: Phase; setPhase: (p: P
     }, 6000);
     return () => {
       live = false;
+      cancelAnimationFrame(rafId);
       window.removeEventListener('lukami-shown', onLoaderCreditShown);
       if (bootHideTimer) window.clearTimeout(bootHideTimer);
       if (revealTimer) window.clearTimeout(revealTimer);

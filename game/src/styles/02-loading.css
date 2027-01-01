@@ -53,6 +53,13 @@
   width: 0%;
   background: var(--sky);
   border-radius: 3px;
+  /* pre-React creep while the bundle downloads; JS kills the
+     animation at first takeover and eases to real progress */
+  animation: loadcreep 8s ease-out forwards;
+}
+@keyframes loadcreep {
+  from { width: 0%; }
+  to { width: 85%; }
 }
 .spinner {
   position: fixed;
