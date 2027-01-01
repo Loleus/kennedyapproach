@@ -293,6 +293,19 @@ export class CrtRenderer {
     this.available = true;
   }
 
+  /** Release GL resources + the context itself (remount/HMR hygiene). */
+  dispose(): void {
+    const gl = this.gl;
+    if (!gl) return;
+    try {
+      gl.deleteProgram(this.prog);
+      gl.deleteTexture(this.tex);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch { /* already gone */ }
+    this.gl = null; this.tex = null; this.prog = null;
+    this.available = false;
+  }
+
   draw(src: HTMLCanvasElement, o: CrtDrawOpts): void {
     const gl = this.gl;
     if (!gl || !this.available) return;

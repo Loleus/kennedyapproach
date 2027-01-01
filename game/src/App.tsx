@@ -37,11 +37,15 @@ import { renderFrame, W, H, type VicRegs } from './port/vic';
 import {
   CrtRenderer, CRT_PRESETS, CRT_COLOR_MODES, CRT_PALETTE_OPTIONS, SID_PROFILE_OPTIONS,
   crtFallbackFilter, crtFallbackBackgrounds,
-  type CrtColorMode, type CrtPalette, type SidProfile,
 } from './port/crt';
 import { sid } from './audio/sid';
 import { platform } from './platform';
-import { translate, chooseLanguage, type Language } from './i18n';
+import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, type Settings } from './app/settings';
+import { savedCareer, saveCareer } from './app/career';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { ToggleRow } from './components/ToggleRow';
+import { MenuBoard } from './menu/MenuBoard';
+import { translate } from './i18n';
 import './App.css';
 
 type Phase = 'menu' | 'radar' | 'eval' | 'title';
@@ -52,53 +56,6 @@ const INTRO_SRC = [`${import.meta.env.BASE_URL}intro/title_v2.png`];
 const INTRO_STEP_MS = 3000;
 type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
-
-interface Settings {
-  muted: boolean; volume: number;
-  uiSounds: boolean; radioSounds: boolean; gameSounds: boolean;
-  // CRT raster shader (Locomotion settings, same names/defaults)
-  crtEnabled: boolean; crtAntialiasing: boolean; crtRasterWidth: number; crtIntensity: number;
-  crtColorMode: CrtColorMode; crtPalette: CrtPalette;
-  sidProfile: SidProfile;
-  language: Language;
-}
-const SETTINGS_KEY = 'kennedy-approach-settings';
-const DEFAULT_SETTINGS: Settings = {
-  muted: false, volume: 1,
-  uiSounds: true, radioSounds: true, gameSounds: true,
-  crtEnabled: true, crtAntialiasing: false, crtRasterWidth: 1.4, crtIntensity: 0.75,
-  crtColorMode: 'color', crtPalette: 'current',
-  sidProfile: '6581-r2',
-  language: 'pl',
-};
-
-function loadSettings(): Settings {
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const j = JSON.parse(raw) as Partial<Settings>;
-    return {
-      muted: typeof j.muted === 'boolean' ? j.muted : DEFAULT_SETTINGS.muted,
-      volume: typeof j.volume === 'number' ? Math.max(0, Math.min(1, j.volume)) : DEFAULT_SETTINGS.volume,
-      uiSounds: typeof j.uiSounds === 'boolean' ? j.uiSounds : DEFAULT_SETTINGS.uiSounds,
-      radioSounds: typeof j.radioSounds === 'boolean' ? j.radioSounds : DEFAULT_SETTINGS.radioSounds,
-      gameSounds: typeof j.gameSounds === 'boolean' ? j.gameSounds : DEFAULT_SETTINGS.gameSounds,
-      crtEnabled: typeof j.crtEnabled === 'boolean' ? j.crtEnabled : DEFAULT_SETTINGS.crtEnabled,
-      crtAntialiasing: typeof j.crtAntialiasing === 'boolean' ? j.crtAntialiasing : DEFAULT_SETTINGS.crtAntialiasing,
-      crtRasterWidth: typeof j.crtRasterWidth === 'number' ? Math.max(0.5, Math.min(2.5, j.crtRasterWidth)) : DEFAULT_SETTINGS.crtRasterWidth,
-      crtIntensity: typeof j.crtIntensity === 'number' ? Math.max(0, Math.min(1, j.crtIntensity)) : DEFAULT_SETTINGS.crtIntensity,
-      crtColorMode: (j.crtColorMode === 'bw' || j.crtColorMode === 'mono' || j.crtColorMode === 'color')
-        ? j.crtColorMode : DEFAULT_SETTINGS.crtColorMode,
-      crtPalette: (j.crtPalette === 'pepto' || j.crtPalette === 'colodore' || j.crtPalette === 'vice' || j.crtPalette === 'current')
-        ? j.crtPalette : DEFAULT_SETTINGS.crtPalette,
-      sidProfile: SID_PROFILE_OPTIONS.some((o) => o.id === j.sidProfile)
-        ? (j.sidProfile as SidProfile) : DEFAULT_SETTINGS.sidProfile,
-      language: j.language === 'en' ? 'en' : 'pl',
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
 
 function randomSeedByte(): number {
   return window.crypto?.getRandomValues(new Uint8Array(1))?.[0] ?? Math.floor(Math.random() * 256);
@@ -129,192 +86,11 @@ function fmtShiftLen(sec: number): string {
   return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m` : `${m}m`;
 }
 
-// Language switcher copied from Locomotion (components/
-// LanguageSwitcher.tsx): circular inline SVG flags, clicked flag
-// toggles via chooseLanguage, active flag rendered grayscale.
-function FlagPL() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style={{ width: '100%', height: '100%', display: 'block' }}>
-      <mask id="pl-c"><circle cx="256" cy="256" r="256" fill="#fff" /></mask>
-      <g mask="url(#pl-c)">
-        <path fill="#eee" d="M0 0h512v256H0z" />
-        <path fill="#d80027" d="M0 256h512v256H0z" />
-      </g>
-    </svg>
-  );
-}
-
-function FlagGB() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" style={{ width: '100%', height: '100%', display: 'block' }}>
-      <mask id="gb-c"><circle cx="256" cy="256" r="256" fill="#fff" /></mask>
-      <g mask="url(#gb-c)">
-        <path fill="#eee" d="m0 0 8 22-8 23v23l32 54-32 54v32l32 48-32 48v32l32 54-32 54v68l22-8 23 8h23l54-32 54 32h32l48-32 48 32h32l54-32 54 32h68l-8-22 8-23v-23l-32-54 32-54v-32l-32-48 32-48v-32l-32-54 32-54V0l-22 8-23-8h-23l-54 32-54-32h-32l-48 32-48-32h-32l-54 32L68 0H0z" />
-        <path fill="#0052b4" d="M336 0v108L444 0Zm176 68L404 176h108zM0 176h108L0 68ZM68 0l108 108V0Zm108 512V404L68 512ZM0 444l108-108H0Zm512-108H404l108 108Zm-68 176L336 404v108z" />
-        <path fill="#d80027" d="M0 0v45l131 131h45L0 0zm208 0v208H0v96h208v208h96V304h208v-96H304V0h-96zm259 0L336 131v45L512 0h-45zM176 336 0 512h45l131-131v-45zm160 0 176 176v-45L381 336h-45z" />
-      </g>
-    </svg>
-  );
-}
-
-const FLAGS = [
-  { language: 'pl' as const, label: 'Polski', Flag: FlagPL },
-  { language: 'en' as const, label: 'English', Flag: FlagGB },
-];
-
-function LanguageSwitcher({ language, onChange }: {
-  language: Language; onChange: (language: Language) => void;
-}) {
-  return (
-    <nav className="languageSwitcher" aria-label={translate(language, 'Wybór języka')}>
-      {FLAGS.map(({ language: target, label, Flag }) => (
-        <button
-          key={target}
-          type="button"
-          className="languageFlag"
-          aria-label={label}
-          aria-pressed={language === target}
-          title={label}
-          style={{ filter: language === target ? 'grayscale(1)' : 'none' }}
-          onClick={() => onChange(chooseLanguage(language, target))}
-        >
-          <Flag />
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-// Locomotion-style settings row: label + On/Off toggle group (.toggle)
-function ToggleRow({ label, value, onChange, language }: {
-  label: string; value: boolean; onChange: (v: boolean) => void; language: Language;
-}) {
-  return (
-    <div className="wrow" style={{ padding: '3px 0' }}>
-      <span className="ka-rowlabel">{label}</span>
-      <div className="toggle">
-        <button type="button" className={`wbtn ${value ? 'on' : ''}`} onClick={() => onChange(true)}>{translate(language, 'WŁ.')}</button>
-        <button type="button" className={`wbtn ${!value ? 'on' : ''}`} onClick={() => onChange(false)}>{translate(language, 'WYŁ.')}</button>
-      </div>
-    </div>
-  );
-}
-
 // Duplicate-rAF-loop guard (module token): if an HMR remount ever
 // leaves a second animation loop alive, both loops feed
 // KennedyRadar.update() and the game clock runs at 2x.  Each loop
 // captures its token and self-terminates when superseded.
 let radarLoopToken: object | null = null;
-
-// ---- career persistence (localStorage): RK + MN survive a reload ----
-const CAREER_KEY = 'ka-career-v1';
-interface SavedCareer { rk: number; mn: number; active: boolean }
-function loadCareer(): SavedCareer {
-  try {
-    const j = JSON.parse(localStorage.getItem(CAREER_KEY) || '');
-    const rk = Math.max(1, Math.min(7, Math.round(j?.rk) || 1));
-    const mn = Math.max(0, Math.floor(j?.mn) || 0);
-    return { rk, mn, active: !!j?.active };
-  } catch { return { rk: 1, mn: 0, active: false }; }
-}
-function saveCareer(rk: number, mn: number, active: boolean) {
-  try { localStorage.setItem(CAREER_KEY, JSON.stringify({ rk, mn, active })); } catch { /* private mode */ }
-}
-let savedCareerCache: SavedCareer | null = null;
-function savedCareer(): SavedCareer {
-  if (!savedCareerCache) savedCareerCache = loadCareer();
-  return savedCareerCache;
-}
-
-
-
-// Locomotion MenuBoard: the selected airport's board is built and rendered
-// ONCE behind the menu card (never stepped — the game has not started
-// until START), fit like the game screen and centered.
-export function MenuBoard({ airportIdx, skill, seedByte, wallpaperVisible, boardVisible, active, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity }: {
-  airportIdx: number; skill: number; seedByte: number; wallpaperVisible: boolean; boardVisible: boolean; active: boolean;
-  crtEnabled: boolean; crtPalette: Settings['crtPalette']; crtAntialiasing: boolean;
-  crtColorMode: Settings['crtColorMode']; crtRasterWidth: number; crtIntensity: number;
-}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const glRef = useRef<HTMLCanvasElement>(null);
-  const crtInst = useRef<CrtRenderer | null>(null);
-  const offBoard = useRef<HTMLCanvasElement | null>(null);
-  const drawRef = useRef<(() => void) | null>(null);
-  const crtOptsRef = useRef({ crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity });
-  crtOptsRef.current = { crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity };
-  // Build the prerender ONCE per airport/skill. The component stays
-  // mounted across menu entries (display:none off-phase) — remounting
-  // per entry re-created the engine and recompiled the CRT shader,
-  // which showed as hangs/black flashes (loco caches its rasters).
-  // Layout effect like loco's MenuBoard: the (re)draw lands before paint.
-  useLayoutEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const gl = glRef.current;
-    if (gl && !crtInst.current) crtInst.current = new CrtRenderer(gl);
-    const r = new KennedyRadar(RADARS[airportIdx], skill, false, seedByte);
-    r.prepareFrame(); // stamp labels/bar once; never stepped
-    const off = document.createElement('canvas'); off.width = W; off.height = H;
-    const octx = off.getContext('2d'); if (!octx) return;
-    const oimg = octx.createImageData(W, H);
-    renderFrame(r.work, r.color, r.regs, r.sprites(), oimg.data);
-    octx.putImageData(oimg, 0, 0);
-    offBoard.current = off;
-    const draw = () => {
-      const vp = canvas.closest('.menuBoardViewport'); if (!vp || vp.clientWidth < 1) return;
-      const o = crtOptsRef.current;
-      const scale = Math.max(1, Math.min(vp.clientWidth / W, vp.clientHeight / H, 6));
-      const nw = Math.round(W * scale), nh = Math.round(H * scale);
-      if (canvas.width !== nw || canvas.height !== nh) { canvas.width = nw; canvas.height = nh; }
-      const ctx = canvas.getContext('2d'); if (!ctx) return;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
-      // same CRT pass as the game stage (loco MenuBoard crt prop)
-      const crt = crtInst.current;
-      const master = o.crtEnabled || o.crtPalette !== 'current';
-      const crtActive = o.crtEnabled && (o.crtIntensity > 0.005 || o.crtColorMode !== 'color');
-      const paletteActive = o.crtPalette !== 'current' && o.crtColorMode === 'color';
-      if (crt && gl && crt.available && master && (crtActive || paletteActive)) {
-        gl.style.display = 'block';
-        crt.draw(off, {
-          enabled: o.crtEnabled || o.crtPalette !== 'current',
-          effectsEnabled: o.crtEnabled,
-          antialiasing: o.crtAntialiasing,
-          colorMode: o.crtColorMode,
-          palette: o.crtPalette,
-          rasterWidth: o.crtRasterWidth,
-          intensity: o.crtIntensity,
-          c64PixelSize: scale,
-        });
-      } else {
-        if (gl) gl.style.display = 'none';
-        canvas.style.filter = crt?.available ? '' : crtFallbackFilter(master, o.crtColorMode);
-      }
-    };
-    drawRef.current = draw;
-    draw();
-    const onResize = () => requestAnimationFrame(() => requestAnimationFrame(() => drawRef.current?.()));
-    window.addEventListener('resize', onResize);
-    document.addEventListener('fullscreenchange', onResize);
-    return () => { window.removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', onResize); };
-  }, [airportIdx, skill, seedByte]);
-  // Redraw (no rebuild) when the menu becomes active or CRT settings
-  // change — but only while the surface is actually shown: at
-  // eval/pause curtain entry the surface is visibility:hidden, and
-  // redrawing it synchronously hitched the slide start
-  useLayoutEffect(() => {
-    if (active && boardVisible) drawRef.current?.();
-  }, [active, boardVisible, crtEnabled, crtPalette, crtAntialiasing, crtColorMode, crtRasterWidth, crtIntensity]);
-  return (
-    <div className={`menuBoardViewport${active ? '' : ' ka-boardoff'}${boardVisible ? '' : ' menuBoardInactive'} menuBoardWallpaper${wallpaperVisible ? ' menuBoardWallpaperVisible' : ''}`}>
-      <div className="menuBoardSurface">
-        <canvas ref={ref} className="menuBoard" aria-hidden="true" />
-        <canvas ref={glRef} className="ka-crt-gl" aria-hidden="true" />
-      </div>
-    </div>
-  );
-}
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
