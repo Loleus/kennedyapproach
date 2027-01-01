@@ -33,15 +33,17 @@ import {
   offerRange, offerSkill, salaryMoOfRk, gsOfRk,
   SKILL_NAMES, AIRPORT_NAMES, type EvalScreenData,
 } from './port/menus';
-import { renderFrame, W, H, type VicRegs } from './port/vic';
+import { W, H, type VicRegs } from './port/vic';
 import {
   CrtRenderer, CRT_PRESETS, CRT_COLOR_MODES, CRT_PALETTE_OPTIONS, SID_PROFILE_OPTIONS,
   crtFallbackFilter, crtFallbackBackgrounds,
 } from './port/crt';
 import { sid } from './audio/sid';
 import { DEFAULT_SETTINGS, loadSettings, SETTINGS_KEY, type Settings } from './app/settings';
-import { useMenuFlow, INTRO_SRC, INTRO_STEP_MS, type Phase, type MenuView } from './app/useMenuFlow';
+import { useMenuFlow, type Phase, type MenuView } from './app/useMenuFlow';
 import { useIntroPaint } from './app/useIntroPaint';
+import { useGameKeys } from './app/useGameKeys';
+import { useStageLoop } from './app/useStageLoop';
 import { savedCareer, saveCareer } from './app/career';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { ToggleRow } from './components/ToggleRow';
@@ -74,12 +76,6 @@ function fmtShiftLen(sec: number): string {
   const m = Math.round(sec / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m` : `${m}m`;
 }
-
-// Duplicate-rAF-loop guard (module token): if an HMR remount ever
-// leaves a second animation loop alive, both loops feed
-// KennedyRadar.update() and the game clock runs at 2x.  Each loop
-// captures its token and self-terminates when superseded.
-let radarLoopToken: object | null = null;
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -468,221 +464,14 @@ export default function App() {
     }
   }, [evalData, enterMenu, saveReplay, startShift, menuTransition]);
 
-  // ---- keyboard shortcuts mirroring the native menu buttons ----
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      sid.ensure();
-      // browser/OS chords pass through untouched (Ctrl+Shift+R hard
-      // reload, Ctrl+D bookmark, ...): the plain-letter shortcuts
-      // below match on e.code, which ignores modifiers, so
-      // Ctrl+Shift+R used to open the replay file picker instead
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'KeyM') { toggleMute(); return; }
-      const ph = phaseRef.current;
-      if (ph === 'title') {
-        if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); exitTitle(); }
-        return;
-      }
-      if (ph === 'menu') {
-        if (introUnderlayRef.current && (e.code === 'Escape' || e.code === 'Space')) { e.preventDefault(); skipIntroTransition(); return; }
-        if (menuView !== 'main') {
-          if (e.code === 'Escape' || e.code === 'Backspace') {
-            e.preventDefault();
-            switchMenuView('main');
-            sid.move();
-          }
-          return;
-        }
-        const { m1, m2 } = offerRange(careerActiveRef.current ? rkRef.current : skillDigit);
-        if (e.code.startsWith('Digit')) {
-          const d = parseInt(e.code.slice(5), 10);
-          if (!careerActiveRef.current && d >= 1 && d <= 5) { setSkillDigit(d); setOfferSel((v) => Math.max(offerRange(d).m1, Math.min(offerRange(d).m2, v))); sid.move(); }
-          return;
-        }
-        switch (e.code) {
-          case 'ArrowUp':
-            e.preventDefault(); setOfferSel((v) => Math.max(m1, v - 1)); sid.move(); break;
-          case 'ArrowDown':
-            e.preventDefault(); setOfferSel((v) => Math.min(m2, v + 1)); sid.move(); break;
-          case 'ArrowLeft': case 'KeyA':
-            e.preventDefault(); setSkillDigit((v) => Math.max(1, Math.min(5, v - 1))); sid.move(); break;
-          case 'ArrowRight': case 'KeyC':
-            e.preventDefault(); setSkillDigit((v) => Math.max(1, Math.min(5, v + 1))); sid.move(); break;
-          case 'Enter': e.preventDefault(); startFromMenu(offerSel); break;
-          case 'KeyD': startShift(0, { demo: true }); break;
-          case 'KeyR': fileRef.current?.click(); break;
-        }
-        return;
-      }
-      if (ph === 'eval') {
-        const max = evalData?.continueCareer ? 4 : 3;
-        if (e.code.startsWith('Digit')) {
-          const d = parseInt(e.code.slice(5), 10);
-          if (d >= 1 && d <= max) { setEvalSel(d); evalActivate(d); }
-          else sid.deny();
-          return;
-        }
-        switch (e.code) {
-          case 'ArrowUp': case 'KeyW':
-            e.preventDefault(); setEvalSel((v) => Math.max(1, v - 1)); sid.move(); break;
-          case 'ArrowDown': case 'KeyS':
-            e.preventDefault(); setEvalSel((v) => Math.min(max, v + 1)); sid.move(); break;
-          case 'Enter': e.preventDefault(); evalActivate(evalSel); break;
-        }
-        return;
-      }
-      // radar phase
-      const r = radarRef.current;
-      if (!r) return;
-      if (r.demo) { exitDemoRef.current(); return; } // any key ends the demo film
-      const JOY = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'Tab', 'Enter', 'Backspace', 'KeyH', 'F1'];
-      if (e.code === 'Escape') { endShiftRef.current(false); return; }
-      if (!JOY.includes(e.code)) return;
-      e.preventDefault();
-      if (e.code === 'F1') { r.paused = !r.paused; pollHud(); return; }
-      if (e.code === 'Tab') { if (!e.repeat) { r.cycleSelection(e.shiftKey ? -1 : 1); r.cursorToSelection(); } pollHud(); return; }
-      if (!r.selected()) r.cycleSelection(1);
-      switch (e.code) {
-        // held sideways key = stick deflection: SVAR$18-equivalent
-        // accumulation; at the threshold the HOLD transmits and the
-        // plain turn of that repeat is skipped (original: the hold
-        // is a consequence of the deflection, not of a button)
-        case 'ArrowLeft': case 'KeyA': if (!r.keyHoldAccum(-1) && !e.repeat) r.turnSelected(-45); break;
-        case 'ArrowRight': case 'KeyD': if (!r.keyHoldAccum(1) && !e.repeat) r.turnSelected(45); break;
-        case 'ArrowUp': case 'KeyW': r.altitudeSelected(500); break;
-        case 'ArrowDown': case 'KeyS': r.altitudeSelected(-500); break;
-        case 'Space': r.turbo = true; break; // turbo hold ONLY: no fire, no synthesis (user report: it talked to the last selected aircraft at every turbo press)
-        case 'Enter': if (!e.repeat) r.landSelected(); break;
-        case 'KeyH': if (!e.repeat) r.holdSelected(); break;
-        case 'Backspace': if (!e.repeat) r.exitSelected(); break;
-      }
-      // no speech while deflected: fx pips on step changes only;
-      // the readback speaks on key release (onKeyUp).
-      pollHud();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && radarRef.current) radarRef.current.turbo = false;
-      // stick centre (W $2B59): release transmits phrase 25 + readback
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) radarRef.current?.keyReleaseTransmit();
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
-    };
-    const onBlur = () => { if (radarRef.current) radarRef.current.turbo = false; };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
-    document.addEventListener('visibilitychange', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
-      document.removeEventListener('visibilitychange', onBlur);
-    };
-  }, [evalActivate, evalData, evalSel, menuView, offerSel, pollHud, skillDigit, startFromMenu, startShift, toggleMute, exitTitle]);
+  useGameKeys({ radarRef, phaseRef, fileRef, pollHud, exitTitle, skipIntroTransition, toggleMute,
+    evalData, evalSel, setEvalSel, evalActivate, menuView, switchMenuView, offerSel, setOfferSel,
+    skillDigit, setSkillDigit, startShift, startFromMenu, introUnderlayRef,
+    careerActiveRef, rkRef, exitDemoRef, endShiftRef });
 
-  // ---- render loop: PAL 50 Hz fixed-step sim + VIC frame ----
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    // CRT raster pass: separate WebGL overlay canvas above the 2D
-    // source canvas, exactly like loco's WozzleCrtOverlay
-    const glCanvas = document.createElement('canvas');
-    glCanvas.className = 'ka-crt-gl';
-    glCanvas.style.display = 'none';
-    glCanvas.setAttribute('aria-hidden', 'true');
-    canvas.parentElement?.appendChild(glCanvas);
-    const crt = new CrtRenderer(glCanvas);
-    crtRef.current = crt;
-    glCanvasRef.current = glCanvas;
-    setGlOk(crt.available);
-    if (!offRef.current) {
-      const off = document.createElement('canvas');
-      off.width = W; off.height = H;
-      offRef.current = off;
-      imgRef.current = off.getContext('2d')!.createImageData(W, H);
-    }
-    const offCtx = offRef.current.getContext('2d')!;
-    const img = imgRef.current!;
-    let raf = 0;
-    let loopErrShown = false;
-    let last = performance.now();
-    let palAcc = 0;
-    let staticKey: string | null = null; // last painted static (title/underlay) frame
-    const token = {};
-    radarLoopToken = token;
-    const loop = (t: number) => {
-      if (radarLoopToken !== token) return; // superseded loop: stop
-      const dt = Math.min(0.05, (t - last) / 1000);
-      last = t;
-      const r = radarRef.current;
-      let paint = false; // present this frame (hidden phases paint nothing)
-      const crtSig = () => {
-        const st = settingsRef.current;
-        return `${st.crtEnabled}|${st.crtPalette}|${st.crtAntialiasing}|${st.crtColorMode}|${st.crtRasterWidth}|${st.crtIntensity}|${canvas.clientWidth}`;
-      };
-      try {
-        if (phaseRef.current === 'title') {
-          // timing only: the intro canvas paints in its layout effect
-          const step = Math.floor((performance.now() - introStartRef.current) / INTRO_STEP_MS);
-          if (step > INTRO_SRC.length) {
-            exitTitle(); // last intro picture stays under the entering menu (underlay shell)
-          } else if (step !== introStepRef.current) {
-            introStepRef.current = step;
-            setIntroStep(step);
-          }
-        } else if (phaseRef.current === 'radar' && r) {
-          if (!r.paused) {
-            palAcc += dt;
-            let n = 0;
-            while (palAcc >= 0.02 && n < 4) {
-              if (r.replayEvents) r.applyDueReplay();
-              r.update(0.02);
-              palAcc -= 0.02; n++;
-            }
-            if (palAcc >= 0.02) palAcc = 0;
-          }
-          if (r.clockSec >= r.shiftEndSec) {
-            if (r.demo) exitDemoRef.current();
-            else endShiftRef.current();
-          }
-          if (r.paused) {
-            // frozen frame under the pause curtain: present once per
-            // settings/size change, not 60x/s (CPU burn)
-            const key = `paused|${crtSig()}`;
-            if (key !== staticKey) {
-              staticKey = key;
-              r.prepareFrame();
-              renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
-              paint = true;
-            }
-          } else {
-            staticKey = null;
-            r.prepareFrame();
-            renderFrame(r.work, r.color, r.regs, r.sprites(), img.data);
-            paint = true;
-          }
-        } else if (phaseRef.current === 'eval') {
-          // frozen last game frame under the sliding curtain: paint nothing
-        } else {
-          // menu without underlay: the canvas stack is display:none.
-          // VIC-rendering + CRT-presenting it every rAF was pure CPU
-          // burn, and that stale title picture flashed at transitions.
-        }
-      } catch (err) {
-        if (!loopErrShown) { loopErrShown = true; console.error('render loop error (loop kept alive):', err); }
-      }
-      if (paint) {
-        offCtx.putImageData(img, 0, 0);
-        presentFrame();
-      }
-      if ((phaseRef.current === 'radar' || phaseRef.current === 'title') && !stageReadyRef.current) {
-        screenwrapRef.current?.classList.remove('ka-stagehidden');
-        setStageGate(true);
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => { if (radarLoopToken === token) radarLoopToken = null; cancelAnimationFrame(raf); crt.dispose(); crtRef.current = null; glCanvasRef.current = null; glCanvas.remove(); };
-  }, [titleFrame, presentFrame]);
+  useStageLoop({ canvasRef, offRef, imgRef, crtRef, glCanvasRef, radarRef, phaseRef,
+    settingsRef, screenwrapRef, stageReadyRef, setStageGate, titleFrame, presentFrame, setGlOk,
+    exitTitle, exitDemoRef, endShiftRef, introStartRef, introStepRef, setIntroStep });
 
   // ---- pointer on the radar canvas: joystick-on-aircraft ----
   const canvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
