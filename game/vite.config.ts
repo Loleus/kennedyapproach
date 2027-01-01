@@ -6,7 +6,7 @@ export default defineConfig({
     target: 'es2020',
     outDir: 'dist',
     assetsDir: 'assets',
-    sourcemap: true
+    sourcemap: false
   },
   server: {
     host: '0.0.0.0',

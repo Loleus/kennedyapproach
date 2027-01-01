@@ -40,6 +40,7 @@ import {
   type CrtColorMode, type CrtPalette, type SidProfile,
 } from './port/crt';
 import { sid } from './audio/sid';
+import { platform } from './platform';
 import { translate, chooseLanguage, type Language } from './i18n';
 import './App.css';
 
@@ -47,7 +48,7 @@ type Phase = 'menu' | 'radar' | 'eval' | 'title';
 // TITLE intro (locomotion C64IntroPlayer behaviour): only the last
 // two screens — the preloaded colour title card, then the live
 // TITLE_PIC frame; any click / Esc / Space returns to the menu.
-const INTRO_SRC = ['/intro/title_v2.png'];
+const INTRO_SRC = [`${import.meta.env.BASE_URL}intro/title_v2.png`];
 const INTRO_STEP_MS = 3000;
 type MenuView = 'main' | 'audio' | 'graphics' | 'rules';
 
@@ -479,6 +480,12 @@ export default function App() {
     if (prev !== 'menu') setPreviewSeed(randomSeedByte());
     openMenuMotion(prev !== 'menu');
   }, [phase, openMenuMotion, cancelMotionRafs, setSwap]);
+  useEffect(() => {
+    document.documentElement.dataset.screen = phase === 'radar' ? 'game' : phase;
+    window.dispatchEvent(new Event('kennedyapproach:screen'));
+    if (phase === 'radar') platform.gameplayStart();
+    else platform.gameplayStop();
+  }, [phase]);
   useEffect(() => () => { // loco mount cleanup
     cancelMotionRafs();
     if (motionTimer.current !== null) window.clearTimeout(motionTimer.current);
@@ -525,13 +532,80 @@ export default function App() {
   // assets + fonts decoded while the wrap is hidden, then the gate
   // lifts and je() slides menu + wallpaper in — always, also first time.
   const [bootReady, setBootReady] = useState(false);
+  // Locomotion loader: the black #boot cover (index.html) stays up while
+  // the credit shows and every asset group preloads (progress bar);
+  // reveal only when all groups are done AND the credit has been up for
+  // 400 ms — then the menu slides in as before. Failsafe: 6 s.
   useEffect(() => {
     let live = true;
-    void Promise.all([preloadIntro(), document.fonts.ready])
-      .then(([imgs]) => { introImgsRef.current = imgs; })
-      .then(() => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res()))))
-      .then(() => { if (live) { setBootReady(true); openMenuMotion(true); } });
-    return () => { live = false; };
+    let introPct = 0, fontPct = 0, logoPct = 0;
+    let revealed = false, creditShown = false, creditShownAt = 0, revealTimer = 0;
+    const hideBootDom = () => {
+      const b = document.getElementById('boot');
+      if (b) b.style.display = 'none';
+      const sp = document.getElementById('loading-spinner');
+      if (sp) sp.style.display = 'none';
+      const lb = document.getElementById('loadbar');
+      if (lb) lb.style.display = 'none';
+    };
+    const reveal = () => {
+      revealed = true;
+      platform.loadingFinished();
+      requestAnimationFrame(() => {
+        hideBootDom();
+        if (live) { setBootReady(true); openMenuMotion(true); }
+      });
+    };
+    const applyBootPct = () => {
+      const pct = (introPct + fontPct + logoPct) / 3;
+      const bar = document.getElementById('loadbar-fill');
+      if (bar) bar.style.width = `${Math.round(pct * 100)}%`;
+      if (pct >= 1 && creditShown && !revealed && live) {
+        const hold = Math.max(0, 400 - (performance.now() - creditShownAt));
+        if (hold > 0) {
+          if (!revealTimer) revealTimer = window.setTimeout(() => { revealTimer = 0; applyBootPct(); }, hold);
+          return;
+        }
+        reveal();
+      }
+    };
+    const startPreloads = () => {
+      void preloadIntro().then((imgs) => {
+        introImgsRef.current = imgs;
+        introPct = 1; applyBootPct();
+      }, () => { introPct = 1; applyBootPct(); });
+      const fontLoads = [
+        document.fonts.load('16px "Chelsea Market"', 'Aa'),
+        document.fonts.load('16px "Chelsea Market"', 'ąćęłńóśźż'),
+        document.fonts.load('1em "Yarin"', '©2026 LUKAMI'),
+      ];
+      let done = 0;
+      for (const p of fontLoads) {
+        const bump = () => { done++; fontPct = done / fontLoads.length; applyBootPct(); };
+        p.then(bump, bump);
+      }
+      const logo = new Image();
+      logo.onload = logo.onerror = () => { logoPct = 1; applyBootPct(); };
+      logo.src = `${import.meta.env.BASE_URL}logo-wordmark.png`;
+    };
+    const onLoaderCreditShown = () => {
+      if (creditShown) return;
+      creditShown = true;
+      creditShownAt = performance.now();
+      startPreloads();
+      applyBootPct();
+    };
+    window.addEventListener('lukami-shown', onLoaderCreditShown, { once: true });
+    if (document.documentElement.dataset.lukamiShown === '1') onLoaderCreditShown();
+    const failsafe = window.setTimeout(() => {
+      if (!revealed && live) reveal();
+    }, 6000);
+    return () => {
+      live = false;
+      window.removeEventListener('lukami-shown', onLoaderCreditShown);
+      if (revealTimer) window.clearTimeout(revealTimer);
+      window.clearTimeout(failsafe);
+    };
   }, [preloadIntro, openMenuMotion]);
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS);
 
@@ -1311,7 +1385,7 @@ export default function App() {
           <div className={`wcard${menuDrop ? ' drop-open' : ''}`}>
             <div className="ka-logowrap">
               <div className="ka-logocrop">
-                <img className="ka-logo" src="/logo-wordmark.png" alt="Kennedy Approach" />
+                <img className="ka-logo" src={`${import.meta.env.BASE_URL}logo-wordmark.png`} alt="Kennedy Approach" />
               </div>
             </div>
             {careerActive && (

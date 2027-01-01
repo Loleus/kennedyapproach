@@ -1,1 +1,4 @@
 __pycache__/
+dist/
+builds/
+node_modules/
