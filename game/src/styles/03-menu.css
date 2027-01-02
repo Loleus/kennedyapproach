@@ -222,7 +222,7 @@ html.ka-bootentry .menuBoardSurface {
 .wgroupTitle {
   text-align: center;
   letter-spacing: 0.14em;
-  color: var(--black);
+  color: var(--dim);
   font-size: 16px;
   font-weight: 800;
 }
@@ -410,7 +410,7 @@ background: var(--panel);
    297x49 bbox at offset (8,6); stray fragments in row 0 / cols 2-7
    sit OUTSIDE the frame and are clipped by the crop container. */
 .ka-logowrap {
-  margin: -11px -11px -14px;
+  margin: -11px -11px -16px;
   /* 11px side padding == card padding, so the wrap content box is
      exactly the button-row width (START etc.); the logo fills it */
   padding: 9px 11px 12px;
@@ -532,7 +532,7 @@ background: var(--panel);
   gap: 8px;
   padding: 12px;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
   text-shadow: none;
 }
