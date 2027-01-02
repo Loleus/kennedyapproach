@@ -269,14 +269,16 @@ export function GraphicsView(p: {
         <ToggleRow language={settings.language} label={T('ANTIALIASING')} value={settings.crtAntialiasing}
           onChange={(v) => updateSettings({ crtAntialiasing: v })} />
         <div className="ka-sliderrow">
-          <span className="ka-rowlabel">{T('RASTER WIDTH')} <b>{settings.crtRasterWidth.toFixed(1)}×</b></span>
+          <span className="ka-rowlabel">{T('RASTER WIDTH')}</span>
           <input type="range" min={0.5} max={2.5} step={0.1} value={settings.crtRasterWidth}
             onChange={(e) => updateSettings({ crtRasterWidth: Number(e.target.value) })} />
+          <span className="ka-valuetext">{settings.crtRasterWidth.toFixed(1)}×</span>
         </div>
         <div className="ka-sliderrow">
-          <span className="ka-rowlabel">{T('CRT INTENSITY')} <b>{Math.round(settings.crtIntensity * 100)}%</b></span>
+          <span className="ka-rowlabel">{T('CRT INTENSITY')}</span>
           <input type="range" min={0} max={1} step={0.05} value={settings.crtIntensity}
             onChange={(e) => updateSettings({ crtIntensity: Number(e.target.value) })} />
+          <span className="ka-valuetext">{Math.round(settings.crtIntensity * 100)}%</span>
         </div>
         <div className="wrow" role="group" aria-label="DISPLAY COLOR" style={{ marginTop: 8 }}>
           {CRT_COLOR_MODES.map((m) => (
