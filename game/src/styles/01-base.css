@@ -5,21 +5,21 @@
 :root {
   --bg: #000;
   --black: #000; /* pure black text (titles, port credit) */
-  --panel: #c1d0d6;
-  --panel2: #e79041;
+  --panel: #706dea;
+  --panel2: #b4aff1;
   --ink: #6d1703;
   --dim: #373737;
-  --accent: #c65a11;
-  --start-bg: #706dea; /* primary action (START / resume) */
+  --accent: #706dea;
+  --start-bg: #00a2e7; /* primary action (START / resume) */
   --start-fg: #fdfdfd;
   --good: #51cd18;
   --mono: 'Chelsea Market', Arial, sans-serif;
   --sand: #ffd297;
   --btn: #c2cae5;
-  --card: rgba(255, 255, 255, 0.958);
+  --card: rgba(255, 255, 255, 0.8);
   --card-deep-a68: rgba(16, 87, 70, 0.68);
   --sky: #80b0f0;
-  --sky-a22: rgba(136, 187, 255, 0.22);
+  --sky-a22: rgba(168, 178, 255, 0.5);
   --credit: #c3cff5;
   --glow: #8bf;
   --panel2-a85: rgba(231, 144, 65, 0.85);

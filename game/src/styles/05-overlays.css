@@ -18,19 +18,18 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  color: var(--dim);
+  color: var(--start-fg);
   font-family: var(--mono);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
-  border: 1px solid var(--accent);
   border-radius: 6px;
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  box-shadow: -1px 2px 2px var(--shadow-lg);
+  box-shadow: 0px 0px 3px 0px var(--shadow-lg);
 }
-.ka-corner .chip:hover { background-color: var(--panel2-a85); }
+.ka-corner .chip:hover { background-color: var(--start-bg); }
 .ka-corner .chip:disabled { opacity: 0.45; cursor: default; }
 .ka-corner-state { font-size: 11px; color: var(--sand); user-select: none; -webkit-user-select: none; }
 
@@ -56,7 +55,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 10px 15px -3px var(--shadow-flag), 0 4px 6px -4px var(--shadow-flag);
+  box-shadow: 0 0px 4px -1px rgb(0, 0, 0);
   cursor: pointer;
   transition: transform .3s ease;
 }
