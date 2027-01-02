@@ -34,9 +34,9 @@
   visibility: hidden
 }
 
-/* Locomotion (locomotionpwa build 50i240) menu motion, copied 1:1:
-   the MenuBoard wallpaper pattern parks off-left; START (closeWallpaper)
-   flies the card off-right while the wallpaper exits left (Pc=500ms). */
+/* Menu motion (user order): VERTICAL exchange — the card always
+   travels from/to the TOP, the wallpaper from/to the BOTTOM
+   (entry and exit, Pc=500ms / Fc=480ms as in loco). */
 .menuBoardViewport {
   position: absolute;
   inset: 0;
@@ -78,7 +78,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  transform: translate(-100%)
+  transform: translateY(100%)
 }
 
 .menuBoardViewport.menuBoardWallpaperVisible:before {
@@ -86,7 +86,7 @@
 }
 
 .wwrap.menuWallpaperExiting .menuBoardViewport.menuBoardWallpaper:before {
-  transform: translate(calc(-100% - 32px))
+  transform: translateY(calc(100% + 32px))
 }
 
 .wwrap.menuWallpaperStatic .menuBoardViewport.menuBoardWallpaper:before {
@@ -163,7 +163,7 @@ html.ka-bootentry .menuBoardSurface {
   position: relative;
   will-change: transform;
   transition: transform .5s ease-in;
-  transform: translate(calc(50vw + 50% + 56px));
+  transform: translateY(calc(-50vh - 50% - 56px));
   border: 2px solid black;
   box-shadow: 4px 4px 6px -3px black;
 }
