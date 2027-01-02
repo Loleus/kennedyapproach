@@ -1077,23 +1077,19 @@ export class KennedyRadar {
   // calls it when the slot loop reaches the selected slot, stepTick()
   // once per tick.  Per visit the altitude order steps 1000 ft
   // (W $31F4: SV$12 += vert*16 b2-units, clamped [0,80]) and the
-  // heading order steps 45 deg toward the deflection-implied target
-  // — the natural joystick tempo, replacing the previous per-frame
-  // positional jumps (user report).
-  // Horizontal deflection orders a heading steps*45° ahead of the
-  // press point (anchored target); vertical deflection is
-  // RATE-based per W $31F4: one 1000 ft order step per serve visit
-  // while deflected (held down walks the order to 0).
+  // Mouse drag is POSITIONAL (user order): both orders derive
+  // live from the deflection vector — heading steps*45° ahead of
+  // the press point (anchored target), altitude = press base ∓
+  // dy*125 ft (500 ft per 4 game-px). Micro drags register, and
+  // holding still holds the order. (The W $31F4 RATE walk stepped
+  // ±1000 ft per serve visit on ANY deflection past the dead
+  // zone: a light offset ran away by thousands of feet while
+  // sub-deadzone micro-movements did nothing — user report.)
   integrateStick(): void {
     if (this.fireBaseHd === null || this.fireBaseAlt === null) return;
-    // W $31A5 cadence: one integrated visit per serve-visit period
-    // (natural ~0.375 s at 3 airborne, probe13).  The port's slot
-    // opportunity cadence slows far more with aircraft count than
-    // the original sweep (user report: vertical felt dead), so the
-    // visit gate is time-based here — per visit: one 1000 ft / 45°
-    // step toward the drag target.
-    if (this.stickClock - this.lastStickVisit < STICK_VISIT_S) return;
-    this.lastStickVisit = this.stickClock;
+    // (No visit gate: positional mouse orders apply every tick so
+    // micro drags track the pointer live — user report.  The
+    // keyboard path does not use stickDx/Dy and is unaffected.)
     const sa = this.selected();
     // ground taxi states after landing are excluded; taxi-out /
     // takeoff accept the orders (they apply once airborne)
@@ -1123,22 +1119,20 @@ export class KennedyRadar {
     // Each axis is touched only when deflected past its dead zone
     // (or settling back from a nonzero step), so a straight drag
     // still leaves the other order untouched.
-    const effDx = Math.abs(this.stickDx) <= 5 ? 0 : this.stickDx;
+    const effDx = Math.abs(this.stickDx) <= 2 ? 0 : this.stickDx;
     if (effDx !== 0 || this.stickSteps !== 0) {
       // Quantize with hysteresis: retain the current step until
-      // the drag passes its centre by >6 px, so hand jitter at a
-      // round(dx/8) boundary cannot flip the arrow back and forth.
-      // Returning to the dead zone settles the order back on the
-      // press heading instead of leaving a stale offset that then
-      // jumps 90° when the drag crosses to the other side.
+      // the drag passes its centre by >3 px (6 px per 45° step), so
+      // hand jitter at a boundary cannot flip the arrow back and
+      // forth.  Returning to the dead zone settles the order back
+      // on the press heading instead of leaving a stale offset
+      // that then jumps 90° when the drag crosses to the other
+      // side.  Applied immediately (no per-visit tempo limit).
       let steps = this.stickSteps;
-      while (steps < 4 && effDx > steps * 8 + 6) steps++;
-      while (steps > -4 && effDx < steps * 8 - 6) steps--;
-      // at most one 45° step per serve visit (natural tempo)
-      const applied = Math.max(this.stickSteps - 1, Math.min(this.stickSteps + 1, steps));
-      if (applied !== this.stickSteps) this.onBlip?.('fire'); // fx pip per 45° step (no speech mid-drag)
-      this.stickSteps = applied;
-      steps = applied;
+      while (steps < 4 && effDx > steps * 6 + 3) steps++;
+      while (steps > -4 && effDx < steps * 6 - 3) steps--;
+      if (steps !== this.stickSteps) this.onBlip?.('fire'); // fx pip per 45° step (no speech mid-drag)
+      this.stickSteps = steps;
       if (steps !== 0) {
         sa.mode = 'MANUAL'; sa.landing = false; sa.holding = false;
         sa.cmdHd = (((this.fireBaseHd + steps * 45) % 360) + 360) % 360;
@@ -1148,21 +1142,16 @@ export class KennedyRadar {
         sa.cmdTurnDir = 0;
       }
     }
-    const effDy = Math.abs(this.stickDy) <= 5 ? 0 : this.stickDy;
+    const effDy = Math.abs(this.stickDy) <= 2 ? 0 : this.stickDy;
     if (effDy !== 0) {
-      // W $31F4 is RATE-based (digital stick): every serve visit
-      // with vertical deflection steps the altitude order by
-      // 1000 ft toward the deflection, clamped [0, 9500] — held
-      // down keeps stepping to 0.  (The port's previous
-      // drag-distance target stopped the order at the drag
-      // length: user report ALT stuck at digit 1.)
-      const dir = effDy < 0 ? 1 : -1;
-      const cur = sa.cmdAlt ?? this.fireBaseAlt;
-      let next = cur + dir * 1000;
-      next = Math.max(0, Math.min(9500, Math.round(next / 500) * 500));
-      if (next !== sa.cmdAlt) this.onBlip?.('fire'); // fx pip per 1000 ft step
+      // POSITIONAL target from the press-point base: 500 ft per
+      // 4 game-px (125 ft/px), snapped to 500, clamped [0, 9500].
+      // Dragging back toward the press point returns the order
+      // toward base; holding still holds it (no runaway).
+      const target = Math.max(0, Math.min(9500, Math.round((this.fireBaseAlt - this.stickDy * 125) / 500) * 500));
+      if (target !== sa.cmdAlt) this.onBlip?.('fire'); // fx pip per 500 ft step
       sa.landing = false;
-      sa.cmdAlt = next;
+      sa.cmdAlt = target;
     }
     this.stickAltSteps = 0;
   }
@@ -2152,7 +2141,9 @@ export class KennedyRadar {
   //   stick up/down     = climb/descend in 500 ft steps
   //   FIRE release      = transmit (pilot readback, ack())
   // Mouse mapping: drag pixels from the press point = stick
-  // deflection (8 px per 45° step, 8 px per 500 ft).  Axes are
+  // deflection (6 px per 45° step, 4 px per 500 ft, applied live
+  // and positionally — micro drags count, holding still holds).
+  // Axes are
   // independent — horizontal never changes altitude and vice versa.
   // Reaction cadence: the order applies at the next serve of the
   // aircraft (trace: one serve round ~230 frames ~ 1.8 game-sec);
