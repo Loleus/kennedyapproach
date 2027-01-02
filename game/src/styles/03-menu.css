@@ -69,7 +69,7 @@
   background-image: url('../assets/menu-bkg.jpg');
   background-repeat: no-repeat;
   background-position: center;
-  background-size: cover;
+  background-size: contain;
   opacity: 1;
   will-change: transform;
   transition: transform .5s ease-in;
